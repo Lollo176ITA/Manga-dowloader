@@ -65,6 +65,7 @@ internal fun SettingsRoute(
         onToggleAniListSync = viewModel::setAniListSyncEnabled,
         onToggleAniListFavoritesSync = viewModel::setAniListFavoritesSyncEnabled,
         onToggleAutoDownload = viewModel::setAutoDownloadEnabled,
+        onToggleDownloadOnlyOnWifi = viewModel::setDownloadOnlyOnWifi,
         onTriggerChange = viewModel::setAutoDownloadTriggerChapters,
         onBatchChange = viewModel::setAutoDownloadBatchSize,
         onToggleSmartCleanup = viewModel::setSmartCleanupEnabled,

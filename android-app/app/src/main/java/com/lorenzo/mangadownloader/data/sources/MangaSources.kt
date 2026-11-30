@@ -361,6 +361,12 @@ abstract class BaseMangaSource(
 
     protected abstract fun fetchPageImageUrls(chapterUrl: String): List<String>
 
+    /**
+     * Host di riserva per un'immagine che non si scarica, se la fonte ne ha uno (come fa il
+     * reader del sito). Usato una volta sola nei download; null = nessun ripiego.
+     */
+    protected open fun fallbackImageUrl(imageUrl: String): String? = null
+
     override fun fetchChapterPageImageUrls(chapterUrl: String): List<String> {
         return fetchPageImageUrls(chapterUrl)
     }
@@ -568,10 +574,11 @@ abstract class BaseMangaSource(
                     val tempFile = File(outputDir, tempName)
                     val finalFile = File(outputDir, finalName)
 
-                    tempFile.outputStream().buffered().use { output ->
-                        // Scrittura a blocchi: evita quattro ByteArray di pagine intere e il
-                        // relativo lavoro del GC mentre i trasferimenti procedono in parallelo.
-                        networkClient.fetchToStream(pageUrl, sink = output, referer = chapter.url)
+                    try {
+                        downloadPageTo(tempFile, pageUrl, referer = chapter.url)
+                    } catch (error: IOException) {
+                        val fallback = fallbackImageUrl(pageUrl) ?: throw error
+                        downloadPageTo(tempFile, fallback, referer = chapter.url)
                     }
 
                     if (!tempFile.renameTo(finalFile)) {
@@ -615,6 +622,14 @@ abstract class BaseMangaSource(
             }
             onProcessingProgress(processedIndex + 1, downloadedPages.size)
             DownloadedPageTempFile(index = page.index, files = normalization.files)
+        }
+    }
+
+    private fun downloadPageTo(file: File, pageUrl: String, referer: String) {
+        // Scrittura a blocchi: evita quattro ByteArray di pagine intere e il relativo lavoro
+        // del GC mentre i trasferimenti procedono in parallelo. Riaprire il file lo svuota.
+        file.outputStream().buffered().use { output ->
+            networkClient.fetchToStream(pageUrl, sink = output, referer = referer)
         }
     }
 

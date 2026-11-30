@@ -78,6 +78,7 @@ fun SettingsScreen(
     onToggleAniListSync: (Boolean) -> Unit,
     onToggleAniListFavoritesSync: (Boolean) -> Unit,
     onToggleAutoDownload: (Boolean) -> Unit,
+    onToggleDownloadOnlyOnWifi: (Boolean) -> Unit,
     onTriggerChange: (Int) -> Unit,
     onBatchChange: (Int) -> Unit,
     onToggleSmartCleanup: (Boolean) -> Unit,
@@ -232,6 +233,12 @@ fun SettingsScreen(
             // Le righe dipendenti restano visibili (spente) invece di sparire: la pagina non
             // salta e si vede cosa si sblocca accendendo l'interruttore sopra.
             SettingsCategory.DOWNLOADS -> SettingsCard {
+                switchItem(
+                    title = "Scarica solo in Wi-Fi",
+                    description = "Con i dati mobili i nuovi download restano in coda finché non trovi una rete Wi-Fi",
+                    checked = settings.downloadOnlyOnWifi,
+                    onCheckedChange = onToggleDownloadOnlyOnWifi,
+                )
                 switchItem(
                     title = "Auto-download",
                     description = "Scarica i nuovi capitoli quando ti avvicini alla fine",
@@ -657,6 +664,7 @@ private fun settingsSearchIndex(): List<SearchItem> = buildList {
     add(SearchItem("Spazio tra le pagine", SettingsCategory.READING))
     add(SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"))
     add(SearchItem("Mantieni schermo acceso", SettingsCategory.READING))
+    add(SearchItem("Scarica solo in Wi-Fi", SettingsCategory.DOWNLOADS, "dati mobili rete"))
     add(SearchItem("Auto-download", SettingsCategory.DOWNLOADS, "scarica automatico"))
     add(SearchItem("Pulizia intelligente", SettingsCategory.DOWNLOADS, "elimina capitoli letti"))
     add(SearchItem("Gestisci memoria", SettingsCategory.DOWNLOADS, "spazio storage"))
@@ -669,6 +677,7 @@ private fun settingsSearchIndex(): List<SearchItem> = buildList {
     add(SearchItem("Backup e ripristino", SettingsCategory.ACCOUNT, "esporta importa"))
     add(SearchItem("Nascondi manga per adulti", SettingsCategory.PRIVACY, "ecchi"))
     add(SearchItem("Controllo genitori", SettingsCategory.PRIVACY, "parental pin"))
+    add(SearchItem("Consenti la ricerca filtrata", SettingsCategory.PRIVACY, "cerca senza pin parental"))
     add(SearchItem("Cambia PIN", SettingsCategory.PRIVACY))
     add(SearchItem("Sblocco biometrico", SettingsCategory.PRIVACY, "impronta volto"))
     add(SearchItem("Funzioni sperimentali", SettingsCategory.LABS, "labs", target = "Abilita funzioni sperimentali"))

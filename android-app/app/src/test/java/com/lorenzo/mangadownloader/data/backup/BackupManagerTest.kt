@@ -133,6 +133,19 @@ class BackupManagerTest {
     }
 
     @Test
+    fun restore_fileOverTheLimitReturnsNullAndLeavesStoresUntouched() {
+        seedFavoriteA()
+        // Zeri senza fine: il ripristino deve fermarsi al tetto, non leggerli tutti.
+        val endless = object : java.io.InputStream() {
+            override fun read(): Int = 0
+            override fun read(b: ByteArray, off: Int, len: Int): Int = len
+        }
+        val result = manager().restore(endless, BackupRestoreMode.REPLACE)
+        assertNull(result)
+        assertEquals(listOf("A"), FavoritesStore(prefs()).read().map { it.title })
+    }
+
+    @Test
     fun backup_roundTripsReadingMemory() {
         val record = ReadChapterMemory(
             seriesKey = "Berserk",

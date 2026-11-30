@@ -51,6 +51,9 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Run Android Lint
+        run: ./gradlew :app:lintDebug --stacktrace
+
       - name: Resolve preview version
         run: |
           MAIN_VERSION="$(git show origin/main:android-app/version.properties | grep '^versionName=' | cut -d= -f2-)"

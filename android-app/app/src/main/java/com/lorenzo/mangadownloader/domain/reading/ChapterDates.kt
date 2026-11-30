@@ -27,6 +27,14 @@ private val ITALIAN_SHORT_MONTHS = listOf(
     "lug", "ago", "set", "ott", "nov", "dic",
 )
 
+private val ENGLISH_MONTHS = listOf(
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+)
+
+/** `Sep 11, 2026` o `September 11, 2026`, anche dentro un testo più lungo. */
+private val englishDateRegex = Regex("""\b(\p{L}{3,9})\.?\s+(\d{1,2}),\s*(\d{4})\b""")
+
 /** `03 Maggio 2022` → giorno, mese, anno. Tollerante su maiuscole e spazi multipli. */
 private val italianDateRegex = Regex("""^(\d{1,2})\s+([\p{L}]+)\s+(\d{4})$""")
 
@@ -68,6 +76,25 @@ fun chapterDateFromItalianDate(raw: String?, zone: ZoneId = ZoneId.systemDefault
     if (month < 0) return null
     return runCatching {
         LocalDate.of(match.groupValues[3].toInt(), month + 1, match.groupValues[1].toInt())
+            .atStartOfDay(zone)
+            .toInstant()
+            .toEpochMilli()
+    }.getOrNull()
+}
+
+/**
+ * Data inglese `MMM d, yyyy` (`Sep 11, 2026`, come la scrive VyManga), anche col mese per
+ * esteso e dentro un testo più lungo (`Chapter 2 May 19, 2026`) → mezzanotte in [zone].
+ * Mese sconosciuto o formato diverso → `null`.
+ */
+fun chapterDateFromEnglishDate(raw: String?, zone: ZoneId = ZoneId.systemDefault()): Long? {
+    val text = raw?.trim()?.takeIf(String::isNotBlank) ?: return null
+    val match = englishDateRegex.find(text) ?: return null
+    val word = match.groupValues[1].lowercase(Locale.ENGLISH).let { if (it == "sept") "sep" else it }
+    val month = ENGLISH_MONTHS.indexOfFirst { it == word || it.take(3) == word }
+    if (month < 0) return null
+    return runCatching {
+        LocalDate.of(match.groupValues[3].toInt(), month + 1, match.groupValues[2].toInt())
             .atStartOfDay(zone)
             .toInstant()
             .toEpochMilli()

@@ -860,6 +860,11 @@ class MangaSourcesTest {
             "https://vymanga.com/manga/kajiya-de-hajimeru-isekai-slow-life/chapter-1",
             details.chapters.first().url,
         )
+        assertEquals(
+            java.time.LocalDate.of(2026, 5, 19).atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli(),
+            details.chapters.single { it.numberText == "2" }.publishedAtMillis,
+        )
         assertTrue(details.coverUrl!!.contains("cdnxyz.xyz"))
     }
 
@@ -957,6 +962,30 @@ class MangaSourcesTest {
         )
 
         assertEquals("Le giornate di Yotsuba.", details.description)
+    }
+
+    @Test
+    fun vyMangaMangaDetails_readsChapterDateFromRightAlignedParagraph() {
+        // Markup reale di mangavyvy.com (2026-09): numero e data in due <p> dentro l'anchor.
+        val details = VyMangaSource.parseMangaDetails(
+            """
+            <html><body>
+              <h1 class="title">Kajiya</h1>
+              <div class="div-chapter">
+                <a class="list-chapter" id="chapter-1" href="https://aovheroes.com/rds/br/rdsd?data=X">
+                  <p>Chapter 1</p><p class="text-right font-italic small">Sep 11, 2026</p>
+                </a>
+              </div>
+            </body></html>
+            """.trimIndent(),
+            "https://vymanga.com/manga/kajiya",
+        )
+
+        assertEquals(
+            java.time.LocalDate.of(2026, 9, 11).atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli(),
+            details.chapters.single().publishedAtMillis,
+        )
     }
 
     @Test
@@ -1207,6 +1236,15 @@ class MangaSourcesTest {
         )
         assertEquals(MangaPublicationStatus.COMPLETED, details.status)
         assertTrue(details.description!!.contains("Gate"))
+    }
+
+    @Test
+    fun demonicBackupImageUrl_swapsOnlyTheDemoniclibsHost() {
+        assertEquals(
+            "https://cdn.librarydm.com/Solo-Leveling/1/1.jpg",
+            DemonicScansSource.backupImageUrl("https://cdn.demoniclibs.com/Solo-Leveling/1/1.jpg"),
+        )
+        assertNull(DemonicScansSource.backupImageUrl("https://mangareadon.org/Solo-Leveling/1/1.jpg"))
     }
 
     @Test

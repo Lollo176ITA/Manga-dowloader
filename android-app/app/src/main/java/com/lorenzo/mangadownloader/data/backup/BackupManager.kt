@@ -16,6 +16,7 @@ import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.mergeFavoriteShelves
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -60,11 +61,12 @@ class BackupManager(
 
     /**
      * Legge e applica un backup dallo stream. Persiste su tutti gli store e restituisce i valori
-     * per aggiornare lo stato della UI; `null` se il file non è un backup valido (gli store
+     * per aggiornare lo stato della UI; `null` se il file non è un backup valido o supera
+     * [MAX_BACKUP_BYTES] (gli store
      * restano intatti).
      */
     fun restore(input: InputStream, mode: BackupRestoreMode): BackupRestoreResult? {
-        val raw = input.readBytes().toString(Charsets.UTF_8)
+        val raw = readAtMost(input, MAX_BACKUP_BYTES)?.toString(Charsets.UTF_8) ?: return null
         val backup = decodeBackup(raw) ?: return null
 
         val currentFavorites = favoritesStore.read()
@@ -140,3 +142,21 @@ data class BackupRestoreResult(
     val favoritesAdded: Int,
     val mode: BackupRestoreMode,
 )
+
+/**
+ * Tetto del file di backup: anche con migliaia di preferiti e capitoli letti resta sotto i 2 MB,
+ * quindi oltre i 20 è un file sbagliato, e leggerlo intero in memoria non ha senso.
+ */
+internal const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
+
+/** I byte di [input], o `null` se superano [limit] (smette di leggere appena li supera). */
+private fun readAtMost(input: InputStream, limit: Int): ByteArray? {
+    val output = ByteArrayOutputStream()
+    val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val read = input.read(chunk)
+        if (read < 0) return output.toByteArray()
+        if (output.size() + read > limit) return null
+        output.write(chunk, 0, read)
+    }
+}

@@ -2,7 +2,9 @@ package com.lorenzo.mangadownloader.data.network
 
 import com.lorenzo.mangadownloader.data.sources.RemoteSourceConfig
 import com.lorenzo.mangadownloader.data.sources.SourceMaintenanceException
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
 import okhttp3.OkHttpClient
@@ -19,12 +21,20 @@ import org.jsoup.nodes.Document
 class HttpStatusException(val code: Int, message: String) : IOException(message)
 
 /**
+ * La risposta supera [MangaNetworkClient.MAX_RESPONSE_BYTES]: una pagina manga pesa pochi MB,
+ * quindi è un server rotto o ostile. Riprovare non serve.
+ */
+class ResponseTooLargeException(message: String) : IOException(message)
+
+/**
  * Ha senso riprovare più tardi? No per i 4xx (capitolo rimosso, accesso negato): ritentare un
  * 404 lascia solo il download "in corso" per minuti prima di dire che è fallito. Fanno eccezione
  * 408 (timeout) e 429 (troppe richieste), che passano da soli. Errori di rete e 5xx: sì.
  */
 fun isWorthRetrying(error: IOException): Boolean {
-    if (generateSequence<Throwable>(error) { it.cause }.any { it is SourceMaintenanceException }) {
+    if (generateSequence<Throwable>(error) { it.cause }
+            .any { it is SourceMaintenanceException || it is ResponseTooLargeException }
+    ) {
         return false
     }
     val status = generateSequence<Throwable>(error) { it.cause }
@@ -67,7 +77,9 @@ class MangaNetworkClient(
     ): ByteArray {
         val request = buildRequest(url, referer, headers = headers)
         return executeSuccessful(request, "scaricando $url") { response ->
-            response.body.bytes()
+            val buffer = ByteArrayOutputStream()
+            copyLimited(response, buffer, url)
+            buffer.toByteArray()
         }
     }
 
@@ -85,7 +97,7 @@ class MangaNetworkClient(
     ) {
         val request = buildRequest(url, referer, headers = headers)
         executeSuccessful(request, "scaricando $url") { response ->
-            response.body.byteStream().use { it.copyTo(sink) }
+            copyLimited(response, sink, url)
         }
     }
 
@@ -111,6 +123,28 @@ class MangaNetworkClient(
             headers.forEach { (name, value) -> header(name, value) }
         }
         .build()
+
+    /** Copia il corpo su [sink] fermandosi oltre [MAX_RESPONSE_BYTES], dichiarati o reali. */
+    private fun copyLimited(response: Response, sink: OutputStream, url: String) {
+        val declared = response.body.contentLength()
+        if (declared > MAX_RESPONSE_BYTES) throw tooLarge(url)
+        response.body.byteStream().use { input -> copyAtMost(input, sink, url) }
+    }
+
+    private fun copyAtMost(input: InputStream, sink: OutputStream, url: String) {
+        val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(chunk)
+            if (read < 0) return
+            total += read
+            if (total > MAX_RESPONSE_BYTES) throw tooLarge(url)
+            sink.write(chunk, 0, read)
+        }
+    }
+
+    private fun tooLarge(url: String) =
+        ResponseTooLargeException("File oltre ${MAX_RESPONSE_BYTES / (1024 * 1024)} MB: $url")
 
     private inline fun <T> executeSuccessful(
         request: Request,
@@ -153,6 +187,8 @@ class MangaNetworkClient(
     }
 
     companion object {
+        /** Tetto per pagine e copertine: le più pesanti stanno sotto i 10 MB. */
+        const val MAX_RESPONSE_BYTES = 50L * 1024 * 1024
         private const val MAX_ATTEMPTS = 3
         private const val RETRY_BACKOFF_MS = 400L
 

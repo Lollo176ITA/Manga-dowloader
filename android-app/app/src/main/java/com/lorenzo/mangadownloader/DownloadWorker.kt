@@ -30,6 +30,7 @@ import com.lorenzo.mangadownloader.data.network.HttpStatusException
 import com.lorenzo.mangadownloader.data.network.isWorthRetrying
 import com.lorenzo.mangadownloader.data.sources.InsufficientStorageException
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.data.store.SettingsStore
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -539,6 +540,20 @@ class DownloadWorker(
             workIds.forEach(workManager::cancelWorkById)
         }
 
+        /**
+         * Letta qui e non passata dai chiamanti: i download partono da sei punti diversi
+         * (scheda, reader, auto-download, tutorial, riprova) e così nessuno la dimentica.
+         * Vale per le richieste nuove: quelle già in coda tengono il vincolo con cui sono nate.
+         */
+        private fun requiredNetworkType(context: Context): NetworkType {
+            val prefs = context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE)
+            return if (SettingsStore(prefs).read().downloadOnlyOnWifi) {
+                NetworkType.UNMETERED
+            } else {
+                NetworkType.CONNECTED
+            }
+        }
+
         fun enqueue(
             context: Context,
             firstUrl: String,
@@ -572,7 +587,7 @@ class DownloadWorker(
                 }
                 .setConstraints(
                     androidx.work.Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .setRequiredNetworkType(requiredNetworkType(context))
                         .build(),
                 )
                 .setBackoffCriteria(

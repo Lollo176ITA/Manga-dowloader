@@ -6,13 +6,34 @@
 
 ## 2026-11-30
 
+### Aggiunto
+
+- Nuova impostazione "Scarica solo in Wi-Fi" (Impostazioni → Download e memoria): con i dati mobili i nuovi download restano in coda finché non trovi una rete Wi-Fi.
+- Controllo genitori: nuova opzione "Consenti la ricerca filtrata". La tab Cerca si apre senza PIN e i titoli per adulti restano nascosti; per attivarla serve il PIN.
+- In "Gestisci memoria" il pulsante "Libera" elimina i capitoli già letti di tutti i manga, dopo aver mostrato quanto spazio si recupera. I capitoli restano segnati come letti e si possono riscaricare.
+
 ### Migliorato
 
 - Componenti dell'app aggiornati alle ultime versioni stabili.
+- Impostazioni riorganizzate in categorie, ognuna con un riepilogo su una riga. La ricerca in cima porta direttamente all'impostazione cercata.
+- La schermata "Backup e ripristino" indica in modo più chiaro cosa finisce nel file e cosa resta sul telefono.
+- "Colori dinamici" compare solo da Android 12 in su, dove è supportato.
+- VyManga ora mostra la data di uscita dei capitoli.
+- DemonicScans: se un'immagine non si scarica, l'app riprova sul server di riserva del sito.
+
+### Corretto
+
+- Se la tab Home era nascosta, rivedere il tutorial non la lascia più attiva: a fine tutorial (completato o saltato) torna nascosta.
+
+### Sicurezza
+
+- I PIN del controllo genitori impostati con le versioni precedenti vengono salvati con il metodo più robusto al primo sblocco con PIN.
+- Pagine e copertine oltre 50 MB e file di backup oltre 20 MB vengono rifiutati, per non bloccare l'app con file danneggiati o anomali.
 
 ### Interno
 
 - Dipendenze e strumenti di build aggiornati: Android Gradle Plugin 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 (Material3 1.5.0 stabile), lifecycle 2.11.1, compileSdk 37.1.
+- Android Lint nei workflow CI (falso positivo UseAppTint silenziato nell'anteprima del widget); modelli di stato spostati da MangaViewModel in AppSettings.kt e MangaUiState.kt; tolta la pulizia a ogni avvio di chiavi prefs obsolete; impostazioni a categorie (SettingsCategory) con indice di ricerca; ripiego immagini via fallbackImageUrl in BaseMangaSource; test per ricerca filtrata, Wi-Fi, limiti di dimensione, date inglesi e ripiego immagini.
 
 ## 2026-11-23
 

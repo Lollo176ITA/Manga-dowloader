@@ -13,7 +13,7 @@
 
 1. **Chiudere il P0 SMTP in 🔐**: la 1.17.1 (2026-11-23) non ha più le credenziali nell'APK, quindi la app password Gmail si può revocare.
 2. **Hasta Team dietro il challenge di Cloudflare** (qui sotto): è una delle due fonti italiane, oggi in manutenzione.
-3. **Attivare il controllo quotidiano delle fonti** (qui sotto): il workflow c'è, va portato sul branch di default.
+3. **Primo giro del controllo quotidiano delle fonti** (qui sotto): è attivo su `main`, resta da vedere se dai runner di GitHub i siti rispondono.
 4. **Informativa privacy e consenso ai crash** (🔐 P2), **Scarica solo in Wi-Fi** e **Baseline Profile** (⚡): piccoli e già descritti.
 5. **Decidere come affrontare la verifica sviluppatori di Android** (qui sotto) prima che arrivi in Europa.
 6. Poi le feature per crescere: **MangaDex** e **lingua inglese** (✨).
@@ -24,10 +24,9 @@
   - Fatto: `"hasta_team"` è in manutenzione in `android-app/sources.json` (su `main` dalla 1.17.1).
   - Resta: il risolutore di challenge via WebView (📦, finora scartato perché nessuna fonte lo richiedeva), poi togliere la manutenzione.
 
-- [ ] **Attivare il controllo quotidiano delle fonti** ✅ — Impatto Alto · Sforzo Basso *(passi manuali)*
-  - Fatto: `LiveSourcesCheckTest` (ricerca → scheda → pagine → prima immagine sul sito vero, con `-PliveSources=true`) e il workflow `sources-check.yml`, che apre o chiude l'issue "Fonti da controllare".
-  - Resta: GitHub esegue i workflow schedulati solo dal branch di default, che oggi è `claude/add-manga-image-display-5MBOE` e non `main`. Va cambiato il branch di default (o portato lì il workflow), poi lanciato una volta a mano.
-  - Da verificare al primo giro 🔎: se Cloudflare blocca gli IP dei runner GitHub, le fonti risulteranno rotte anche quando non lo sono. In quel caso il controllo va fatto girare altrove.
+- [ ] **Primo giro del controllo quotidiano delle fonti** 🔎 — Impatto Alto · Sforzo Basso
+  - Fatto: `LiveSourcesCheckTest` (ricerca → scheda → pagine → prima immagine sul sito vero, con `-PliveSources=true`) e il workflow `sources-check.yml`, che apre o chiude l'issue "Fonti da controllare". Dalla 1.17.1 è su `main`, il branch di default, e GitHub lo ha registrato: parte ogni giorno alle 05:17 UTC, o a mano da Actions → "Sources check" → Run workflow.
+  - Da verificare al primo giro: se Cloudflare blocca gli IP dei runner GitHub, le fonti risulteranno rotte anche quando non lo sono. In quel caso il controllo va fatto girare altrove.
 
 - [ ] **Verifica sviluppatori di Android** 🔎 — Impatto Alto · decisione, non codice
   - Dal 30 settembre 2026 in Brasile, Indonesia, Singapore e Thailandia, e nel resto del mondo nel 2027, sui telefoni certificati un APK di uno sviluppatore non registrato si installa solo col "percorso avanzato": avvisi, riavvio e 24 ore di attesa la prima volta. `adb` resta libero.
@@ -148,7 +147,7 @@
 | 16 | Store creati a mano in tre posti | 2 | 2 | 2 |
 | 15 | Modelli di stato dentro `MangaViewModel.kt` | 2 | 1 | 1 |
 | 12 | Controller "scheda manga" e "preferiti" dal ViewModel | 3 | 3 | 4 |
-| 10 | Residui della migrazione KMP/iOS | 1 | 1 | 1 |
+| 10 | Pulizia di chiavi prefs rimosse | 1 | 1 | 1 |
 | 9 | Schermate con decine di parametri | 2 | 1 | 3 |
 | 6 | `MangaUiState` monolitico | 2 | 1 | 4 |
 | 6 | File grossi ma fermi (`ReaderScreen`, `UiComponents`, test delle fonti) | 1 | 1 | 3 |
@@ -170,11 +169,9 @@
   - Restano, per dimensione: **scheda e scelta della fonte** (righe 1286-1810: `selectSeries`, `loadSourceOptions`, `switchSource`, `selectManga` da 161 righe, `showMangaInfo`, `toggleFavorite`) → **preferiti e scaffali** (753-910) → **ricerca aggregata** (2035-2155).
   - Il ViewModel è toccato in 10 degli ultimi 60 commit: conviene farlo quando si rimette mano alla scheda manga, non come lavoro a sé.
 
-- [ ] **Residui della migrazione KMP/iOS abbandonata** ✅ — Valore 10
-  - `android-app/shared/src/commonMain/composeResources/files/CHANGELOG.md` è tracciato ma non lo legge nessuno (la build copia quello della root, `app/build.gradle.kts:184`) ed è fermo a 246 righe contro 278.
-  - `.gitignore`: le righe per `ios-app/`, cartella che non esiste.
-  - `README.md:7-9` dice "7 fonti" e non cita WeebCentral, che è nel catalogo (`MangaSourceIds`, 8 fonti).
-  - [MangaViewModel.kt:685](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/MangaViewModel.kt#L685): a ogni avvio apre un `edit` sulle prefs per togliere due chiavi (`favorite_categories_json`, `favorite_category_assignments_json`) rimosse da versioni fa. Va protetto con un `contains`, o tolto.
+- [ ] **Pulizia di chiavi prefs rimosse da versioni fa** ✅ — Valore 10
+  - Fatto il 2026-11-30: tolti il `CHANGELOG.md` orfano in `android-app/shared/` e le righe `ios-app/` del `.gitignore`; il README ora cita 8 fonti, WeebCentral compresa.
+  - Resta: [MangaViewModel.kt:685](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/MangaViewModel.kt#L685): a ogni avvio apre un `edit` sulle prefs per togliere due chiavi (`favorite_categories_json`, `favorite_category_assignments_json`) rimosse da versioni fa. Va protetto con un `contains`, o tolto.
 
 - [ ] **Schermate con decine di parametri** ✅ — Valore 9 · *rinviabile*
   - `SettingsScreen` 44 parametri, `FavoritesScreen` 27, `DetailScreen` 23, `HomeScreen` 22, `AppTopBar` 20.
@@ -192,15 +189,14 @@
 
 ## 📦 Librerie
 
-> Versioni lette il 2026-11-15 dai metadati di Google Maven e Maven Central. Quel giorno: AGP 9.5.1, Gradle 9.9.1, Material3 `1.5.0-rc01`, jsoup 1.24.1, `kotlinx-serialization-json` 1.13.0, UiAutomator 2.4.1. Tutto il resto era già all'ultima stabile.
+> Versioni lette il 2026-11-30 dai metadati di Google Maven e Maven Central. Quel giorno: AGP 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 (porta Material3 1.5.0 stabile, che ora prende la versione dal BOM, e chiede `compileSdk` 37.1), lifecycle 2.11.1. Tutto il resto era già all'ultima stabile, tranne Robolectric (qui sotto).
 
 - [ ] **Robolectric 4.17 e 4.18 mandano in crash il processo dei test su Windows** ✅ — Impatto Basso · Sforzo Basso
   - Il 2026-10-26 sono state aggiornate le altre librerie: Kotlin 2.4.21, Gradle 9.8.2, Material3 `1.5.0-beta02`, OkHttp 5.5.1, `kotlinx-serialization-json` 1.12.0. Robolectric è rimasta alla 4.16.1, perché con la 4.17 il test executor si chiude con `0xC0000409` (crash nativo, non un test fallito); con la 4.16.1 passano 697 test su 697.
   - Causa (verificata il 2026-10-26): la 4.17 porta `nativeruntime-dist-compat` 1.0.19, che per la prima volta implementa in nativo `BitmapRegionDecoder` (la 1.0.18 della 4.16.1 non contiene `nativeDecodeRegion`). Sulla DLL Windows quel codice è rotto: `BitmapRegionDecoder.newInstance` lancia `UnsatisfiedLinkError` su `BitmapRegionDecoderNatives.nativeNewInstance`, e nel percorso reale manda in crash la JVM. Colpisce solo i 3 test di [TallPageNormalizerTest](android-app/app/src/test/java/com/lorenzo/mangadownloader/ui/reader/TallPageNormalizerTest.kt) che spezzano davvero l'immagine. A quella data non c'era nessuna issue upstream.
   - Scelta: si resta sulla 4.16.1. Sulla nostra configurazione la 4.17 non porta niente: gli SDK 36/37 richiedono Java 21, e i test girano con Java 17.
-  - Riprovato il 2026-11-15 con la 4.18: stesso crash `0xC0000409` su `TallPageNormalizerTest`.
-  - Cosa fare: riprovare a ogni nuova versione (o con `nativeruntime-dist-compat` > 1.0.19). Per verificare basta lanciare `TallPageNormalizerTest` su Windows.
-  - Nota per Material3: non usare la versione del BOM (1.4.x), perché `MaterialExpressiveTheme` esiste solo nella 1.5.
+  - Riprovato il 2026-11-15 con la 4.18 e il 2026-11-30 con la 4.18.1 (`nativeruntime-dist-compat` 1.0.20): stesso crash `0xC0000409` su `TallPageNormalizerTest`.
+  - Cosa fare: riprovare a ogni nuova versione. Per verificare basta lanciare `TallPageNormalizerTest` su Windows.
 
 - [ ] **Baseline Profile** — vedi la voce in ⚡ Prestazioni.
 

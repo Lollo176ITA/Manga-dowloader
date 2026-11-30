@@ -4,9 +4,9 @@
 
 ## Cosa fa
 
-- **Ricerca aggregata** su 7 fonti, filtrabili per lingua e disattivabili dalle impostazioni:
+- **Ricerca aggregata** su 8 fonti, filtrabili per lingua e disattivabili dalle impostazioni:
   - italiano: **MangaWorld**, **Hasta Team**
-  - inglese: **Mangapill**, **Asura Scans**, **DemonicScans**, **TCB Scans**, **VyManga**
+  - inglese: **Mangapill**, **Asura Scans**, **DemonicScans**, **TCB Scans**, **VyManga**, **WeebCentral**
 - **Lettura online o download**: dalla lista capitoli un tocco apre il capitolo in streaming, l'icona accanto lo scarica. I capitoli scaricati diventano file `.cbz` in `Android/data/com.lorenzo.mangadownloader/files/Download/MangaDownloader/<manga>/`.
 - **Download in background** con `WorkManager` e notifica di avanzamento. I capitoli già salvati vengono saltati.
 - **Reader** verticale o a pagine, con gestione delle pagine doppie (adatta, dividi, ruota) e dei capitoli molto lunghi.

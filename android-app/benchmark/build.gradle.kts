@@ -6,7 +6,9 @@ android {
     // Non "…benchmark": è il pacchetto dell'app di test e collide con l'app misurata
     // (com.lorenzo.mangadownloader.benchmark).
     namespace = "com.lorenzo.mangadownloader.perftest"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // 31: UiAutomation.executeShellCommandRw (dati finti passati via stdin). L'app resta a 26.

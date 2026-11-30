@@ -4,6 +4,16 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-11-30
+
+### Migliorato
+
+- Componenti dell'app aggiornati alle ultime versioni stabili.
+
+### Interno
+
+- Dipendenze e strumenti di build aggiornati: Android Gradle Plugin 9.5.3, Gradle 9.9.3, Compose BOM 2026.11.01 (Material3 1.5.0 stabile), lifecycle 2.11.1, compileSdk 37.1.
+
 ## 2026-11-23
 
 ### Migliorato

@@ -29,7 +29,7 @@ class ReadingWidgetSettingsTest {
     }
 
     private fun render() {
-        composeRule.setContent { MangaDownloaderTheme { ReadingWidgetSettingsContent() } }
+        composeRule.setContent { MangaDownloaderTheme { SettingsCard { readingWidgetItem() } } }
     }
 
     @Test

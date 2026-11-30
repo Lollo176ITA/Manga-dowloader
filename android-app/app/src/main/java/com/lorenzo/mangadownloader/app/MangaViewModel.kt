@@ -410,6 +410,8 @@ data class MangaUiState(
     val isCheckingUpdate: Boolean = false,
     val isInstallingUpdate: Boolean = false,
     val showSettings: Boolean = false,
+    /** Sotto-pagina delle Impostazioni aperta (null = elenco delle categorie). */
+    val settingsCategory: SettingsCategory? = null,
     val showStorageManager: Boolean = false,
     val showBackup: Boolean = false,
     val showChangelog: Boolean = false,
@@ -914,7 +916,15 @@ class MangaViewModel internal constructor(
     }
 
     fun openSettings() {
-        updateState { copy(showSettings = true) }
+        updateState { copy(showSettings = true, settingsCategory = null) }
+    }
+
+    fun openSettingsCategory(category: SettingsCategory) {
+        updateState { copy(settingsCategory = category) }
+    }
+
+    fun closeSettingsCategory() {
+        updateState { copy(settingsCategory = null) }
     }
 
     /**
@@ -950,6 +960,7 @@ class MangaViewModel internal constructor(
         updateState {
             copy(
                 showSettings = false,
+                settingsCategory = null,
                 showStorageManager = false,
                 showBackup = false,
                 showChangelog = false,
@@ -1977,6 +1988,7 @@ class MangaViewModel internal constructor(
             Screen.Backup -> closeBackup()
             Screen.Feedback -> closeFeedback()
             Screen.Changelog -> closeChangelog()
+            Screen.SettingsCategory -> closeSettingsCategory()
             Screen.Settings -> closeSettings()
             Screen.Updates -> closeUpdates()
             Screen.History -> closeHistory()

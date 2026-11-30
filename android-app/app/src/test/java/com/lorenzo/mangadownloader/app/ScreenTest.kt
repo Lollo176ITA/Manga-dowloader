@@ -32,6 +32,16 @@ class ScreenTest {
     }
 
     @Test
+    fun currentScreen_settingsCategoryAboveRootBelowStorage() {
+        val state = MangaUiState(showSettings = true, settingsCategory = SettingsCategory.READING)
+        assertEquals(Screen.SettingsCategory, state.currentScreen())
+        assertEquals("SettingsCategory:READING", state.saveableScreenKey())
+        assertEquals(Screen.StorageManager, state.copy(showStorageManager = true).currentScreen())
+        // Una categoria rimasta nello stato non conta a impostazioni chiuse.
+        assertEquals(Screen.Tabs, state.copy(showSettings = false).currentScreen())
+    }
+
+    @Test
     fun currentScreen_detailWhenSelected() {
         assertEquals(Screen.Detail, MangaUiState(selected = details()).currentScreen())
     }

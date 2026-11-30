@@ -110,6 +110,7 @@ fun AppTopBar(
         Screen.Feedback -> "Aiutaci a migliorare"
         Screen.Changelog -> "Novità"
         Screen.Settings -> "Impostazioni"
+        Screen.SettingsCategory -> state.settingsCategory?.title ?: "Impostazioni"
         Screen.Updates -> "Aggiornamenti"
         Screen.Stats -> "Statistiche"
         Screen.History -> "Cronologia"

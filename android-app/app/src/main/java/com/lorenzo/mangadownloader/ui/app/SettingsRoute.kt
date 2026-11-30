@@ -27,14 +27,16 @@ internal fun SettingsRoute(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     SettingsScreen(
+        category = state.settingsCategory,
         settings = state.settings,
         sourceHealth = state.sourceHealth,
         isBiometricAvailable = state.isBiometricAvailable,
-        isParentalAuthInProgress = state.isParentalAuthInProgress,
         notificationsPermissionGranted = notifications.granted,
         aniListViewerName = state.aniList.viewer?.name,
         isAniListConnecting = state.aniList.isConnecting,
+        downloadedSeriesCount = state.library.size,
         padding = padding,
+        onOpenCategory = viewModel::openSettingsCategory,
         onSelectThemeMode = viewModel::setThemeMode,
         onSelectCardDensity = viewModel::setCardDensity,
         onSelectAnimationLevel = viewModel::setAnimationLevel,

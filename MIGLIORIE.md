@@ -44,6 +44,18 @@
 
 ---
 
+## ⚙️ Impostazioni (analisi del 2026-11-30)
+
+> Fatti su `dev` il 2026-11-30 (dopo il mockup): riepiloghi su una riga, Backup e ripristino, Gestisci memoria con "Libera", sincronizzazione AniList nascosta senza account, colori dinamici solo da Android 12, "Dimensione delle card", tab Home ripristinata dopo il tutorial, "Connetti" tonale, titoli dei numeri più corti, ricerca che porta alla voce. Restano le due decisioni qui sotto.
+
+- [ ] **Labs: luminosità e rotazione sono ancora sperimentali?** 🔎 — Impatto Medio · decisione
+  - Spegnendo i Labs si azzerano anche luminosità e rotazione ([MangaViewModel.kt:1214](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/MangaViewModel.kt#L1214)). Se ormai funzionano, il posto naturale è Lettore (luminosità) e Aspetto (rotazione), e i Labs restano per le versioni di sviluppo.
+
+- [ ] **Titolo grande allineato a sinistra** 🔎 🎨 — Impatto Basso · Sforzo Medio
+  - Il mockup lo usa, ma la barra in alto è la stessa per tutte le schermate: si decide per tutta l'app, non solo per le Impostazioni.
+
+---
+
 ## 🔐 Sicurezza e distribuzione larga
 
 > Audit esterno verificato il 2026-10-26 sul branch `dev`. P0 → P3 è l'ordine consigliato prima di distribuire a molti utenti.

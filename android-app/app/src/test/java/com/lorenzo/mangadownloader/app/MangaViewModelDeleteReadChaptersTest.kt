@@ -119,6 +119,42 @@ class MangaViewModelDeleteReadChaptersTest {
         assertTrue(File(seriesDir, "chapter_003.cbz").exists())
     }
 
+    @Test
+    fun deleteAllReadChapters_freesReadChaptersOfEverySeries() {
+        // Secondo manga: il capitolo 1 è letto, il 2 no.
+        val otherDir = File(DownloadStorage.libraryRoot(application), "vagabond").apply { mkdirs() }
+        File(otherDir, "chapter_001.cbz").writeText("v1")
+        File(otherDir, "chapter_002.cbz").writeText("v2")
+        SeriesMetadataJson.write(
+            File(otherDir, DownloadStorage.SERIES_METADATA_FILE_NAME),
+            SeriesMetadata(
+                sourceId = MangaSourceIds.MANGAPILL,
+                title = "Vagabond",
+                mangaUrl = "https://mangapill.com/manga/2/vagabond",
+                coverFileName = null,
+                totalChapters = 2,
+                readChapterIds = setOf("v1"),
+                chapters = listOf(
+                    metaChapter("1", "chapter_001.cbz", "v1"),
+                    metaChapter("2", "chapter_002.cbz", "v2"),
+                ),
+            ),
+        )
+        val viewModel = createViewModel()
+        viewModel.refreshLibrary(forceRefresh = true)
+        waitUntil { viewModel.state.value.library.size == 2 }
+
+        viewModel.deleteAllReadChapters()
+        // Una sola mutazione per tutti: restano solo i due capitoli non letti.
+        waitUntil { viewModel.state.value.library.sumOf { it.chapters.size } == 2 }
+
+        assertFalse(File(seriesDir, "chapter_001.cbz").exists())
+        assertFalse(File(seriesDir, "chapter_002.cbz").exists())
+        assertTrue(File(seriesDir, "chapter_003.cbz").exists())
+        assertFalse(File(otherDir, "chapter_001.cbz").exists())
+        assertTrue(File(otherDir, "chapter_002.cbz").exists())
+    }
+
     private fun metaChapter(numberText: String, fileName: String, id: String) =
         SeriesMetadataChapter(
             numberText = numberText,

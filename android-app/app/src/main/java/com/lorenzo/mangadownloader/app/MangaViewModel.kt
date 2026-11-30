@@ -412,6 +412,8 @@ data class MangaUiState(
     val showSettings: Boolean = false,
     /** Sotto-pagina delle Impostazioni aperta (null = elenco delle categorie). */
     val settingsCategory: SettingsCategory? = null,
+    /** Voce da far scorrere in vista ed evidenziare nella pagina aperta dalla ricerca. */
+    val settingsHighlight: String? = null,
     val showStorageManager: Boolean = false,
     val showBackup: Boolean = false,
     val showChangelog: Boolean = false,
@@ -919,12 +921,17 @@ class MangaViewModel internal constructor(
         updateState { copy(showSettings = true, settingsCategory = null) }
     }
 
-    fun openSettingsCategory(category: SettingsCategory) {
-        updateState { copy(settingsCategory = category) }
+    fun openSettingsCategory(category: SettingsCategory, highlight: String? = null) {
+        updateState { copy(settingsCategory = category, settingsHighlight = highlight) }
     }
 
     fun closeSettingsCategory() {
-        updateState { copy(settingsCategory = null) }
+        updateState { copy(settingsCategory = null, settingsHighlight = null) }
+    }
+
+    /** L'evidenziazione della voce cercata è stata mostrata: non va ripetuta al ritorno. */
+    fun clearSettingsHighlight() {
+        updateState { copy(settingsHighlight = null) }
     }
 
     /**
@@ -2009,6 +2016,9 @@ class MangaViewModel internal constructor(
     fun deleteDownloadedChapter(chapter: DownloadedChapter) = reader.deleteDownloadedChapter(chapter)
 
     fun deleteReadChapters(series: DownloadedSeries) = reader.deleteReadChapters(series)
+
+    /** "Libera" della Gestione memoria: i capitoli letti di tutti i manga, in un colpo solo. */
+    fun deleteAllReadChapters() = reader.deleteAllReadChapters(_state.value.library)
 
     fun deleteDownloadedSeries(series: DownloadedSeries? = _state.value.selectedDownloadedSeries) =
         reader.deleteDownloadedSeries(series)

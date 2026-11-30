@@ -35,6 +35,8 @@ internal fun SettingsRoute(
         aniListViewerName = state.aniList.viewer?.name,
         isAniListConnecting = state.aniList.isConnecting,
         downloadedSeriesCount = state.library.size,
+        highlight = state.settingsHighlight,
+        onHighlightShown = viewModel::clearSettingsHighlight,
         padding = padding,
         onOpenCategory = viewModel::openSettingsCategory,
         onSelectThemeMode = viewModel::setThemeMode,

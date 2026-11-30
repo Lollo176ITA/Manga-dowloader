@@ -81,6 +81,21 @@ class MangaViewModelBackNavigationTest {
     }
 
     @Test
+    fun searchResult_highlightsTheItemOnce() {
+        val viewModel = createViewModel()
+
+        viewModel.openSettings()
+        viewModel.openSettingsCategory(SettingsCategory.READING, highlight = "Doppio tap per zoomare")
+        assertEquals("Doppio tap per zoomare", viewModel.state.value.settingsHighlight)
+
+        // Mostrata l'evidenziazione, tornando indietro e rientrando non si ripete.
+        viewModel.clearSettingsHighlight()
+        viewModel.handleBack()
+        viewModel.openSettingsCategory(SettingsCategory.READING)
+        assertEquals(null, viewModel.state.value.settingsHighlight)
+    }
+
+    @Test
     fun handleBack_onTabsIsNoOp() {
         val viewModel = createViewModel()
 

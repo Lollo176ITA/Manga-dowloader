@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,8 +63,11 @@ fun SettingsScreen(
     aniListViewerName: String?,
     isAniListConnecting: Boolean,
     downloadedSeriesCount: Int,
+    /** Voce arrivata da un risultato della ricerca, da portare in vista ed evidenziare. */
+    highlight: String?,
+    onHighlightShown: () -> Unit,
     padding: PaddingValues,
-    onOpenCategory: (SettingsCategory) -> Unit,
+    onOpenCategory: (SettingsCategory, highlight: String?) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectCardDensity: (CardDensity) -> Unit,
@@ -110,14 +115,17 @@ fun SettingsScreen(
         maintenance[id]?.let { "In manutenzione: $it" } ?: unreachable[id]
     }
 
+    val highlightTarget = remember(highlight) { highlight?.let { SettingsHighlight(it, onHighlightShown) } }
+    CompositionLocalProvider(LocalSettingsHighlight provides highlightTarget) {
     SettingsPage(padding) {
         when (category) {
             null -> SettingsRoot(
                 settings = settings,
                 sourceIssues = MangaSourceCatalog.descriptors
                     .filter { it.id !in settings.disabledSourceIds && sourceWarning(it.id) != null }
-                    .map { it.displayName },
-                aniListConnected = aniListViewerName != null,
+                    .map { it.displayName to (it.id in maintenance) },
+                aniListViewerName = aniListViewerName,
+                isAniListConnecting = isAniListConnecting,
                 downloadedSeriesCount = downloadedSeriesCount,
                 appVersion = appVersion,
                 onOpenCategory = onOpenCategory,
@@ -138,14 +146,17 @@ fun SettingsScreen(
                     },
                     onSelect = onSelectThemeMode,
                 )
-                switchItem(
-                    title = "Colori dinamici",
-                    description = "Usa i colori dello sfondo del telefono",
-                    checked = settings.useDynamicColor,
-                    onCheckedChange = onToggleDynamicColor,
-                )
+                // Il tema li usa solo da Android 12: prima l'interruttore non farebbe nulla.
+                if (DynamicColorSupported) {
+                    switchItem(
+                        title = "Colori dinamici",
+                        description = "Usa i colori dello sfondo del telefono",
+                        checked = settings.useDynamicColor,
+                        onCheckedChange = onToggleDynamicColor,
+                    )
+                }
                 choiceItem(
-                    title = "Dimensione card home",
+                    title = "Dimensione delle card",
                     options = CardDensity.entries,
                     selected = settings.cardDensity,
                     label = { it.label },
@@ -227,14 +238,14 @@ fun SettingsScreen(
                     onCheckedChange = onToggleAutoDownload,
                 )
                 stepperItem(
-                    title = "Capitoli rimanenti prima di scaricare",
+                    title = "Scarica quando ne mancano",
                     value = settings.autoDownloadTriggerChapters,
                     onValueChange = onTriggerChange,
                     min = 1,
                     enabled = settings.autoDownloadEnabled,
                 )
                 stepperItem(
-                    title = "Quanti capitoli scaricare ogni volta",
+                    title = "Capitoli per volta",
                     value = settings.autoDownloadBatchSize,
                     onValueChange = onBatchChange,
                     min = 1,
@@ -247,7 +258,7 @@ fun SettingsScreen(
                     onCheckedChange = onToggleSmartCleanup,
                 )
                 stepperItem(
-                    title = "Capitoli precedenti da mantenere",
+                    title = "Capitoli letti da tenere",
                     value = settings.smartCleanupKeepPreviousChapters,
                     onValueChange = onSmartCleanupKeepChange,
                     min = 0,
@@ -282,20 +293,22 @@ fun SettingsScreen(
                     onConnect = onConnectAniList,
                     onDisconnect = onDisconnectAniList,
                 )
-                switchItem(
-                    title = "Sincronizza lettura",
-                    description = "A fine capitolo aggiorna stato e progresso su AniList",
-                    checked = settings.aniListSyncEnabled,
-                    onCheckedChange = onToggleAniListSync,
-                    enabled = aniListViewerName != null,
-                )
-                switchItem(
-                    title = "Sincronizza preferiti",
-                    description = "Unisce i preferiti dell'app e di AniList, senza rimuovere nulla",
-                    checked = settings.aniListFavoritesSyncEnabled,
-                    onCheckedChange = onToggleAniListFavoritesSync,
-                    enabled = aniListViewerName != null,
-                )
+                // Senza account le due righe non compaiono: valgono "sì" di default e, grigie
+                // ma accese, sembrava che sincronizzassero qualcosa.
+                if (aniListViewerName != null) {
+                    switchItem(
+                        title = "Sincronizza lettura",
+                        description = "A fine capitolo aggiorna stato e progresso su AniList",
+                        checked = settings.aniListSyncEnabled,
+                        onCheckedChange = onToggleAniListSync,
+                    )
+                    switchItem(
+                        title = "Sincronizza preferiti",
+                        description = "Unisce i preferiti dell'app e di AniList, senza rimuovere nulla",
+                        checked = settings.aniListFavoritesSyncEnabled,
+                        onCheckedChange = onToggleAniListFavoritesSync,
+                    )
+                }
                 switchItem(
                     title = "Notifiche preferiti",
                     description = "Avvisa quando esce un nuovo capitolo",
@@ -401,6 +414,7 @@ fun SettingsScreen(
             }
         }
     }
+    }
 }
 
 /** Colonna scorrevole comune a radice e sotto-pagine. */
@@ -425,19 +439,20 @@ private fun SettingsPage(padding: PaddingValues, content: @Composable ColumnScop
 @Composable
 private fun SettingsRoot(
     settings: AppSettings,
-    /** Nomi delle fonti attive che non rispondono o sono in manutenzione. */
-    sourceIssues: List<String>,
-    aniListConnected: Boolean,
+    /** Fonti attive che non rispondono o sono in manutenzione: nome e "in manutenzione?". */
+    sourceIssues: List<Pair<String, Boolean>>,
+    aniListViewerName: String?,
+    isAniListConnecting: Boolean,
     downloadedSeriesCount: Int,
     appVersion: String,
-    onOpenCategory: (SettingsCategory) -> Unit,
+    onOpenCategory: (SettingsCategory, highlight: String?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     SettingsSearchField(query = query, onQueryChange = { query = it })
 
     val trimmed = query.trim()
     if (trimmed.isNotEmpty()) {
-        val results = SettingsSearchIndex.filter { it.matches(trimmed) }
+        val results = settingsSearchIndex().filter { it.matches(trimmed) }
         if (results.isEmpty()) {
             Text(
                 text = "Nessuna impostazione per \"$trimmed\"",
@@ -457,7 +472,7 @@ private fun SettingsRoot(
                         icon = result.category.icon,
                         onClick = {
                             query = ""
-                            onOpenCategory(result.category)
+                            onOpenCategory(result.category, result.target)
                         },
                     )
                 },
@@ -471,7 +486,7 @@ private fun SettingsRoot(
             title = category.title,
             summary = summary,
             icon = category.icon,
-            onClick = { onOpenCategory(category) },
+            onClick = { onOpenCategory(category, null) },
         )
     }
     val activeSources = MangaSourceCatalog.descriptors.count { it.id !in settings.disabledSourceIds }
@@ -481,44 +496,50 @@ private fun SettingsRoot(
         listOf(
             entry(
                 SettingsCategory.APPEARANCE,
-                "Tema ${settings.themeMode.summaryLabel} · card ${settings.cardDensity.label.lowercase()} · " +
-                    settings.animationLevel.summaryLabel,
+                "Tema ${settings.themeMode.summaryLabel} · card ${settings.cardDensity.summaryLabel}",
             ),
             entry(
                 SettingsCategory.READING,
-                "${settings.readingMode.shortLabel} · pagine doppie: " +
-                    "${settings.spreadPageMode.shortLabel.lowercase()} · spazio " +
-                    PageSpacingLabels[settings.readerPageSpacingDp].orEmpty().lowercase(),
+                "${settings.readingMode.shortLabel} · pagine doppie ${settings.spreadPageMode.summaryLabel}",
             ),
             entry(
                 SettingsCategory.DOWNLOADS,
-                "Auto-download ${onOff(settings.autoDownloadEnabled)} · pulizia " +
-                    "${onOffFem(settings.smartCleanupEnabled)} · ${seriesCountLabel(downloadedSeriesCount)}",
+                "Auto-download ${onOff(settings.autoDownloadEnabled)} · " +
+                    seriesCountLabel(downloadedSeriesCount, short = true),
             ),
         ),
     )
     SettingsEntryGroup(
         listOf(
+            // Le notizie prima dei numeri: se una fonte è ferma, la riga dice quale.
             SettingsEntry(
                 title = SettingsCategory.SOURCES.title,
-                summary = "$activeSources attive su $totalSources" + when (sourceIssues.size) {
-                    0 -> ""
-                    1 -> " · ${sourceIssues.single()} non disponibile"
-                    else -> " · ${sourceIssues.size} non disponibili"
+                summary = when (sourceIssues.size) {
+                    0 -> "$activeSources attive su $totalSources"
+                    1 -> sourceIssues.single().let { (name, maintenance) ->
+                        if (maintenance) "$name in manutenzione" else "$name non risponde"
+                    }
+                    else -> "${sourceIssues.size} fonti non disponibili"
                 },
                 icon = SettingsCategory.SOURCES.icon,
                 isWarning = sourceIssues.isNotEmpty(),
-                onClick = { onOpenCategory(SettingsCategory.SOURCES) },
+                onClick = { onOpenCategory(SettingsCategory.SOURCES, null) },
             ),
             entry(
                 SettingsCategory.ACCOUNT,
-                "AniList ${if (aniListConnected) "collegato" else "non collegato"} · notifiche " +
-                    onOffFem(settings.favoriteNewChapterNotificationsEnabled, plural = true),
+                when {
+                    isAniListConnecting -> "Collegamento ad AniList…"
+                    aniListViewerName != null -> "Connesso come $aniListViewerName"
+                    else -> "AniList non collegato"
+                },
             ),
             entry(
                 SettingsCategory.PRIVACY,
-                "Controllo genitori ${onOff(settings.parentalControlEnabled)} · adulti " +
-                    if (settings.hideAdultContent || settings.parentalControlEnabled) "nascosti" else "visibili",
+                when {
+                    settings.parentalControlEnabled -> "Controllo genitori attivo"
+                    settings.hideAdultContent -> "Manga per adulti nascosti"
+                    else -> "Controllo genitori spento"
+                },
             ),
         ),
     )
@@ -528,7 +549,7 @@ private fun SettingsRoot(
                 SettingsCategory.LABS,
                 "Funzioni sperimentali ${onOffFem(settings.labsEnabled, plural = true)}",
             ),
-            entry(SettingsCategory.INFO, "MangApp $appVersion · novità · segnala un problema"),
+            entry(SettingsCategory.INFO, "MangApp $appVersion"),
         ),
     )
 }
@@ -542,7 +563,28 @@ private fun onOffFem(on: Boolean, plural: Boolean = false) = when {
     else -> "spenta"
 }
 
-private fun seriesCountLabel(count: Int) = if (count == 1) "1 manga scaricato" else "$count manga scaricati"
+private fun seriesCountLabel(count: Int, short: Boolean = false) = when {
+    short -> "$count manga"
+    count == 1 -> "1 manga scaricato"
+    else -> "$count manga scaricati"
+}
+
+/** I colori dinamici esistono da Android 12: sotto, la voce non si mostra né si cerca. */
+private val DynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+private val CardDensity.summaryLabel: String
+    get() = when (this) {
+        CardDensity.COMPACT -> "compatte"
+        CardDensity.NORMAL -> "normali"
+        CardDensity.LARGE -> "grandi"
+    }
+
+private val SpreadPageMode.summaryLabel: String
+    get() = when (this) {
+        SpreadPageMode.FIT -> "adattate"
+        SpreadPageMode.SPLIT -> "divise"
+        SpreadPageMode.ROTATE -> "ruotate"
+    }
 
 private val PageSpacingLabels = mapOf(
     0 to "Zero",
@@ -565,13 +607,6 @@ private val ThemeMode.summaryLabel: String
         ThemeMode.DARK -> "scuro"
     }
 
-private val AnimationLevel.summaryLabel: String
-    get() = when (this) {
-        AnimationLevel.FULL -> "animazioni complete"
-        AnimationLevel.REDUCED -> "animazioni ridotte"
-        AnimationLevel.NONE -> "senza animazioni"
-    }
-
 private val SettingsCategory.icon
     get() = when (this) {
         SettingsCategory.APPEARANCE -> Icons.Default.Palette
@@ -584,47 +619,56 @@ private val SettingsCategory.icon
         SettingsCategory.INFO -> Icons.Default.Info
     }
 
-/** Una voce cercabile: titolo, parole in più che la descrivono e la categoria che la contiene. */
-private class SearchItem(val title: String, val category: SettingsCategory, val keywords: String = "") {
+/**
+ * Una voce cercabile: titolo, parole in più che la descrivono, la categoria che la contiene e
+ * la chiave della riga da evidenziare ([target], di norma il titolo stesso; `null` = nessuna).
+ */
+private class SearchItem(
+    val title: String,
+    val category: SettingsCategory,
+    val keywords: String = "",
+    val target: String? = title,
+) {
     fun matches(query: String): Boolean =
         title.contains(query, ignoreCase = true) || keywords.contains(query, ignoreCase = true)
 }
 
 /**
- * Indice della ricerca: i titoli delle voci di ogni sotto-pagina. Va tenuto allineato a mano
- * quando si aggiunge una voce (le pagine sono codice, non dati: non si possono enumerare).
+ * Indice della ricerca: le voci di ogni sotto-pagina. Va tenuto allineato a mano quando si
+ * aggiunge una voce (le pagine sono codice, non dati: non si possono enumerare).
  */
-private val SettingsSearchIndex = listOf(
-    SearchItem("Tema", SettingsCategory.APPEARANCE, "chiaro scuro dark"),
-    SearchItem("Colori dinamici", SettingsCategory.APPEARANCE, "material you sfondo"),
-    SearchItem("Dimensione card home", SettingsCategory.APPEARANCE, "densità compatta grande"),
-    SearchItem("Animazioni", SettingsCategory.APPEARANCE, "movimento rimbalzo"),
-    SearchItem("Mostra la tab Home", SettingsCategory.APPEARANCE),
-    SearchItem("Widget \"Continua a leggere\"", SettingsCategory.APPEARANCE),
-    SearchItem("Modalità di lettura", SettingsCategory.READING, "verticale pagine manga destra"),
-    SearchItem("Pagine doppie", SettingsCategory.READING, "facciate dividi ruota"),
-    SearchItem("Spazio tra le pagine", SettingsCategory.READING),
-    SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"),
-    SearchItem("Mantieni schermo acceso", SettingsCategory.READING),
-    SearchItem("Auto-download", SettingsCategory.DOWNLOADS, "scarica automatico"),
-    SearchItem("Pulizia intelligente", SettingsCategory.DOWNLOADS, "elimina capitoli letti"),
-    SearchItem("Gestisci memoria", SettingsCategory.DOWNLOADS, "spazio storage"),
-    SearchItem("Fonti", SettingsCategory.SOURCES, MangaSourceCatalog.descriptors.joinToString(" ") { it.displayName }),
-    SearchItem("Account AniList", SettingsCategory.ACCOUNT, "collega"),
-    SearchItem("Sincronizza lettura", SettingsCategory.ACCOUNT, "anilist sync"),
-    SearchItem("Sincronizza preferiti", SettingsCategory.ACCOUNT, "anilist sync"),
-    SearchItem("Notifiche preferiti", SettingsCategory.ACCOUNT, "nuovi capitoli avvisi"),
-    SearchItem("Backup e ripristino", SettingsCategory.ACCOUNT, "esporta importa"),
-    SearchItem("Nascondi manga per adulti", SettingsCategory.PRIVACY, "ecchi"),
-    SearchItem("Controllo genitori", SettingsCategory.PRIVACY, "parental pin"),
-    SearchItem("Cambia PIN", SettingsCategory.PRIVACY),
-    SearchItem("Sblocco biometrico", SettingsCategory.PRIVACY, "impronta volto"),
-    SearchItem("Funzioni sperimentali", SettingsCategory.LABS, "labs"),
-    SearchItem("Aggiornamenti di sviluppo", SettingsCategory.LABS, "preview dev"),
-    SearchItem("Luminosità lettore", SettingsCategory.LABS),
-    SearchItem("Rotazione schermo", SettingsCategory.LABS, "orizzontale landscape"),
-    SearchItem("Versione", SettingsCategory.INFO),
-    SearchItem("Novità", SettingsCategory.INFO, "changelog"),
-    SearchItem("Aiutaci a migliorare", SettingsCategory.INFO, "segnala bug feedback"),
-    SearchItem("Rivedi il tutorial", SettingsCategory.INFO),
-)
+private fun settingsSearchIndex(): List<SearchItem> = buildList {
+    add(SearchItem("Tema", SettingsCategory.APPEARANCE, "chiaro scuro dark"))
+    if (DynamicColorSupported) add(SearchItem("Colori dinamici", SettingsCategory.APPEARANCE, "material you sfondo"))
+    add(SearchItem("Dimensione delle card", SettingsCategory.APPEARANCE, "densità compatta grande"))
+    add(SearchItem("Animazioni", SettingsCategory.APPEARANCE, "movimento rimbalzo"))
+    add(SearchItem("Mostra la tab Home", SettingsCategory.APPEARANCE))
+    add(SearchItem("Widget \"Continua a leggere\"", SettingsCategory.APPEARANCE, target = ReadingWidgetKey))
+    add(SearchItem("Modalità di lettura", SettingsCategory.READING, "verticale pagine manga destra"))
+    add(SearchItem("Pagine doppie", SettingsCategory.READING, "facciate dividi ruota"))
+    add(SearchItem("Spazio tra le pagine", SettingsCategory.READING))
+    add(SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"))
+    add(SearchItem("Mantieni schermo acceso", SettingsCategory.READING))
+    add(SearchItem("Auto-download", SettingsCategory.DOWNLOADS, "scarica automatico"))
+    add(SearchItem("Pulizia intelligente", SettingsCategory.DOWNLOADS, "elimina capitoli letti"))
+    add(SearchItem("Gestisci memoria", SettingsCategory.DOWNLOADS, "spazio storage"))
+    add(SearchItem("Fonti", SettingsCategory.SOURCES, "siti", target = null))
+    MangaSourceCatalog.descriptors.forEach { add(SearchItem(it.displayName, SettingsCategory.SOURCES, "fonte")) }
+    add(SearchItem("Account AniList", SettingsCategory.ACCOUNT, "collega"))
+    add(SearchItem("Sincronizza lettura", SettingsCategory.ACCOUNT, "anilist sync"))
+    add(SearchItem("Sincronizza preferiti", SettingsCategory.ACCOUNT, "anilist sync"))
+    add(SearchItem("Notifiche preferiti", SettingsCategory.ACCOUNT, "nuovi capitoli avvisi"))
+    add(SearchItem("Backup e ripristino", SettingsCategory.ACCOUNT, "esporta importa"))
+    add(SearchItem("Nascondi manga per adulti", SettingsCategory.PRIVACY, "ecchi"))
+    add(SearchItem("Controllo genitori", SettingsCategory.PRIVACY, "parental pin"))
+    add(SearchItem("Cambia PIN", SettingsCategory.PRIVACY))
+    add(SearchItem("Sblocco biometrico", SettingsCategory.PRIVACY, "impronta volto"))
+    add(SearchItem("Funzioni sperimentali", SettingsCategory.LABS, "labs", target = "Abilita funzioni sperimentali"))
+    add(SearchItem("Aggiornamenti di sviluppo", SettingsCategory.LABS, "preview dev", target = "Scarica aggiornamenti di sviluppo"))
+    add(SearchItem("Luminosità lettore", SettingsCategory.LABS))
+    add(SearchItem("Rotazione schermo", SettingsCategory.LABS, "orizzontale landscape"))
+    add(SearchItem("Versione", SettingsCategory.INFO))
+    add(SearchItem("Novità", SettingsCategory.INFO, "changelog"))
+    add(SearchItem("Aiutaci a migliorare", SettingsCategory.INFO, "segnala bug feedback"))
+    add(SearchItem("Rivedi il tutorial", SettingsCategory.INFO))
+}

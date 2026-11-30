@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.settings
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,6 +44,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -47,17 +53,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 import com.lorenzo.mangadownloader.ui.widget.ReadingWidgetPinning
+import kotlinx.coroutines.delay
 
 /** Opacità del testo di una riga che dipende da un'altra impostazione spenta. */
 private const val DisabledAlpha = 0.45f
@@ -97,8 +106,12 @@ fun SettingsEntryGroup(entries: List<SettingsEntry>, modifier: Modifier = Modifi
                 verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { CategoryBadge(entry.icon) },
                 supportingContent = {
+                    // Una riga sola: col testo grande del telefono il riepilogo finisce coi
+                    // puntini invece di andare a capo, e l'elenco tiene l'altezza.
                     Text(
                         text = entry.summary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = if (entry.isWarning) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -168,12 +181,21 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** Raccoglie le righe di una [SettingsCard], così i divisori vanno solo *tra* le righe visibili. */
 class SettingsCardScope internal constructor() {
-    internal val items = mutableListOf<@Composable () -> Unit>()
+    internal val items = mutableListOf<Pair<String?, @Composable () -> Unit>>()
 
-    fun item(content: @Composable () -> Unit) {
-        items += content
+    /** [key] identifica la riga per la ricerca (vedi [SettingsHighlight]); di solito il titolo. */
+    fun item(key: String? = null, content: @Composable () -> Unit) {
+        items += key to content
     }
 }
+
+/**
+ * Voce da evidenziare, arrivando da un risultato della ricerca: la riga con quella chiave
+ * scorre in vista e si illumina per un attimo, poi [onShown] la consuma.
+ */
+class SettingsHighlight(val key: String, val onShown: () -> Unit)
+
+val LocalSettingsHighlight = staticCompositionLocalOf<SettingsHighlight?> { null }
 
 /**
  * Card di una sotto-pagina: tutte le voci della categoria in un contenitore solo, separate da
@@ -187,13 +209,42 @@ fun SettingsCard(modifier: Modifier = Modifier, content: SettingsCardScope.() ->
         shape = MaterialTheme.shapes.large,
         colors = appCardColors(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            items.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                item()
+        val highlight = LocalSettingsHighlight.current
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            items.forEachIndexed { index, (key, item) ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                val target = highlight?.takeIf { key != null && it.key == key }
+                Box(
+                    modifier = Modifier
+                        .then(if (target != null) Modifier.highlightOnce(target) else Modifier)
+                        .padding(horizontal = 16.dp),
+                ) { item() }
             }
         }
     }
+}
+
+/** Porta la riga in vista e la illumina col colore primario, che poi sfuma. */
+@Composable
+private fun Modifier.highlightOnce(target: SettingsHighlight): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val glow = remember { Animatable(0f) }
+    val fade = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(target) {
+        requester.bringIntoView()
+        glow.snapTo(1f)
+        delay(700)
+        glow.animateTo(0f, fade)
+        target.onShown()
+    }
+    val color = MaterialTheme.colorScheme.primary
+    return bringIntoViewRequester(requester)
+        .drawBehind { drawRect(color.copy(alpha = 0.18f * glow.value)) }
 }
 
 /** Titolo, descrizione e avviso (in colore d'errore) di una riga. */
@@ -236,7 +287,7 @@ fun SettingsCardScope.switchItem(
     description: String? = null,
     warning: String? = null,
     enabled: Boolean = true,
-) = item {
+) = item(key = title) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -269,7 +320,7 @@ fun SettingsCardScope.navItem(
     onClick: (() -> Unit)?,
     description: String? = null,
     enabled: Boolean = true,
-) = item { NavRow(title, onClick, description, enabled) }
+) = item(key = title) { NavRow(title, onClick, description, enabled) }
 
 @Composable
 private fun NavRow(title: String, onClick: (() -> Unit)?, description: String?, enabled: Boolean = true) {
@@ -307,7 +358,7 @@ fun <T> SettingsCardScope.choiceItem(
     onSelect: (T) -> Unit,
     icon: ((T) -> ImageVector)? = null,
     footer: String? = null,
-) = item {
+) = item(key = title) {
     Column(modifier = Modifier.padding(vertical = 14.dp)) {
         Text(
             text = title,
@@ -352,7 +403,7 @@ fun SettingsCardScope.stepperItem(
     min: Int,
     max: Int = 99,
     enabled: Boolean = true,
-) = item {
+) = item(key = title) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -395,7 +446,7 @@ fun SettingsCardScope.aniListAccountItem(
     isConnecting: Boolean,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-) = item {
+) = item(key = "Account AniList") {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,7 +475,9 @@ fun SettingsCardScope.aniListAccountItem(
         )
         Spacer(modifier = Modifier.width(8.dp))
         if (viewerName == null) {
-            OutlinedButton(onClick = onConnect, enabled = !isConnecting) { Text("Connetti") }
+            // Tonale: con il contorno, in Material 1.5 il testo è grigio e l'unica azione
+            // della pagina sembrava spenta.
+            FilledTonalButton(onClick = onConnect, enabled = !isConnecting) { Text("Connetti") }
         } else {
             OutlinedButton(onClick = onDisconnect) { Text("Disconnetti") }
         }
@@ -436,7 +489,10 @@ fun SettingsCardScope.aniListAccountItem(
  * telefono, quindi si offre da qui. Lo stato ("già nella Home") si rilegge a ogni ritorno
  * sull'app, perché l'aggiunta avviene nel dialog del launcher.
  */
-fun SettingsCardScope.readingWidgetItem() = item { ReadingWidgetRow() }
+fun SettingsCardScope.readingWidgetItem() = item(key = ReadingWidgetKey) { ReadingWidgetRow() }
+
+/** Chiave fissa: il titolo della riga cambia a seconda che il widget sia già nella Home. */
+const val ReadingWidgetKey = "widget"
 
 @Composable
 private fun ReadingWidgetRow() {

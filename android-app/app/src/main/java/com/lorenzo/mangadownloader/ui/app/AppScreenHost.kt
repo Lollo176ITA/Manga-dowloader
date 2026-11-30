@@ -97,6 +97,7 @@ internal fun AppScreenHost(
                 onOpenSeries = viewModel::selectDownloadedSeries,
                 onDeleteSeries = viewModel::deleteDownloadedSeries,
                 onDeleteReadChapters = viewModel::deleteReadChapters,
+                onDeleteAllReadChapters = viewModel::deleteAllReadChapters,
             )
         }
         Screen.Updates -> {

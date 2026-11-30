@@ -1,7 +1,7 @@
 package com.lorenzo.mangadownloader.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,26 +12,31 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +58,6 @@ import com.lorenzo.mangadownloader.ui.components.DeleteReadChaptersDialog
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.appCardColors
-import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.library.formatBytes
 import com.lorenzo.mangadownloader.ui.library.readChaptersSizeBytes
 import com.lorenzo.mangadownloader.ui.library.readDownloadedChapters
@@ -68,6 +71,8 @@ enum class StorageSortOrder { SIZE_DESC, SIZE_ASC, NAME }
 data class SeriesStorageInfo(
     val series: DownloadedSeries,
     val sizeBytes: Long,
+    /** Byte dei capitoli scaricati e già letti: ciò che "Libera" eliminerebbe. */
+    val readBytes: Long,
     val color: Color,
 )
 
@@ -78,6 +83,7 @@ fun StorageScreen(
     onOpenSeries: (DownloadedSeries) -> Unit,
     onDeleteSeries: (DownloadedSeries) -> Unit,
     onDeleteReadChapters: (DownloadedSeries) -> Unit,
+    onDeleteAllReadChapters: () -> Unit,
 ) {
     // Le dimensioni si leggono dal filesystem: fuori dal main thread per non
     // bloccare la UI. Si ricalcola quando la libreria cambia (es. dopo un'eliminazione).
@@ -87,6 +93,7 @@ fun StorageScreen(
                 SeriesStorageInfo(
                     series = series,
                     sizeBytes = series.storageSizeBytes(),
+                    readBytes = series.readChaptersSizeBytes(),
                     color = seriesColor(series.colorKey()),
                 )
             }
@@ -96,6 +103,7 @@ fun StorageScreen(
     var sortOrder by remember { mutableStateOf(StorageSortOrder.SIZE_DESC) }
     var pendingDeletion by remember { mutableStateOf<DownloadedSeries?>(null) }
     var pendingReadDeletion by remember { mutableStateOf<DownloadedSeries?>(null) }
+    var pendingFreeAll by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -118,34 +126,55 @@ fun StorageScreen(
                 val totalBytes = remember(items) { items.sumOf { it.sizeBytes } }
                 val barSegments = remember(items) { items.sortedByDescending { it.sizeBytes } }
                 val sortedItems = remember(items, sortOrder) { items.sortedByOrder(sortOrder) }
+                val freeable = remember(items) { ReadChaptersSummary.of(items) }
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
                     item(key = "header") {
                         StorageHeader(
                             totalBytes = totalBytes,
                             seriesCount = items.size,
                             segments = barSegments,
+                            freeable = freeable,
+                            onFreeAll = { pendingFreeAll = true },
+                            modifier = Modifier.padding(bottom = 10.dp),
                         )
                     }
                     item(key = "sort") {
-                        StorageSortPicker(
+                        StorageSortChips(
                             selected = sortOrder,
                             onSelect = { sortOrder = it },
+                            modifier = Modifier.padding(bottom = 6.dp),
                         )
                     }
-                    items(sortedItems, key = { it.series.directory.absolutePath }) { info ->
+                    itemsIndexed(sortedItems, key = { _, info -> info.series.directory.absolutePath }) { index, info ->
                         StorageSeriesRow(
                             info = info,
-                            totalBytes = totalBytes,
+                            index = index,
+                            count = sortedItems.size,
                             onOpen = { onOpenSeries(info.series) },
                             onDelete = { pendingDeletion = info.series },
                             onDeleteReadChapters = { pendingReadDeletion = info.series },
                         )
                     }
+                }
+
+                if (pendingFreeAll) {
+                    ConfirmationDialog(
+                        title = "Liberare ${formatBytes(freeable.bytes)}?",
+                        text = "Eliminerai ${readChaptersLabel(freeable.chapters)} da " +
+                            "${mangaLabel(freeable.series)}. Restano segnati come letti e potrai " +
+                            "riscaricarli; quelli non ancora letti non vengono toccati.",
+                        confirmLabel = "Elimina",
+                        onDismiss = { pendingFreeAll = false },
+                        onConfirm = {
+                            pendingFreeAll = false
+                            onDeleteAllReadChapters()
+                        },
+                    )
                 }
             }
         }
@@ -180,14 +209,38 @@ fun StorageScreen(
     }
 }
 
+/** Quanto libererebbe "Libera": capitoli letti scaricati, sommati su tutti i manga. */
+private data class ReadChaptersSummary(val bytes: Long, val chapters: Int, val series: Int) {
+    companion object {
+        fun of(items: List<SeriesStorageInfo>): ReadChaptersSummary {
+            val withRead = items.filter { info -> info.series.chapters.any { it.isRead } }
+            return ReadChaptersSummary(
+                bytes = withRead.sumOf { it.readBytes },
+                chapters = withRead.sumOf { info -> info.series.chapters.count { it.isRead } },
+                series = withRead.size,
+            )
+        }
+    }
+}
+
+private fun chaptersLabel(count: Int) = if (count == 1) "1 capitolo" else "$count capitoli"
+
+private fun readChaptersLabel(count: Int) =
+    if (count == 1) "1 capitolo già letto" else "$count capitoli già letti"
+
+private fun mangaLabel(count: Int) = if (count == 1) "1 manga" else "$count manga"
+
 @Composable
 private fun StorageHeader(
     totalBytes: Long,
     seriesCount: Int,
     segments: List<SeriesStorageInfo>,
+    freeable: ReadChaptersSummary,
+    onFreeAll: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = appCardColors(),
     ) {
@@ -204,12 +257,40 @@ private fun StorageHeader(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (seriesCount == 1) "1 manga" else "$seriesCount manga",
+                text = mangaLabel(seriesCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(16.dp))
             StorageBar(segments = segments, totalBytes = totalBytes)
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    if (freeable.chapters > 0) {
+                        Text(
+                            text = "${formatBytes(freeable.bytes)} di capitoli già letti",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${chaptersLabel(freeable.chapters)} in ${mangaLabel(freeable.series)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = "Nessun capitolo letto da liberare",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                FilledTonalButton(onClick = onFreeAll, enabled = freeable.chapters > 0) {
+                    Text("Libera")
+                }
+            }
         }
     }
 }
@@ -243,107 +324,99 @@ private fun StorageBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Ordinamento a chip: più basso dei segmenti a tutta larghezza, così la lista sale. */
 @Composable
-private fun StorageSortPicker(
+private fun StorageSortChips(
     selected: StorageSortOrder,
     onSelect: (StorageSortOrder) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val options = listOf(
         StorageSortOrder.SIZE_DESC to "Più grandi",
         StorageSortOrder.SIZE_ASC to "Più piccoli",
         StorageSortOrder.NAME to "Nome",
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (order, label) ->
-            SegmentedButton(
-                selected = selected == order,
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (order, label) ->
+            val active = selected == order
+            FilterChip(
+                selected = active,
                 onClick = { onSelect(order) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 label = { Text(label) },
+                leadingIcon = if (active) {
+                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+                shapes = FilterChipDefaults.shapes(),
             )
         }
     }
 }
 
+/**
+ * Riga di un manga: neutra come le altre liste dell'app. Il colore della serie resta solo
+ * come pallino sulla copertina, che la collega al suo pezzo nella barra in alto (prima tutta
+ * la card era tinta, e con tante serie la lista diventava un arcobaleno).
+ */
 @Composable
 private fun StorageSeriesRow(
     info: SeriesStorageInfo,
-    totalBytes: Long,
+    index: Int,
+    count: Int,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onDeleteReadChapters: () -> Unit,
 ) {
     val series = info.series
-    val percent = if (totalBytes > 0) {
-        (info.sizeBytes.toDouble() / totalBytes * 100).coerceIn(0.0, 100.0)
-    } else {
-        0.0
-    }
     val readDownloaded = series.chapters.count { it.isRead }
-    Card(
+    SegmentedListItem(
         // Tap sulla riga: apre la serie per ispezionarla prima di decidere cosa eliminare.
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpen),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            // La card è tinta col colore della serie: ogni manga ha la sua identità cromatica,
-            // restando leggibile (mix leggero sopra surfaceContainerHigh in light e dark).
-            containerColor = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, info.color, 0.20f),
+        onClick = onOpen,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Striscia colorata: stesso colore del segmento di questo manga nella barra.
-            Box(
-                modifier = Modifier
-                    .width(6.dp)
-                    .height(56.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(info.color),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            CoverImage(
-                model = series.coverFile,
-                title = series.title,
-                modifier = Modifier
-                    .width(44.dp)
-                    .height(60.dp)
-                    .clip(MaterialTheme.shapes.medium),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = series.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+        verticalAlignment = Alignment.CenterVertically,
+        leadingContent = {
+            Box {
+                CoverImage(
+                    model = series.coverFile,
+                    title = series.title,
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(56.dp)
+                        .clip(MaterialTheme.shapes.small),
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                // Disambigua: i "letti" sono il progresso di lettura, la % è la quota di spazio.
-                Text(
-                    text = "$readDownloaded/${series.chapters.size} letti · " +
-                        "${String.format(Locale.US, "%.0f", percent)}% dello spazio",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 4.dp, y = 4.dp)
+                        .size(14.dp)
+                        .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                        .padding(2.dp)
+                        .background(info.color, CircleShape),
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = formatBytes(info.sizeBytes),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            StorageRowActionsMenu(
-                seriesTitle = series.title,
-                hasReadChapters = readDownloaded > 0,
-                onDelete = onDelete,
-                onDeleteReadChapters = onDeleteReadChapters,
-            )
-        }
+        },
+        supportingContent = { Text("$readDownloaded/${series.chapters.size} letti") },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatBytes(info.sizeBytes),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                StorageRowActionsMenu(
+                    seriesTitle = series.title,
+                    hasReadChapters = readDownloaded > 0,
+                    onDelete = onDelete,
+                    onDeleteReadChapters = onDeleteReadChapters,
+                )
+            }
+        },
+    ) {
+        Text(series.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -412,7 +485,7 @@ private fun DownloadedSeries.colorKey(): String = directory.name
 
 /**
  * Colore categorico stabile per manga: la stessa serie ottiene sempre lo stesso
- * colore, così il segmento nella barra e la riga in lista si corrispondono. I
+ * colore, così il segmento nella barra e il pallino sulla copertina si corrispondono. I
  * token M3 non offrono N tinte distinte, quindi qui generiamo un colore HSL
  * deterministico calibrato per restare leggibile in light e dark.
  */

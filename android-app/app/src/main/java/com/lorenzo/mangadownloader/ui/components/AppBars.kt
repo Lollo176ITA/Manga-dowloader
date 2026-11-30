@@ -106,7 +106,7 @@ fun AppTopBar(
     val showBack = screen != Screen.Tabs
     val title = when (screen) {
         Screen.StorageManager -> "Gestisci memoria"
-        Screen.Backup -> "Backup"
+        Screen.Backup -> "Backup e ripristino"
         Screen.Feedback -> "Aiutaci a migliorare"
         Screen.Changelog -> "Novità"
         Screen.Settings -> "Impostazioni"

@@ -79,6 +79,7 @@ internal fun SettingsRoute(
         onToggleParentalControl = viewModel.parental::setEnabled,
         onRequestChangeParentalPin = viewModel.parental::requestChangePin,
         onToggleParentalBiometric = viewModel.parental::setBiometricEnabled,
+        onToggleParentalFilteredSearch = viewModel.parental::setAllowFilteredSearch,
         onToggleHideAdultContent = viewModel::setHideAdultContent,
         onToggleLabs = viewModel::setLabsEnabled,
         onToggleDownloadDevUpdates = viewModel::setDownloadDevUpdates,

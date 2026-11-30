@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.update.AppUpdateInfo
 import com.lorenzo.mangadownloader.data.update.AppUpdateRepository
+import com.lorenzo.mangadownloader.domain.legacyParentalPinHash
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,6 +147,60 @@ class MangaViewModelParentalControlTest {
         assertNull(state.pendingSearchAccessReturnTab)
         assertNull(state.parentalPinEntryState)
         assertNull(state.biometricPromptRequest)
+    }
+
+    @Test
+    fun filteredSearch_needsThePinToTurnOn_thenSearchOpensWithoutIt() {
+        val viewModel = createConfiguredViewModel()
+
+        viewModel.parental.setAllowFilteredSearch(true)
+        assertFalse(viewModel.state.value.settings.parentalAllowFilteredSearch)
+        completePendingAuthentication(viewModel)
+        assertTrue(viewModel.state.value.settings.parentalAllowFilteredSearch)
+
+        viewModel.selectTab(AppTab.SEARCH)
+
+        val state = viewModel.state.value
+        assertEquals(AppTab.SEARCH, state.currentTab)
+        assertNull(state.parentalPinEntryState)
+        assertNull(state.biometricPromptRequest)
+        assertTrue(state.settings.hidesAdultContent())
+        assertTrue(createViewModel().state.value.settings.parentalAllowFilteredSearch)
+    }
+
+    @Test
+    fun turningFilteredSearchOff_needsNoPinAndLeavesSearch() {
+        val viewModel = createConfiguredViewModel()
+        viewModel.parental.setAllowFilteredSearch(true)
+        completePendingAuthentication(viewModel)
+        viewModel.selectTab(AppTab.SEARCH)
+
+        viewModel.parental.setAllowFilteredSearch(false)
+
+        val state = viewModel.state.value
+        assertFalse(state.settings.parentalAllowFilteredSearch)
+        assertNull(state.parentalPinEntryState)
+        assertEquals(AppTab.LIBRARY, state.currentTab)
+    }
+
+    @Test
+    fun legacyPinHash_isUpgradedToPbkdf2OnFirstCorrectUnlock() {
+        createConfiguredViewModel()
+        val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val salt = prefs.getString(KEY_PARENTAL_PIN_SALT, null)!!
+        prefs.edit().putString(KEY_PARENTAL_PIN_HASH, legacyParentalPinHash(TEST_PIN, salt)).commit()
+
+        val viewModel = createViewModel()
+        viewModel.selectTab(AppTab.SEARCH)
+        completePendingAuthentication(viewModel)
+
+        assertEquals(AppTab.SEARCH, viewModel.state.value.currentTab)
+        assertTrue(prefs.getString(KEY_PARENTAL_PIN_HASH, null)!!.startsWith("pbkdf2:"))
+        // Il PIN giusto continua ad aprire anche dopo il ricalcolo.
+        val restarted = createViewModel()
+        restarted.selectTab(AppTab.SEARCH)
+        completePendingAuthentication(restarted)
+        assertEquals(AppTab.SEARCH, restarted.state.value.currentTab)
     }
 
     @Test
@@ -333,5 +388,7 @@ class MangaViewModelParentalControlTest {
         private const val KEY_FAVORITES_JSON = "favorites_json"
         private const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
         private const val TEST_PIN = "123456"
+        private const val KEY_PARENTAL_PIN_SALT = "parental_pin_salt"
+        private const val KEY_PARENTAL_PIN_HASH = "parental_pin_hash"
     }
 }

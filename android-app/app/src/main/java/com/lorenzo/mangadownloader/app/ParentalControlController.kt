@@ -5,6 +5,7 @@ import androidx.biometric.BiometricManager
 import com.lorenzo.mangadownloader.data.store.ParentalLockoutStore
 import com.lorenzo.mangadownloader.domain.generateParentalPinSalt
 import com.lorenzo.mangadownloader.domain.hashParentalPin
+import com.lorenzo.mangadownloader.domain.isLegacyParentalPinHash
 import com.lorenzo.mangadownloader.domain.verifyParentalPin
 import com.lorenzo.mangadownloader.domain.parentalLockoutLabel
 import com.lorenzo.mangadownloader.domain.parentalPinLockoutMillis
@@ -18,6 +19,7 @@ enum class ParentalAction {
     DISABLE_PARENTAL_CONTROL,
     ENABLE_BIOMETRIC,
     DISABLE_BIOMETRIC,
+    ALLOW_FILTERED_SEARCH,
 }
 
 enum class ParentalPinSetupMode {
@@ -100,6 +102,25 @@ class ParentalControlController(
         requestAuthentication(action)
     }
 
+    /**
+     * Allentare (Cerca senza PIN) chiede il PIN; stringere no. Spegnendola mentre si è su Cerca
+     * si torna in Libreria, come quando si attiva il controllo genitori.
+     */
+    fun setAllowFilteredSearch(enabled: Boolean) {
+        val settings = state.value.settings
+        if (!settings.parentalControlEnabled) return
+        if (enabled) {
+            if (!settings.parentalAllowFilteredSearch) {
+                requestAuthentication(ParentalAction.ALLOW_FILTERED_SEARCH)
+            }
+            return
+        }
+        updateSettings { it.copy(parentalAllowFilteredSearch = false) }
+        updateState {
+            copy(currentTab = if (currentTab == AppTab.SEARCH) AppTab.LIBRARY else currentTab)
+        }
+    }
+
     fun onPinSetupChange(pin: String? = null, confirmPin: String? = null) {
         val setupState = state.value.parentalPinSetupState ?: return
         updateState {
@@ -173,6 +194,10 @@ class ParentalControlController(
                         // Spento finché non lo accende il genitore: il telefono accetta ogni
                         // impronta registrata, anche quella del figlio.
                         parentalBiometricEnabled = false,
+                        // Attivandolo da zero Cerca parte bloccata, anche se un backup
+                        // ripristinato prima aveva lasciato la ricerca filtrata accesa.
+                        parentalAllowFilteredSearch = it.parentalControlEnabled &&
+                            it.parentalAllowFilteredSearch,
                         parentalPinSalt = salt,
                         parentalPinHash = hash,
                     )
@@ -286,6 +311,12 @@ class ParentalControlController(
             return
         }
         lockoutStore.reset()
+        if (isLegacyParentalPinHash(expectedHash)) {
+            // PIN impostato prima del PBKDF2: ora che lo conosciamo lo si risalva col nuovo hash.
+            val newSalt = generateParentalPinSalt()
+            val newHash = hashParentalPin(pinEntryState.pin, newSalt)
+            updateSettings { it.copy(parentalPinSalt = newSalt, parentalPinHash = newHash) }
+        }
 
         updateState {
             copy(
@@ -334,7 +365,7 @@ class ParentalControlController(
     fun requestSearchAccess() {
         val settings = state.value.settings
         val originTab = state.value.currentTab
-        if (!settings.parentalControlEnabled) {
+        if (!settings.searchRequiresParentalUnlock()) {
             updateState { copy(currentTab = AppTab.SEARCH) }
             return
         }
@@ -374,6 +405,8 @@ class ParentalControlController(
                             ParentalAction.ENABLE_BIOMETRIC,
                             ParentalAction.DISABLE_BIOMETRIC ->
                                 "Autenticati per aggiornare la biometria"
+                            ParentalAction.ALLOW_FILTERED_SEARCH ->
+                                "Autenticati per consentire la ricerca filtrata"
                         },
                     ),
                 )
@@ -422,6 +455,8 @@ class ParentalControlController(
             ParentalAction.DISABLE_PARENTAL_CONTROL -> disable(clearCredentials = true)
             ParentalAction.ENABLE_BIOMETRIC -> updateSettings { it.copy(parentalBiometricEnabled = true) }
             ParentalAction.DISABLE_BIOMETRIC -> updateSettings { it.copy(parentalBiometricEnabled = false) }
+            ParentalAction.ALLOW_FILTERED_SEARCH ->
+                updateSettings { it.copy(parentalAllowFilteredSearch = true) }
         }
     }
 
@@ -432,11 +467,16 @@ class ParentalControlController(
                     parentalControlEnabled = false,
                     parentalPinConfigured = false,
                     parentalBiometricEnabled = false,
+                    parentalAllowFilteredSearch = false,
                     parentalPinSalt = null,
                     parentalPinHash = null,
                 )
             } else {
-                it.copy(parentalControlEnabled = false, parentalBiometricEnabled = false)
+                it.copy(
+                    parentalControlEnabled = false,
+                    parentalBiometricEnabled = false,
+                    parentalAllowFilteredSearch = false,
+                )
             }
         }
         updateState {

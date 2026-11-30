@@ -258,6 +258,10 @@ private fun Map<String, FavoriteSeenState>.toStatusMap(): Map<String, MangaPubli
  */
 fun AppSettings.hidesAdultContent(): Boolean = hideAdultContent || parentalControlEnabled
 
+/** Cerca chiede il PIN: controllo genitori attivo e ricerca filtrata non consentita. */
+fun AppSettings.searchRequiresParentalUnlock(): Boolean =
+    parentalControlEnabled && !parentalAllowFilteredSearch
+
 /**
  * Il gruppo "Senza scan" dei Preferiti: solo con la sincronizzazione dei preferiti AniList
  * accesa e l'account collegato (spenta, quei titoli non sono affar suo), senza i titoli
@@ -290,6 +294,8 @@ data class AppSettings(
     val parentalControlEnabled: Boolean = false,
     val parentalPinConfigured: Boolean = false,
     val parentalBiometricEnabled: Boolean = false,
+    /** Col controllo genitori, lascia usare Cerca senza PIN (i titoli per adulti restano nascosti). */
+    val parentalAllowFilteredSearch: Boolean = false,
     val parentalPinSalt: String? = null,
     val parentalPinHash: String? = null,
     /** Nasconde i manga per adulti da ricerca e vetrine. Sempre attivo col controllo parentale. */
@@ -744,7 +750,7 @@ class MangaViewModel internal constructor(
             // Same tab: don't trigger another disk scan; the cached snapshot is current.
             return
         }
-        if (tab == AppTab.SEARCH && _state.value.settings.parentalControlEnabled) {
+        if (tab == AppTab.SEARCH && _state.value.settings.searchRequiresParentalUnlock()) {
             parental.requestSearchAccess()
             return
         }

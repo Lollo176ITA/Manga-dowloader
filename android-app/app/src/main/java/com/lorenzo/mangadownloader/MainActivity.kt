@@ -51,6 +51,7 @@ import com.lorenzo.mangadownloader.app.activeAdultKeys
 import com.lorenzo.mangadownloader.app.canHandleBack
 import com.lorenzo.mangadownloader.app.currentScreen
 import com.lorenzo.mangadownloader.app.saveableScreenKey
+import com.lorenzo.mangadownloader.app.searchRequiresParentalUnlock
 import com.lorenzo.mangadownloader.app.tabPageIndex
 import com.lorenzo.mangadownloader.app.visibleTabs
 import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
@@ -380,7 +381,7 @@ private fun MangaDownloaderAppContent(
     // trasforma il vicolo cieco in un passo successivo chiaro. Rispetta il lock parentale.
     val goToSearchTab: () -> Unit = {
         viewModel.selectTab(AppTab.SEARCH)
-        val requiresSearchUnlock = state.settings.parentalControlEnabled &&
+        val requiresSearchUnlock = state.settings.searchRequiresParentalUnlock() &&
             state.currentTab != AppTab.SEARCH
         if (!requiresSearchUnlock) {
             scope.launch {
@@ -538,7 +539,7 @@ private fun MangaDownloaderAppContent(
                             onSelect = { tab ->
                                 viewModel.selectTab(tab)
                                 val requiresSearchUnlock = tab == AppTab.SEARCH &&
-                                    state.settings.parentalControlEnabled &&
+                                    state.settings.searchRequiresParentalUnlock() &&
                                     state.currentTab != AppTab.SEARCH
                                 if (!requiresSearchUnlock) {
                                     scope.launch {

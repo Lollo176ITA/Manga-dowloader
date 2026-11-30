@@ -192,6 +192,7 @@ data class SettingsBackup(
     val smartCleanupKeepPreviousChapters: Int = 3,
     val parentalControlEnabled: Boolean = false,
     val parentalBiometricEnabled: Boolean = false,
+    val parentalAllowFilteredSearch: Boolean = false,
     val hideAdultContent: Boolean = false,
     val labsEnabled: Boolean = false,
     val downloadDevUpdates: Boolean = false,
@@ -259,6 +260,7 @@ fun AppSettings.toBackup(): SettingsBackup = SettingsBackup(
     smartCleanupKeepPreviousChapters = smartCleanupKeepPreviousChapters,
     parentalControlEnabled = parentalControlEnabled,
     parentalBiometricEnabled = parentalBiometricEnabled,
+    parentalAllowFilteredSearch = parentalAllowFilteredSearch,
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,
     downloadDevUpdates = downloadDevUpdates,
@@ -319,6 +321,11 @@ fun SettingsBackup.applyTo(current: AppSettings): AppSettings = current.copy(
         current.parentalBiometricEnabled
     } else {
         parentalBiometricEnabled
+    },
+    parentalAllowFilteredSearch = if (current.parentalControlEnabled) {
+        current.parentalAllowFilteredSearch
+    } else {
+        parentalAllowFilteredSearch
     },
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,

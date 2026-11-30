@@ -92,6 +92,7 @@ fun SettingsScreen(
     onToggleParentalControl: (Boolean) -> Unit,
     onRequestChangeParentalPin: () -> Unit,
     onToggleParentalBiometric: (Boolean) -> Unit,
+    onToggleParentalFilteredSearch: (Boolean) -> Unit,
     onToggleHideAdultContent: (Boolean) -> Unit,
     onToggleLabs: (Boolean) -> Unit,
     onToggleDownloadDevUpdates: (Boolean) -> Unit,
@@ -350,6 +351,13 @@ fun SettingsScreen(
                     description = "Blocca ricerca e contenuti per adulti con un PIN",
                     checked = parental,
                     onCheckedChange = onToggleParentalControl,
+                )
+                switchItem(
+                    title = "Consenti la ricerca filtrata",
+                    description = "Cerca si apre senza PIN, i titoli per adulti restano nascosti",
+                    checked = parental && settings.parentalAllowFilteredSearch,
+                    onCheckedChange = onToggleParentalFilteredSearch,
+                    enabled = parental,
                 )
                 navItem(title = "Cambia PIN", onClick = onRequestChangeParentalPin, enabled = parental)
                 if (isBiometricAvailable) {

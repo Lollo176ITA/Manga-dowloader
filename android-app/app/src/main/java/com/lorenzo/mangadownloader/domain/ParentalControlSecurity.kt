@@ -38,6 +38,9 @@ fun verifyParentalPin(pin: String, salt: String, expectedHash: String): Boolean 
     )
 }
 
+/** Hash SHA-256 di un PIN impostato prima del PBKDF2: va ricalcolato al primo sblocco riuscito. */
+fun isLegacyParentalPinHash(hash: String): Boolean = !hash.startsWith(PBKDF2_PREFIX)
+
 internal fun legacyParentalPinHash(pin: String, salt: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
     val hash = digest.digest("$salt:$pin".toByteArray(Charsets.UTF_8))

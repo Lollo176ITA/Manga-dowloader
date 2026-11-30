@@ -55,4 +55,29 @@ class MangaViewModelHomeTest {
         // Deve riportare su Home, dove vive la card di benvenuto, altrimenti sarebbe un no-op.
         assertEquals(AppTab.HOME, viewModel.state.value.currentTab)
     }
+
+    @Test
+    fun restartTutorial_withHomeHidden_hidesItAgainWhenDone() {
+        val viewModel = vm()
+        viewModel.setShowHomeTab(false)
+
+        viewModel.tutorial.restart()
+        assertTrue(viewModel.state.value.settings.showHomeTab)
+
+        viewModel.tutorial.onWelcomeSkip()
+        assertFalse(viewModel.state.value.settings.showHomeTab)
+        // Non si resta su una tab che non c'è più.
+        assertEquals(AppTab.SEARCH, viewModel.state.value.currentTab)
+    }
+
+    @Test
+    fun restartTutorial_withHomeVisible_leavesItVisible() {
+        val viewModel = vm()
+
+        viewModel.tutorial.restart()
+        viewModel.tutorial.onWelcomeSkip()
+
+        assertTrue(viewModel.state.value.settings.showHomeTab)
+        assertEquals(AppTab.HOME, viewModel.state.value.currentTab)
+    }
 }

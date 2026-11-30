@@ -14,6 +14,7 @@ import com.lorenzo.mangadownloader.DownloadWorker
 import com.lorenzo.mangadownloader.app.AppTab
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
+import com.lorenzo.mangadownloader.app.searchRequiresParentalUnlock
 import com.lorenzo.mangadownloader.app.unmatchedAniListFavoritesToShow
 import com.lorenzo.mangadownloader.app.visibleTabs
 import com.lorenzo.mangadownloader.data.model.toSearchResult
@@ -82,7 +83,7 @@ internal fun AppTabsPager(
             // uno swipe ci si arriva comunque, e dietro al dialog del PIN restavano
             // visibili le ricerche precedenti e i loro risultati.
             AppTab.SEARCH -> if (
-                state.settings.parentalControlEnabled && state.currentTab != AppTab.SEARCH
+                state.settings.searchRequiresParentalUnlock() && state.currentTab != AppTab.SEARCH
             ) {
                 SearchLockedContent(
                     padding = padding,

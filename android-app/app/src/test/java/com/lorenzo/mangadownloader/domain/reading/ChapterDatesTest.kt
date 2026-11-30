@@ -70,6 +70,27 @@ class ChapterDatesTest {
         assertNull(chapterDateFromItalianDate(null, rome))
     }
 
+    // --- Parsing inglese (VyManga `<p class="text-right">Sep 11, 2026</p>`) ---
+
+    @Test
+    fun `parses english short date`() {
+        assertEquals(millisAt("2026-09-11T00:00:00"), chapterDateFromEnglishDate("Sep 11, 2026", rome))
+        assertEquals(millisAt("2026-09-11T00:00:00"), chapterDateFromEnglishDate("Sept. 11, 2026", rome))
+    }
+
+    @Test
+    fun `parses english long date inside a longer text`() {
+        assertEquals(millisAt("2026-05-19T00:00:00"), chapterDateFromEnglishDate("Chapter 2 May 19, 2026", rome))
+        assertEquals(millisAt("2026-03-01T00:00:00"), chapterDateFromEnglishDate("March 1, 2026", rome))
+    }
+
+    @Test
+    fun `returns null for an unknown english month or no date`() {
+        assertNull(chapterDateFromEnglishDate("Chapter 12, 2026", rome))
+        assertNull(chapterDateFromEnglishDate("Chapter 2", rome))
+        assertNull(chapterDateFromEnglishDate(null, rome))
+    }
+
     // --- Formattazione mostrata accanto al capitolo ---
 
     @Test

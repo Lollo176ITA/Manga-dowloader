@@ -909,6 +909,21 @@ class ReaderController(
         }
     }
 
+    /**
+     * Come [deleteReadChapters] ma su tutta la libreria. Una sola mutazione: chiamare
+     * [deleteReadChapters] in ciclo non funziona, perché ogni chiamata annulla la precedente.
+     */
+    fun deleteAllReadChapters(library: List<DownloadedSeries>) {
+        val targets = library.mapNotNull { series ->
+            series.chapters.filter { it.isRead }.takeIf { it.isNotEmpty() }?.let { series to it }
+        }
+        if (targets.isEmpty()) return
+
+        mutateLibrary(fallbackErrorMessage = "Errore eliminazione capitoli letti") {
+            targets.forEach { (series, chapters) -> libraryRepository.deleteChapters(series, chapters) }
+        }
+    }
+
     fun deleteDownloadedSeries(series: DownloadedSeries? = state.value.selectedDownloadedSeries) {
         val targetSeries = series ?: return
 

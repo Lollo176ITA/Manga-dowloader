@@ -19,6 +19,7 @@ sealed interface Screen {
     data object DownloadedSeries : Screen
     data object Reader : Screen
     data object Settings : Screen
+    data object SettingsCategory : Screen
     data object StorageManager : Screen
     data object Backup : Screen
     data object Changelog : Screen
@@ -40,6 +41,7 @@ fun MangaUiState.currentScreen(): Screen = when {
     showBackup -> Screen.Backup
     showFeedback -> Screen.Feedback
     showChangelog -> Screen.Changelog
+    showSettings && settingsCategory != null -> Screen.SettingsCategory
     showSettings -> Screen.Settings
     // Il dettaglio sta SOPRA il feed Aggiornamenti: aprendo un manga dal feed, il back
     // (clearSelection) riporta al feed con gli altri eventi ancora evidenziati.
@@ -79,5 +81,6 @@ fun MangaUiState.saveableScreenKey(): String = when (currentScreen()) {
     Screen.Detail -> "Detail:${selected?.mangaUrl.orEmpty()}"
     Screen.DownloadedSeries -> "DownloadedSeries:${selectedDownloadedSeries?.directory?.absolutePath.orEmpty()}"
     Screen.DiscoverGenre -> "DiscoverGenre:${discovery.selectedGenre?.apiGenre.orEmpty()}"
+    Screen.SettingsCategory -> "SettingsCategory:${settingsCategory?.name.orEmpty()}"
     else -> currentScreen().toString()
 }

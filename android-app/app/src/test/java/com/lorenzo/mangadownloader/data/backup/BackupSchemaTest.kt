@@ -229,13 +229,18 @@ class BackupSchemaTest {
             parentalPinConfigured = true,
             parentalBiometricEnabled = false,
         )
-        // Backup vecchio o modificato a mano: parentale spento, impronta accesa.
-        val tampered = AppSettings(parentalControlEnabled = false, parentalBiometricEnabled = true).toBackup()
+        // Backup vecchio o modificato a mano: parentale spento, impronta e ricerca libera accese.
+        val tampered = AppSettings(
+            parentalControlEnabled = false,
+            parentalBiometricEnabled = true,
+            parentalAllowFilteredSearch = true,
+        ).toBackup()
 
         val restored = tampered.applyTo(current)
 
         assertTrue(restored.parentalControlEnabled)
         assertFalse(restored.parentalBiometricEnabled)
+        assertFalse(restored.parentalAllowFilteredSearch)
     }
 
     @Test
@@ -244,6 +249,7 @@ class BackupSchemaTest {
         val backup = AppSettings(
             parentalControlEnabled = true,
             parentalBiometricEnabled = true,
+            parentalAllowFilteredSearch = true,
             hideAdultContent = true,
         ).toBackup()
 
@@ -251,6 +257,7 @@ class BackupSchemaTest {
 
         assertTrue(restored.parentalControlEnabled)
         assertTrue(restored.parentalBiometricEnabled)
+        assertTrue(restored.parentalAllowFilteredSearch)
         assertTrue(restored.hideAdultContent)
     }
 }

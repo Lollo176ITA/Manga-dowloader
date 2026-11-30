@@ -186,12 +186,14 @@ data class SettingsBackup(
     val searchScope: String = SearchScope.ITA.name,
     val searchSourceId: String = MangaSourceIds.DEFAULT,
     val autoDownloadEnabled: Boolean = false,
+    val downloadOnlyOnWifi: Boolean = false,
     val autoDownloadTriggerChapters: Int = 3,
     val autoDownloadBatchSize: Int = 3,
     val smartCleanupEnabled: Boolean = false,
     val smartCleanupKeepPreviousChapters: Int = 3,
     val parentalControlEnabled: Boolean = false,
     val parentalBiometricEnabled: Boolean = false,
+    val parentalAllowFilteredSearch: Boolean = false,
     val hideAdultContent: Boolean = false,
     val labsEnabled: Boolean = false,
     val downloadDevUpdates: Boolean = false,
@@ -253,12 +255,14 @@ fun AppSettings.toBackup(): SettingsBackup = SettingsBackup(
     searchScope = searchScope.name,
     searchSourceId = searchSourceId,
     autoDownloadEnabled = autoDownloadEnabled,
+    downloadOnlyOnWifi = downloadOnlyOnWifi,
     autoDownloadTriggerChapters = autoDownloadTriggerChapters,
     autoDownloadBatchSize = autoDownloadBatchSize,
     smartCleanupEnabled = smartCleanupEnabled,
     smartCleanupKeepPreviousChapters = smartCleanupKeepPreviousChapters,
     parentalControlEnabled = parentalControlEnabled,
     parentalBiometricEnabled = parentalBiometricEnabled,
+    parentalAllowFilteredSearch = parentalAllowFilteredSearch,
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,
     downloadDevUpdates = downloadDevUpdates,
@@ -309,6 +313,7 @@ fun SettingsBackup.applyTo(current: AppSettings): AppSettings = current.copy(
         },
     searchSourceId = MangaSourceCatalog.resolveSourceId(searchSourceId),
     autoDownloadEnabled = autoDownloadEnabled,
+    downloadOnlyOnWifi = downloadOnlyOnWifi,
     autoDownloadTriggerChapters = autoDownloadTriggerChapters.coerceAtLeast(1),
     autoDownloadBatchSize = autoDownloadBatchSize.coerceAtLeast(1),
     smartCleanupEnabled = smartCleanupEnabled,
@@ -319,6 +324,11 @@ fun SettingsBackup.applyTo(current: AppSettings): AppSettings = current.copy(
         current.parentalBiometricEnabled
     } else {
         parentalBiometricEnabled
+    },
+    parentalAllowFilteredSearch = if (current.parentalControlEnabled) {
+        current.parentalAllowFilteredSearch
+    } else {
+        parentalAllowFilteredSearch
     },
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,

@@ -11,6 +11,7 @@ import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.domain.isAdultGenre
+import com.lorenzo.mangadownloader.domain.reading.chapterDateFromEnglishDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -327,6 +328,10 @@ class VyMangaSource(
                     numberValue = numberValue,
                     url = chapterUrl,
                     slug = "capitolo-${numberText.replace('.', '-')}",
+                    // `<p class="text-right font-italic small">Sep 11, 2026</p>` dentro l'anchor.
+                    publishedAtMillis = chapterDateFromEnglishDate(
+                        anchor.selectFirst("p.text-right")?.text() ?: anchor.text(),
+                    ),
                 )
             }
             if (entries.isEmpty()) {

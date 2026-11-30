@@ -14,7 +14,9 @@ import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
+import com.lorenzo.mangadownloader.app.AppSettings
 import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
+import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.ui.library.buildSeriesDownloadStatuses
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -72,6 +74,19 @@ class DownloadWorkerQueueTest {
 
     private fun allDownloads(): List<WorkInfo> =
         workManager.getWorkInfosByTag(DownloadWorker.ALL_DOWNLOADS_TAG).get()
+
+    @Test
+    fun downloads_needAnyNetworkByDefault_andWifiWhenTheSettingIsOn() {
+        val prefs = context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        enqueue(SERIES_A)
+        assertEquals(NetworkType.CONNECTED, chain(SERIES_A).single().constraints.requiredNetworkType)
+
+        SettingsStore(prefs).persist(AppSettings(downloadOnlyOnWifi = true))
+        enqueue(SERIES_B)
+        assertEquals(NetworkType.UNMETERED, chain(SERIES_B).single().constraints.requiredNetworkType)
+        prefs.edit().clear().commit()
+    }
 
     @Test
     fun differentSeries_getIndependentChains() {

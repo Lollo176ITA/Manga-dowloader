@@ -97,6 +97,7 @@ internal fun AppScreenHost(
                 onOpenSeries = viewModel::selectDownloadedSeries,
                 onDeleteSeries = viewModel::deleteDownloadedSeries,
                 onDeleteReadChapters = viewModel::deleteReadChapters,
+                onDeleteAllReadChapters = viewModel::deleteAllReadChapters,
             )
         }
         Screen.Updates -> {
@@ -168,7 +169,7 @@ internal fun AppScreenHost(
                 },
             )
         }
-        Screen.Settings -> {
+        Screen.Settings, Screen.SettingsCategory -> {
             SettingsRoute(
                 state = state,
                 viewModel = viewModel,

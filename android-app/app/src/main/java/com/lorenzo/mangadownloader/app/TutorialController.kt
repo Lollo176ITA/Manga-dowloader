@@ -67,9 +67,27 @@ class TutorialController(
         state.update(transform)
     }
 
+    /**
+     * Il tutorial parte dalla Home, quindi [restart] la riaccende. Se l'utente l'aveva nascosta,
+     * a fine percorso (completato o saltato) si rimette com'era. Solo in memoria: se il
+     * processo muore a metà, la tab resta accesa, che è il minore dei mali.
+     */
+    private var hideHomeTabWhenDone = false
+
     fun markCompleted() {
-        updateSettings { it.copy(tutorialCompleted = true) }
-        updateState { copy(tutorialState = TutorialUiState(phase = TutorialPhase.Idle)) }
+        val hideHome = hideHomeTabWhenDone
+        hideHomeTabWhenDone = false
+        updateSettings { it.copy(tutorialCompleted = true, showHomeTab = it.showHomeTab && !hideHome) }
+        updateState {
+            copy(
+                tutorialState = TutorialUiState(phase = TutorialPhase.Idle),
+                currentTab = if (hideHome && currentTab == AppTab.HOME) {
+                    if (settings.parentalControlEnabled) AppTab.LIBRARY else AppTab.SEARCH
+                } else {
+                    currentTab
+                },
+            )
+        }
     }
 
     fun onWelcomeStart() {
@@ -203,6 +221,7 @@ class TutorialController(
      * sarebbe un no-op dalle altre schermate.
      */
     fun restart() {
+        hideHomeTabWhenDone = !state.value.settings.showHomeTab
         updateSettings { it.copy(tutorialCompleted = false, showHomeTab = true) }
         updateState {
             copy(

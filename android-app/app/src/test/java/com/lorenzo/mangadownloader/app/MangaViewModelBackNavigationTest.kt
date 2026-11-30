@@ -48,6 +48,54 @@ class MangaViewModelBackNavigationTest {
     }
 
     @Test
+    fun handleBack_popsStorageThenCategoryThenSettingsRoot() {
+        val viewModel = createViewModel()
+
+        viewModel.openSettings()
+        viewModel.openSettingsCategory(SettingsCategory.DOWNLOADS)
+        assertEquals(Screen.SettingsCategory, viewModel.state.value.currentScreen())
+
+        // "Gestisci memoria" si apre dalla pagina Download: il back ci riporta lì.
+        viewModel.openStorageManager()
+        viewModel.handleBack()
+        assertEquals(Screen.SettingsCategory, viewModel.state.value.currentScreen())
+        assertEquals(SettingsCategory.DOWNLOADS, viewModel.state.value.settingsCategory)
+
+        viewModel.handleBack()
+        assertEquals(Screen.Settings, viewModel.state.value.currentScreen())
+
+        viewModel.handleBack()
+        assertEquals(Screen.Tabs, viewModel.state.value.currentScreen())
+    }
+
+    @Test
+    fun openSettings_alwaysStartsFromTheRoot() {
+        val viewModel = createViewModel()
+
+        viewModel.openSettings()
+        viewModel.openSettingsCategory(SettingsCategory.SOURCES)
+        viewModel.closeSettings()
+        viewModel.openSettings()
+
+        assertEquals(Screen.Settings, viewModel.state.value.currentScreen())
+    }
+
+    @Test
+    fun searchResult_highlightsTheItemOnce() {
+        val viewModel = createViewModel()
+
+        viewModel.openSettings()
+        viewModel.openSettingsCategory(SettingsCategory.READING, highlight = "Doppio tap per zoomare")
+        assertEquals("Doppio tap per zoomare", viewModel.state.value.settingsHighlight)
+
+        // Mostrata l'evidenziazione, tornando indietro e rientrando non si ripete.
+        viewModel.clearSettingsHighlight()
+        viewModel.handleBack()
+        viewModel.openSettingsCategory(SettingsCategory.READING)
+        assertEquals(null, viewModel.state.value.settingsHighlight)
+    }
+
+    @Test
     fun handleBack_onTabsIsNoOp() {
         val viewModel = createViewModel()
 

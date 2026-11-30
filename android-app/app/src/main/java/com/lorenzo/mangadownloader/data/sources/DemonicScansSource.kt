@@ -69,6 +69,8 @@ class DemonicScansSource(
 
     override fun canonicalMangaUrl(url: String): String? = canonicalSeriesUrl(url)
 
+    override fun fallbackImageUrl(imageUrl: String): String? = backupImageUrl(imageUrl)
+
     companion object : MangaSourceSpec {
         override val descriptor = MangaSourceDescriptor(
             id = MangaSourceIds.DEMONIC_SCANS,
@@ -105,6 +107,13 @@ class DemonicScansSource(
             readerRegex.find(normalized)?.let { return "$BASE_URL/manga/${it.groupValues[1]}" }
             return null
         }
+
+        /**
+         * Il reader del sito, se un'immagine su `demoniclibs` non carica, riprova sostituendo
+         * `demoniclibs` con `librarydm` nell'URL (funzione `tryAgain` della pagina).
+         */
+        fun backupImageUrl(imageUrl: String): String? =
+            if ("demoniclibs" in imageUrl) imageUrl.replace("demoniclibs", "librarydm") else null
 
         /** URL del reader (slug-based) per un capitolo di una serie. */
         fun readerUrl(seriesSlug: String, numberText: String): String =

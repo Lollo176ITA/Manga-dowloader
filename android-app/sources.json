@@ -3,7 +3,8 @@
     "mangapill": { "domain": "mangapill.com" },
     "hasta_team": {
       "domain": "hastateam.com",
-      "maintenance": "il sito blocca le app con il controllo anti-bot di Cloudflare. Usa le altre fonti finché non arriva una correzione."
+      "maintenance": "il sito blocca le app con il controllo anti-bot di Cloudflare. Aggiorna l'app per usarla di nuovo.",
+      "fixed_by": "cloudflare-webview"
     },
     "manga_world": { "domain": "mangaworld.me" },
     "vymanga": { "domain": "mangavyvy.com" },

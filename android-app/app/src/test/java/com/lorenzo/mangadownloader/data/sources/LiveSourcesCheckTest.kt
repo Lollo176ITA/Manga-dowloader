@@ -39,6 +39,8 @@ class LiveSourcesCheckTest(private val sourceId: String) {
         val overrides = parseSourceOverrides(File(SOURCES_JSON).readText())
         RemoteSourceConfig.replaceForTest(overrides)
         assumeFalse("In manutenzione da sources.json", sourceId in overrides.maintenance)
+        // Robolectric non ha una WebView vera: il challenge di Cloudflare si prova solo sul telefono.
+        assumeFalse("Dietro il challenge di Cloudflare", sourceId in BEHIND_CLOUDFLARE_CHALLENGE)
         val context = ApplicationProvider.getApplicationContext<Context>()
         val source = MangaSourceRegistry(context).requireById(sourceId)
         val query = QUERIES[sourceId] ?: DEFAULT_QUERY
@@ -74,6 +76,8 @@ class LiveSourcesCheckTest(private val sourceId: String) {
         private const val DEFAULT_QUERY = "one piece"
         private const val MIN_IMAGE_BYTES = 1_000
         private const val RESULTS_TO_TRY = 3
+
+        private val BEHIND_CLOUDFLARE_CHALLENGE = setOf(MangaSourceIds.HASTA_TEAM)
 
         /** Una serie che la fonte ha di sicuro, dove "one piece" non darebbe risultati. */
         private val QUERIES = mapOf(

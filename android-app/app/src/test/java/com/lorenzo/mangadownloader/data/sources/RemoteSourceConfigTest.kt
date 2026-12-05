@@ -56,6 +56,20 @@ class RemoteSourceConfigTest {
     }
 
     @Test
+    fun maintenance_isIgnoredOnlyByVersionsThatContainTheFix() {
+        val raw = """{"sources":{"hasta_team":{"maintenance":"Cloudflare.","fixed_by":"cloudflare-webview"}}}"""
+
+        // Questa versione ha la correzione: la fonte torna attiva.
+        val fixed = parseSourceOverrides(raw)
+        assertTrue(fixed.maintenance.isEmpty())
+        assertNull(fixed.maintenanceMessageForHost("reader.hastateam.com"))
+
+        // Una versione senza la correzione (qui simulata) resta in manutenzione.
+        val old = parseSourceOverrides(raw, fixes = emptySet())
+        assertEquals(mapOf(MangaSourceIds.HASTA_TEAM to "Cloudflare."), old.maintenance)
+    }
+
+    @Test
     fun onlyKnownSourcesAndPlainDomainsAreAccepted() {
         val overrides = overrides(
             """

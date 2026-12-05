@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -25,7 +26,15 @@ class SourceMaintenanceException(message: String) : IOException(message)
 private data class RemoteSourceEntry(
     val domain: String? = null,
     val maintenance: String? = null,
+    /**
+     * La correzione che toglie la manutenzione. Le versioni che la contengono (vedi
+     * [APP_FIXES]) ignorano [maintenance]; quelle vecchie non conoscono il campo e la tengono.
+     */
+    @SerialName("fixed_by") val fixedBy: String? = null,
 )
+
+/** Correzioni contenute in questa versione, nominate da `fixed_by` in `sources.json`. */
+internal val APP_FIXES = setOf("cloudflare-webview")
 
 @Serializable
 private data class RemoteSourceFile(
@@ -91,6 +100,7 @@ private val plainDomain = Regex("""[a-z0-9-]+(\.[a-z0-9-]+)+""")
 internal fun parseSourceOverrides(
     raw: String,
     specs: List<MangaSourceSpec> = MangaSourceCatalog.specs,
+    fixes: Set<String> = APP_FIXES,
 ): SourceOverrides {
     val file = remoteSourceJson.decodeFromString<RemoteSourceFile>(raw)
     val liveDomains = linkedMapOf<String, String>()
@@ -103,7 +113,7 @@ internal fun parseSourceOverrides(
             liveDomains[spec.networkDomain] = live
         }
         val message = entry.maintenance?.trim()?.takeIf(String::isNotBlank)
-        if (message != null) {
+        if (message != null && entry.fixedBy?.trim() !in fixes) {
             maintenance[spec.descriptor.id] = message
             maintenanceByDomain[spec.networkDomain] =
                 "${spec.descriptor.displayName} è in manutenzione: $message"

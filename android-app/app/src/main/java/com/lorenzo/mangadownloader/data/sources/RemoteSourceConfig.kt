@@ -122,6 +122,16 @@ internal fun parseSourceOverrides(
     return SourceOverrides(liveDomains, maintenance, maintenanceByDomain)
 }
 
+private const val SOURCE_CONFIG_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
+
+/**
+ * La copia salvata va riscaricata? Sì se ha più di sei ore, e **sempre** se l'ha scaricata
+ * un'altra versione dell'app: una versione nuova può leggere campi (come `fixed_by`) che la
+ * copia presa prima del suo rilascio non ha ancora. Pura.
+ */
+internal fun isSourceConfigStale(ageMillis: Long, fetchedByVersion: Int?, currentVersion: Int): Boolean =
+    fetchedByVersion != currentVersion || ageMillis !in 0 until SOURCE_CONFIG_REFRESH_INTERVAL_MS
+
 /**
  * Copia locale di `sources.json`, il file nel repo (accanto a `version.properties`) con cui si
  * sposta una fonte su un dominio nuovo o la si mette in manutenzione senza rilasciare l'app.
@@ -133,7 +143,7 @@ object RemoteSourceConfig {
     private const val PREFS_NAME = "remote_source_config"
     private const val KEY_RAW = "raw_json"
     private const val KEY_FETCHED_AT = "fetched_at_ms"
-    private const val REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
+    private const val KEY_FETCHED_BY_VERSION = "fetched_by_version_code"
 
     @Volatile
     private var appContext: Context? = null
@@ -168,14 +178,19 @@ object RemoteSourceConfig {
     }
 
     /**
-     * Riscarica il file se la copia ha più di sei ore (o sempre, con [force]). Un errore di
-     * rete o un file illeggibile lasciano la copia di prima: non deve mai rompere l'app.
+     * Riscarica il file se la copia ha più di sei ore o l'ha presa un'altra versione dell'app
+     * ([isSourceConfigStale]), o sempre con [force]. Un errore di rete o un file illeggibile
+     * lasciano la copia di prima: non deve mai rompere l'app.
      */
     suspend fun refresh(httpClient: OkHttpClient, force: Boolean = false) = withContext(Dispatchers.IO) {
         val prefs = prefs() ?: return@withContext
         val now = System.currentTimeMillis()
-        val age = now - prefs.getLong(KEY_FETCHED_AT, 0L)
-        if (!force && age in 0 until REFRESH_INTERVAL_MS) return@withContext
+        val stale = isSourceConfigStale(
+            ageMillis = now - prefs.getLong(KEY_FETCHED_AT, 0L),
+            fetchedByVersion = prefs.getInt(KEY_FETCHED_BY_VERSION, -1).takeIf { it >= 0 },
+            currentVersion = BuildConfig.VERSION_CODE,
+        )
+        if (!force && !stale) return@withContext
         try {
             val request = Request.Builder().url(configUrl()).header("Cache-Control", "no-cache").build()
             val raw = httpClient.newCall(request).execute().use { response ->
@@ -186,6 +201,7 @@ object RemoteSourceConfig {
             prefs.edit {
                 putString(KEY_RAW, raw)
                 putLong(KEY_FETCHED_AT, now)
+                putInt(KEY_FETCHED_BY_VERSION, BuildConfig.VERSION_CODE)
             }
             loaded = parsed
         } catch (cancelled: CancellationException) {

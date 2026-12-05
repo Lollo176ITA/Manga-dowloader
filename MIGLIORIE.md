@@ -6,17 +6,17 @@
 
 ---
 
-## 🧭 Prossimi passi (analisi del 2026-11-16)
+## 🧭 Prossimi passi (rivisti il 2026-12-05, dopo la 1.17.6)
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **P0 SMTP** (🔐) → **Hasta Team** (qui sotto) → **privacy e consenso** (🔐), **Baseline Profile** (⚡) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
+1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐), **Baseline Profile** (⚡) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
 
-- [ ] **Hasta Team risponde col challenge di Cloudflare** ✅ — Impatto Alto · Sforzo da capire
-  - Trovato dal controllo sulle fonti vere il 2026-11-16: `https://reader.hastateam.com/` e la sua API rispondono 403 con la pagina "Just a moment..." sia a OkHttp sia a una richiesta con lo User-Agent di Chrome 141. Le altre 7 fonti passano.
-  - Ricontrollato il 2026-11-23: la risposta ha `Cf-Mitigated: challenge`, cioè il challenge JavaScript dato a qualunque client che non sia un browser. Vale da ogni rete, telefono compreso, perché l'app usa OkHttp.
-  - Fatto: `"hasta_team"` è in manutenzione in `android-app/sources.json` (su `main` dalla 1.17.1).
-  - Resta: il risolutore di challenge via WebView (📦, finora scartato perché nessuna fonte lo richiedeva), poi togliere la manutenzione.
+- [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
+  - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
+  - Provato sull'emulatore (Pixel_8, WebView 153) il 2026-12-05, partendo senza cookie: verifica superata in 10 s, e in 7 s in una seconda prova. Ricerca con copertine, scheda (160 capitoli con le date), lettura e download del capitolo 1 (61 file, 18,7 MB) funzionano. Dopo un riavvio a freddo il cookie salvato basta e la WebView non si riapre.
+  - Resta da provare sul telefono, su rete mobile: lì Cloudflare può essere più severo. Il caso "verifica fallita" non si è potuto simulare sull'emulatore (anche disattivata, la WebView di sistema si carica lo stesso): è coperto solo da `CloudflareInterceptorTest`, e il messaggio è quello di `challengeFailed()`.
+  - La voce di manutenzione in `sources.json` va lasciata finché girano versioni precedenti alla 1.17.6.
 
 - [ ] **Verifica sviluppatori di Android** 🔎 — Impatto Alto · decisione, non codice
   - Dal 30 settembre 2026 in Brasile, Indonesia, Singapore e Thailandia, e nel resto del mondo nel 2027, sui telefoni certificati un APK di uno sviluppatore non registrato si installa solo col "percorso avanzato": avvisi, riavvio e 24 ore di attesa la prima volta. `adb` resta libero.
@@ -24,7 +24,7 @@
   - Cosa fare: decidere tra registrazione e istruzioni per il percorso avanzato (nel README e nella pagina di download). Va fatto prima di investire nella crescita.
 
 - [ ] **Aggiornamento senza finestra di conferma (Android 12+)** 🔎 — Impatto Medio · Sforzo Medio
-  - Dove: [AppUpdateManager.kt:305](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/update/AppUpdateManager.kt#L305) apre l'installer di sistema con un `Intent`.
+  - Dove: [AppUpdateManager.kt:308](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/update/AppUpdateManager.kt#L308) apre l'installer di sistema con un `Intent`.
   - Con una sessione `PackageInstaller`, `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` e il permesso `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, un'app che aggiorna se stessa non chiede conferma (la documentazione Android elenca le condizioni: `targetSdk` recente, già a posto col 37). Nessuna libreria.
   - Più utenti sull'ultima versione vuol dire meno segnalazioni di fonti già riparate. Da provare sul telefono: il sistema può comunque chiedere conferma, e il caso va gestito.
 
@@ -48,7 +48,8 @@
 
 - [ ] **P0 · Chiudere il vecchio canale SMTP** ✅ — Impatto Alto · Sforzo Basso *(passi manuali)*
   - Fatto il 2026-10-26: le segnalazioni passano dal Worker [`report-relay/`](report-relay/README.md), che crea la card con l'API di Trello. Jakarta Mail, le regole ProGuard e la configurazione SMTP sono stati tolti dall'app e dalla CI.
-  - Resta da fare, a mano e **dopo** aver pubblicato una versione col relay: revocare la app password di `mangapp.reports@gmail.com` (le versioni vecchie smettono di inviare) e cancellare i secret GitHub `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_TO_EMAIL`.
+  - Verificato il 2026-12-05: il relay è nelle stabili dalla 1.17.1 (ora 1.17.6) e nessun workflow né `build.gradle.kts` nomina più `SMTP_*`/`REPORT_TO_EMAIL`. Il passo manuale si può fare ora.
+  - Resta da fare, a mano: revocare la app password di `mangapp.reports@gmail.com` (le versioni vecchie smettono di inviare) e cancellare i secret GitHub `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_TO_EMAIL`.
 
 - [ ] **Da verificare sul telefono (fix del 2026-10-26)** ✅ — Impatto Alto · Sforzo Basso
   - Login AniList: il redirect deve riportare lo `state` passato in `authorizationUrl()` ([AniListTracking.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/anilist/AniListTracking.kt)). Se AniList non lo restituisce, il collegamento si rompe per tutti: va provato prima della release.
@@ -136,7 +137,7 @@
   - Riprovato il 2026-11-15 con la 4.18 e il 2026-11-30 con la 4.18.1 (`nativeruntime-dist-compat` 1.0.20): stesso crash `0xC0000409` su `TallPageNormalizerTest`.
   - Cosa fare: riprovare a ogni nuova versione. Per verificare basta lanciare `TallPageNormalizerTest` su Windows.
 
-- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · *dopo* il Worker (voce P0)
+- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · *dopo* l'informativa privacy (il Worker c'è già)
   - `io.sentry:sentry-android` 8.61.1 + plugin Gradle (carica la mappa R8).
   - Cosa porta: crash raggruppati e deduplicati, stack trace decodificati, breadcrumb, versione e dispositivo. I crash mandati via Worker su Trello invece aprono una card ciascuno: con molti utenti la board si riempie di doppioni.
   - Condizioni: invio solo con consenso, regione dati UE, niente titoli o percorsi nei dati extra. Controllare la quota del piano gratuito prima di scegliere.
@@ -153,7 +154,6 @@
 
 - Valutate e **scartate**, a oggi:
   - **`okhttp-brotli`**: una riga, ma fa risparmiare pochi KB sulle pagine HTML. Non si sente.
-  - **Risolutore di challenge Cloudflare via WebView** (lo schema di Mihon: WebView che ottiene il cookie `cf_clearance`): nessuna fonte oggi lo richiede. Circa 200 righe senza librerie, da scrivere solo il giorno in cui una fonte finisce dietro il challenge.
   - **QuickJS**: serve solo se una fonte nasconde gli URL delle immagini dietro JavaScript.
   - **Telephoto**: provata nel reader il 2026-09-23 e scartata. Serve solo nel reader a pagine, mentre `TallPageNormalizer`/`ReaderTallPage` restano indispensabili nel verticale.
   - **Tink / `security-crypto` / `datastore-tink`**: scartate (la voce sul backup in 🔐 a cui questa riga rimandava non è più nel file).

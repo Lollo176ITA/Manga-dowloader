@@ -171,6 +171,9 @@ class MangaNetworkClient(
         repeat(MAX_ATTEMPTS) { attempt ->
             try {
                 return httpClient.newCall(request).execute()
+            } catch (e: CloudflareChallengeException) {
+                // La WebView ci ha già provato: un altro giro la riaprirebbe e basta.
+                throw e
             } catch (e: IOException) {
                 lastError = e
                 if (attempt < MAX_ATTEMPTS - 1) {

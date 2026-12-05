@@ -40,6 +40,13 @@ object SharedHttpClient {
             .cache(Cache(cacheDir, CACHE_SIZE_BYTES))
             .retryOnConnectionFailure(true)
             .addInterceptor(SourceDomainInterceptor())
+            // Dopo il cambio di dominio: il challenge riguarda l'host a cui si parla davvero.
+            .addInterceptor(cloudflareInterceptor(appContext))
             .build()
+    }
+
+    private fun cloudflareInterceptor(appContext: Context): CloudflareInterceptor {
+        val solver = WebViewChallengeSolver(appContext)
+        return CloudflareInterceptor(WebViewCookieStore, solver, challengeUserAgent = { solver.userAgent })
     }
 }

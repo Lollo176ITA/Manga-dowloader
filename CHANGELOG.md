@@ -4,6 +4,16 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-12-05
+
+### Migliorato
+
+- Hasta Team torna utilizzabile: l'app supera da sola la verifica anti-bot del sito (Cloudflare) e la ricorda per le richieste successive.
+
+### Corretto
+
+- Le copertine di Hasta Team ora si caricano: le immagini ospitate sul sito di una fonte vengono richieste con quel sito come origine.
+
 ## 2026-11-30
 
 ### Aggiunto

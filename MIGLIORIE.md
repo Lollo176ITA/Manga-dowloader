@@ -10,7 +10,7 @@
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐), **Baseline Profile** (⚡) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
+1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
 
 - [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
   - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
@@ -92,10 +92,6 @@
 - [ ] **Un solo file SharedPreferences per impostazioni, preferiti e memoria di lettura** ✅ — Impatto Medio · Sforzo Medio
   - Dove: 16 store del ViewModel condividono `SettingsStore.PREFS_NAME`, compreso [ReadingMemoryStore](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/ReadingMemoryStore.kt), che tiene un JSON con una voce per ogni capitolo mai letto, senza tetto. Ogni `apply()` (cambio di un'impostazione, preferito, feed) riscrive su disco l'intero file, memoria di lettura compresa.
   - Cosa fare: spostare memoria e diario di lettura in un file proprio (o in DataStore), con migrazione una tantum.
-
-- [ ] **Nessun Baseline Profile** ✅ — Impatto Medio · Sforzo Basso
-  - Dove: `profileinstaller` 1.4.1 e il modulo `:benchmark` ci sono già (aggiornato il 2026-10-26), manca solo il profilo. Senza profilo, le app Compose eseguono in JIT il codice dell'avvio e del primo scroll.
-  - Cosa fare: aggiungere il plugin `androidx.baselineprofile` 1.5.0 e un test generatore in `:benchmark` (avvio → Home → Libreria → reader). Misurare con `/perf` prima e dopo.
 
 ---
 

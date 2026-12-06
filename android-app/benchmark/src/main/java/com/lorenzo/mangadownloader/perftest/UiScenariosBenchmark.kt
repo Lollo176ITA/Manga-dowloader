@@ -51,7 +51,7 @@ class UiScenariosBenchmark {
         packageName = BenchData.TARGET_PACKAGE,
         metrics = Metrics.ui(),
         iterations = ITERATIONS,
-        // Partial() pretende un Baseline Profile che non c'è ancora; DEFAULT lo usa se presente.
+        // DEFAULT = come dopo un'installazione vera: compila in anticipo il Baseline Profile.
         compilationMode = CompilationMode.DEFAULT,
         startupMode = null,
         setupBlock = {

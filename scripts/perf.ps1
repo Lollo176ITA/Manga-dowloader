@@ -15,11 +15,15 @@ if (-not $ready) {
 }
 
 # Via i risultati del giro precedente: il JSON trovato dopo deve essere di questo giro.
-$results = Join-Path $android 'benchmark\build\outputs\connected_android_test_additional_output'
-$junit = Join-Path $android 'benchmark\build\outputs\androidTest-results\connected'
-foreach ($dir in @($results, $junit)) { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }
+# Solo la variante benchmark: accanto c'è nonMinifiedRelease (generazione del Baseline Profile).
+$results = Join-Path $android 'benchmark\build\outputs\connected_android_test_additional_output\benchmark'
+$junit = Join-Path $android 'benchmark\build\outputs\androidTest-results\connected\benchmark'
+# rd con \\?\: alcuni file di output superano i 260 caratteri, e Remove-Item (PS 5.1) li salta.
+foreach ($dir in @($results, $junit)) { if (Test-Path $dir) { cmd /c rd /s /q "\\?\$dir" } }
 
-$gradleArgs = @('-p', $android, ':benchmark:connectedBenchmarkAndroidTest', '--continue')
+# Solo le regole Macrobenchmark: BaselineProfileGenerator si lancia a parte (generateBaselineProfile).
+$gradleArgs = @('-p', $android, ':benchmark:connectedBenchmarkAndroidTest', '--continue',
+    '-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=Macrobenchmark')
 $reportArgs = @()
 if ($Only) {
     # -Only a,b arriva come array, -Only "a,b" come stringa: si normalizza in una lista.

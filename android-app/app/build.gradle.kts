@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("androidx.baselineprofile")
 }
 
 val versionProperties = Properties().apply {
@@ -38,6 +39,26 @@ val apkAssetName = versionProperties.getProperty("apkAssetName")
 // report-relay/, che crea la card su Trello. L'URL è pubblico per natura (sta nell'APK): le
 // credenziali Trello vivono solo nel Worker.
 val reportRelayUrl = "https://mangapp-report-relay.lollo176ita.workers.dev/report"
+
+/**
+ * Build installate dai test sull'emulatore (benchmark e generazione del Baseline Profile):
+ * firmate con la chiave debug e installate a parte (.benchmark), così non toccano i dati né la
+ * build debug.
+ */
+fun com.android.build.api.dsl.ApplicationBuildType.isolatedFromRealApp() {
+    signingConfig = android.signingConfigs.getByName("debug")
+    applicationIdSuffix = ".benchmark"
+    isDebuggable = false
+    // Niente controllo aggiornamenti: il dialog "Aggiornamento disponibile" arriva asincrono
+    // dalla rete e può bloccare i tocchi a metà misura. Con questi valori la richiesta fallisce
+    // subito (porta chiusa) e i controlli automatici tacciono.
+    buildConfigField("String", "UPDATE_CONFIG_URL", "\"http://127.0.0.1:9/\"")
+    buildConfigField("String", "UPDATE_REPO_OWNER", "\"\"")
+    buildConfigField("String", "UPDATE_REPO_NAME", "\"\"")
+    buildConfigField("String", "UPDATE_APK_ASSET_NAME", "\"\"")
+    // Un crash durante una misura non deve diventare una card vera su Trello.
+    buildConfigField("String", "REPORT_RELAY_URL", "\"\"")
+}
 
 fun String?.toAndroidVersionCode(): Int {
     val raw = this?.trim().orEmpty()
@@ -139,23 +160,11 @@ android {
             )
         }
         // Build misurata dal modulo :benchmark (Macrobenchmark): identica alla release (R8
-        // compreso) ma firmata con la chiave debug e installata a parte (.benchmark), così non
-        // tocca i dati né la build debug sull'emulatore.
+        // compreso) ma isolata come spiegato in isolatedFromRealApp().
         create("benchmark") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
-            applicationIdSuffix = ".benchmark"
-            isDebuggable = false
-            // Niente controllo aggiornamenti: il dialog "Aggiornamento disponibile" arriva
-            // asincrono dalla rete e può bloccare i tocchi a metà misura. Con questi valori la
-            // richiesta fallisce subito (porta chiusa) e i controlli automatici tacciono.
-            buildConfigField("String", "UPDATE_CONFIG_URL", "\"http://127.0.0.1:9/\"")
-            buildConfigField("String", "UPDATE_REPO_OWNER", "\"\"")
-            buildConfigField("String", "UPDATE_REPO_NAME", "\"\"")
-            buildConfigField("String", "UPDATE_APK_ASSET_NAME", "\"\"")
-            // Un crash durante una misura non deve diventare una card vera su Trello.
-            buildConfigField("String", "REPORT_RELAY_URL", "\"\"")
+            isolatedFromRealApp()
         }
     }
 
@@ -176,6 +185,23 @@ android {
         unitTests.all { it.systemProperty("liveSources", providers.gradleProperty("liveSources").getOrElse("false")) }
     }
 
+}
+
+// nonMinifiedRelease la crea il plugin Baseline Profile (release senza R8, per generare il
+// profilo) copiando la release: va isolata come la build benchmark. In finalizeDsl perché il
+// plugin la configura nel suo finalizeDsl, che gira prima di questo.
+androidComponents {
+    finalizeDsl { android ->
+        android.buildTypes.findByName("nonMinifiedRelease")?.isolatedFromRealApp()
+    }
+}
+
+// Il profilo generato si salva in src/main/generated/baselineProfiles/ e va committato: la CI lo
+// usa così com'è, rigenerarlo serve un emulatore (gradlew :app:generateBaselineProfile).
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    mergeIntoMain = true
 }
 
 // Col Kotlin integrato di AGP 9 il jvmTarget eredita compileOptions.targetCompatibility (17):
@@ -217,8 +243,11 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("io.github.aldefy:lumen-android:1.0.0-beta20")
-    // Installa i profili ART (richiesto da Macrobenchmark; servirà anche al Baseline Profile).
+    // Installa i profili ART: richiesto da Macrobenchmark, e installa il Baseline Profile anche
+    // quando l'APK non arriva dal Play Store (il nostro caso: release su GitHub).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // Il generatore del Baseline Profile sta in :benchmark (BaselineProfileGenerator).
+    baselineProfile(project(":benchmark"))
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.7.0")

@@ -61,10 +61,6 @@
 - [ ] **P2 · Informativa privacy e consenso** 🔎 — Impatto Medio · Sforzo Basso
   - Dal telefono escono dati: segnalazioni (email facoltativa, vocali, screenshot), crash (percorsi e titoli) e AniList. Distribuendo a molti serve un'informativa breve (nel README, con un link nelle Impostazioni) e un consenso esplicito prima di inviare un crash.
 
-- [ ] **P3 · CI** ✅ — Impatto Basso · Sforzo Basso
-  - Fissare le Action allo SHA e attivare Dependabot (Action e Gradle), che tiene aggiornati anche gli SHA.
-  - Passare i secret solo agli step di build dà poco: anche `assembleRelease` esegue gli stessi plugin di terzi.
-
 ---
 
 ## ✨ Feature (ordinate per resa con tanti utenti)

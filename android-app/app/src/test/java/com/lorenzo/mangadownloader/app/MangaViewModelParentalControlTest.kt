@@ -232,8 +232,6 @@ class MangaViewModelParentalControlTest {
         val state = viewModel.state.value
         assertFalse(state.settings.labsEnabled)
         assertFalse(state.settings.downloadDevUpdates)
-        assertFalse(state.settings.privacyBrightnessEnabled)
-        assertEquals(1f, state.settings.readerBrightness, 0f)
     }
 
     @Test

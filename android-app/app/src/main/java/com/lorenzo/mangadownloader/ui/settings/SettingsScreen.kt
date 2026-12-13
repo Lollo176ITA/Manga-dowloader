@@ -97,7 +97,6 @@ fun SettingsScreen(
     onToggleHideAdultContent: (Boolean) -> Unit,
     onToggleLabs: (Boolean) -> Unit,
     onToggleDownloadDevUpdates: (Boolean) -> Unit,
-    onTogglePrivacyBrightness: (Boolean) -> Unit,
     onToggleAllowLandscapeRotation: (Boolean) -> Unit,
     onToggleFavoriteNotifications: (Boolean) -> Unit,
     onOpenStorageManager: () -> Unit,
@@ -227,6 +226,12 @@ fun SettingsScreen(
                     title = "Mantieni schermo acceso",
                     checked = settings.keepScreenOnEnabled,
                     onCheckedChange = onToggleKeepScreenOn,
+                )
+                switchItem(
+                    title = "Rotazione schermo",
+                    description = "Permetti la rotazione in orizzontale",
+                    checked = settings.allowLandscapeRotation,
+                    onCheckedChange = onToggleAllowLandscapeRotation,
                 )
             }
 
@@ -395,20 +400,6 @@ fun SettingsScreen(
                     description = "Ricevi le versioni preview (dev) dell'app",
                     checked = settings.downloadDevUpdates,
                     onCheckedChange = onToggleDownloadDevUpdates,
-                    enabled = labs,
-                )
-                switchItem(
-                    title = "Luminosità lettore",
-                    description = "Riduci la luminosità nel lettore",
-                    checked = settings.privacyBrightnessEnabled,
-                    onCheckedChange = onTogglePrivacyBrightness,
-                    enabled = labs,
-                )
-                switchItem(
-                    title = "Rotazione schermo",
-                    description = "Permetti la rotazione in orizzontale",
-                    checked = settings.allowLandscapeRotation,
-                    onCheckedChange = onToggleAllowLandscapeRotation,
                     enabled = labs,
                 )
             }
@@ -664,6 +655,7 @@ private fun settingsSearchIndex(): List<SearchItem> = buildList {
     add(SearchItem("Spazio tra le pagine", SettingsCategory.READING))
     add(SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"))
     add(SearchItem("Mantieni schermo acceso", SettingsCategory.READING))
+    add(SearchItem("Rotazione schermo", SettingsCategory.READING, "orizzontale landscape"))
     add(SearchItem("Scarica solo in Wi-Fi", SettingsCategory.DOWNLOADS, "dati mobili rete"))
     add(SearchItem("Auto-download", SettingsCategory.DOWNLOADS, "scarica automatico"))
     add(SearchItem("Pulizia intelligente", SettingsCategory.DOWNLOADS, "elimina capitoli letti"))
@@ -682,8 +674,6 @@ private fun settingsSearchIndex(): List<SearchItem> = buildList {
     add(SearchItem("Sblocco biometrico", SettingsCategory.PRIVACY, "impronta volto"))
     add(SearchItem("Funzioni sperimentali", SettingsCategory.LABS, "labs", target = "Abilita funzioni sperimentali"))
     add(SearchItem("Aggiornamenti di sviluppo", SettingsCategory.LABS, "preview dev", target = "Scarica aggiornamenti di sviluppo"))
-    add(SearchItem("Luminosità lettore", SettingsCategory.LABS))
-    add(SearchItem("Rotazione schermo", SettingsCategory.LABS, "orizzontale landscape"))
     add(SearchItem("Versione", SettingsCategory.INFO))
     add(SearchItem("Novità", SettingsCategory.INFO, "changelog"))
     add(SearchItem("Aiutaci a migliorare", SettingsCategory.INFO, "segnala bug feedback"))

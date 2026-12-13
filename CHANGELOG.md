@@ -9,9 +9,16 @@
 ### Aggiunto
 
 - Nei preferiti puoi scegliere a mano lo stato di lettura dal menu della card (riga "Stato"): Automatico, In lettura, Da leggere, In pausa, Completato, Abbandonato. "Da leggere" e "In pausa" tornano automatici appena riprendi a leggere; gli altri restano finché non scegli "Automatico". La scelta è inclusa nel backup.
+- Il lettore ha una nuova grafica: barra flottante in alto con serie e capitolo, e in basso una barra con capitolo precedente e successivo, contatore delle pagine e uno slider per scorrere rapidamente tra le pagine (anche in modalità manga).
+- Il pulsante impostazioni del lettore apre un pannello con modalità di lettura, pagine doppie (solo per la serie aperta), luminosità, spazio tra le pagine, doppio tap, schermo sempre acceso e rotazione.
 
 ### Migliorato
 
+- La luminosità del lettore non è più una funzione sperimentale: è sempre disponibile nel pannello del lettore.
+- "Rotazione schermo" non è più una funzione sperimentale: si trova in Impostazioni > Lettore e nel pannello del lettore. Disattivare le funzioni sperimentali non la azzera più.
+- Il pulsante "Torna a pagina" compare anche a schermo intero, in versione discreta.
+- Toccando la pagina i controlli del lettore si mostrano o nascondono senza spostare la pagina che stai leggendo.
+- Nel pannello del lettore gli interruttori sono annunciati da TalkBack e i controlli hanno un'area di tocco adeguata.
 - Lo stato di lettura dei preferiti tiene conto anche dei capitoli letti in streaming e di quelli scaricati e poi eliminati.
 - I filtri dei preferiti sono in una sola riga scorrevole: prima gli stati con il numero di titoli (quelli vuoti sono nascosti), poi gli scaffali.
 - Lo stato "Da iniziare" si chiama ora "Da leggere".

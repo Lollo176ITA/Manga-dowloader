@@ -57,16 +57,16 @@ class MangaViewModelLandscapeRotationTest {
     }
 
     @Test
-    fun disablingLabs_clearsLandscapeRotation() {
+    fun disablingLabs_preservesLandscapeRotation() {
         val viewModel = createViewModel()
         viewModel.setLabsEnabled(true)
         viewModel.setAllowLandscapeRotation(true)
 
         viewModel.setLabsEnabled(false)
 
-        // La rotazione è ora una sub-opzione Labs: spegnere Labs la azzera (come le altre).
-        assertFalse(viewModel.state.value.settings.allowLandscapeRotation)
-        assertFalse(createViewModel().state.value.settings.allowLandscapeRotation)
+        // La rotazione ora vive nelle impostazioni Lettura e nel lettore stesso: spegnere Labs non la azzera.
+        assertTrue(viewModel.state.value.settings.allowLandscapeRotation)
+        assertTrue(createViewModel().state.value.settings.allowLandscapeRotation)
     }
 
     private fun createViewModel(): MangaViewModel =

@@ -915,9 +915,6 @@ class MangaViewModel internal constructor(
             else it.copy(
                 labsEnabled = false,
                 downloadDevUpdates = false,
-                privacyBrightnessEnabled = false,
-                readerBrightness = 1f,
-                allowLandscapeRotation = false,
             )
         }
     }
@@ -932,10 +929,6 @@ class MangaViewModel internal constructor(
     fun setFavoriteNotificationsEnabled(enabled: Boolean) {
         updateSettings { it.copy(favoriteNewChapterNotificationsEnabled = enabled) }
         FavoriteUpdatesScheduler.setEnabled(getApplication<Application>(), enabled)
-    }
-
-    fun setPrivacyBrightnessEnabled(enabled: Boolean) {
-        updateSettings { it.copy(privacyBrightnessEnabled = enabled) }
     }
 
     /**

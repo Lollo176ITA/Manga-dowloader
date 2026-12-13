@@ -84,7 +84,6 @@ internal fun SettingsRoute(
         onToggleHideAdultContent = viewModel::setHideAdultContent,
         onToggleLabs = viewModel::setLabsEnabled,
         onToggleDownloadDevUpdates = viewModel::setDownloadDevUpdates,
-        onTogglePrivacyBrightness = viewModel::setPrivacyBrightnessEnabled,
         onToggleAllowLandscapeRotation = viewModel::setAllowLandscapeRotation,
         onToggleFavoriteNotifications = { enabled ->
             if (enabled && !notifications.granted) {

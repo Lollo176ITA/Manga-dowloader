@@ -56,7 +56,6 @@ import com.lorenzo.mangadownloader.app.tabPageIndex
 import com.lorenzo.mangadownloader.app.visibleTabs
 import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
 import com.lorenzo.mangadownloader.data.anilist.AniListAuth
-import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
@@ -355,7 +354,7 @@ private fun MangaDownloaderAppContent(
     }
 
     val privacyDimAlpha = readerPrivacyDimAlpha(
-        enabled = state.readerChapter != null && state.settings.privacyBrightnessEnabled,
+        enabled = state.readerChapter != null,
         brightness = state.settings.readerBrightness,
     )
     // Keyed sull'apertura del reader (null → non-null), non sulla singola relativePath:
@@ -501,7 +500,7 @@ private fun MangaDownloaderAppContent(
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 topBar = {
-                    if (!(state.readerChapter != null && isReaderFullscreen)) {
+                    if (state.readerChapter == null) {
                         AppTopBar(
                             state = state,
                             visibleTab = visiblePagerTab,
@@ -509,35 +508,6 @@ private fun MangaDownloaderAppContent(
                             onToggleFavorite = viewModel::toggleFavoriteSelectedManga,
                             onToggleFavoriteSeries = viewModel::toggleFavoriteSelectedSeries,
                             onOpenSettings = viewModel::openSettings,
-                            onReaderBrightnessChange = viewModel::previewReaderBrightness,
-                            onReaderBrightnessChangeFinished = viewModel::commitReaderBrightness,
-                            onSelectReadingMode = viewModel::setReaderReadingMode,
-                            onSelectSpreadPageMode = viewModel::setReaderSpreadPageMode,
-                            // Leggendo in streaming si può tenere il capitolo: le pagine sono già
-                            // state scaricate per mostrarlo, quindi salvarlo è a un tocco invece che
-                            // a un giro completo (esci → dettaglio → selettore intervallo).
-                            onSaveStreamingChapter = state.readerChapter?.streamingChapter?.let { streaming ->
-                                {
-                                    onStartDownload(
-                                        MangaDetails(
-                                            sourceId = streaming.sourceId,
-                                            title = streaming.mangaTitle,
-                                            // La copertina correda la serie salvata: si prende dal
-                                            // dettaglio da cui siamo entrati, e solo se è la stessa serie.
-                                            coverUrl = state.selected
-                                                ?.takeIf { it.mangaUrl == streaming.mangaUrl }
-                                                ?.coverUrl,
-                                            mangaUrl = streaming.mangaUrl,
-                                            chapters = streaming.chapters,
-                                        ),
-                                        streaming.chapter,
-                                        streaming.chapter,
-                                    )
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar("Capitolo aggiunto ai download")
-                                    }
-                                }
-                            },
                             unseenUpdatesCount = unseenCount(state.favoriteUpdates),
                             onOpenUpdates = viewModel::openUpdates,
                             onMarkAllUpdatesSeen = viewModel::markAllUpdatesSeen,

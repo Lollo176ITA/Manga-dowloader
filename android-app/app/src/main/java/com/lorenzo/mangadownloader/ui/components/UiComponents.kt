@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -525,8 +527,8 @@ fun FavoriteCard(
         titleTrailing = {
             Spacer(modifier = Modifier.width(6.dp))
             // Icona di stato lettura al posto della stella: qui sono tutti preferiti,
-            // l'informazione utile è a che punto sei ("Da iniziare/In lettura/Completato").
-            val state = readingState ?: FavoriteReadingState.TO_START
+            // l'informazione utile è a che punto sei ("Da leggere/In lettura/Completato"...).
+            val state = readingState ?: FavoriteReadingState.TO_READ
             Icon(
                 imageVector = state.icon(),
                 contentDescription = state.label,
@@ -580,20 +582,23 @@ fun FavoriteSourceNotice.icon(): ImageVector = when (kind) {
 
 /**
  * Icona dello stato di lettura di un preferito: una progressione "libro chiuso → libro
- * aperto → fatto", così le tre icone si leggono come una storia unica.
+ * aperto → fatto", più pausa e stop per i due stati che sceglie solo l'utente.
  */
 fun FavoriteReadingState.icon(): ImageVector = when (this) {
-    FavoriteReadingState.TO_START -> Icons.Default.Book
+    FavoriteReadingState.TO_READ -> Icons.Default.Book
     FavoriteReadingState.IN_PROGRESS -> Icons.AutoMirrored.Filled.MenuBook
+    FavoriteReadingState.PAUSED -> Icons.Default.PauseCircle
     FavoriteReadingState.COMPLETED -> Icons.Default.CheckCircle
+    FavoriteReadingState.DROPPED -> Icons.Default.Block
 }
 
-/** Colore dell'icona di stato: neutro / primary / verde "letto". */
+/** Colore dell'icona di stato: neutro / primary / verde "letto" / errore per "Abbandonato". */
 @Composable
 fun FavoriteReadingState.iconTint(): Color = when (this) {
-    FavoriteReadingState.TO_START -> MaterialTheme.colorScheme.onSurfaceVariant
+    FavoriteReadingState.TO_READ, FavoriteReadingState.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
     FavoriteReadingState.IN_PROGRESS -> MaterialTheme.colorScheme.primary
     FavoriteReadingState.COMPLETED -> ReadGreen
+    FavoriteReadingState.DROPPED -> MaterialTheme.colorScheme.error
 }
 
 /**

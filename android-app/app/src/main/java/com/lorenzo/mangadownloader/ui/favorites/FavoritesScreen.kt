@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -22,12 +23,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,7 @@ import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
@@ -71,6 +73,7 @@ fun FavoritesScreen(
     // Tutte indicizzate per SeriesKey (l'identità del preferito), non per fonte.
     statusByKey: Map<String, MangaPublicationStatus>,
     seenByKey: Map<String, FavoriteSeenState>,
+    // Stato mostrato (automatico o scelto a mano) e stato automatico, per il dialog.
     readingStateByKey: Map<String, FavoriteReadingState>,
     noticesByKey: Map<String, FavoriteSourceNotice>,
     padding: PaddingValues,
@@ -88,6 +91,9 @@ fun FavoritesScreen(
     onRenameShelf: (String, String) -> Boolean = { _, _ -> false },
     onDeleteShelf: (String) -> Unit = {},
     onSetShelves: (FavoriteManga, Set<String>) -> Unit = { _, _ -> },
+    autoReadingStateByKey: Map<String, FavoriteReadingState> = readingStateByKey,
+    readingOverrides: FavoriteReadingOverrides = FavoriteReadingOverrides(),
+    onSetReadingState: (FavoriteManga, FavoriteReadingState?) -> Unit = { _, _ -> },
     // Favourites AniList che nessuna fonte espone: il tap ne rifà la ricerca.
     unmatchedAniList: List<UnmatchedAniListFavorite> = emptyList(),
     onPickUnmatched: (UnmatchedAniListFavorite) -> Unit = {},
@@ -108,10 +114,14 @@ fun FavoritesScreen(
         )
     }
     val shelfCounts = remember(shelves, favorites) { shelves.countsIn(favorites) }
+    val readingStateCounts = remember(favorites, readingStateByKey) {
+        favorites.groupingBy { readingStateByKey[it.canonicalKey()] ?: FavoriteReadingState.TO_READ }.eachCount()
+    }
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<FavoriteManga?>(null) }
     var shelvesFor by remember { mutableStateOf<FavoriteManga?>(null) }
+    var readingStateFor by remember { mutableStateOf<FavoriteManga?>(null) }
     var showShelvesManager by remember { mutableStateOf(false) }
     var unmatchedExpanded by rememberSaveable { mutableStateOf(false) }
     // Non sono preferiti dell'app: con un filtro attivo non c'entrano, con una ricerca sì.
@@ -135,24 +145,34 @@ fun FavoritesScreen(
         )
 
         if (favorites.isNotEmpty()) {
-            // Una sola riga fissa, niente scroll orizzontale: stato di lettura come filter
-            // chip. "Tutti" = nessun filtro; un ri-tap sulla chip attiva la spegne.
+            // Una sola riga scorrevole: "Tutti", gli stati di lettura con il conteggio (quelli
+            // vuoti nascosti, salvo il filtro attivo) e poi gli scaffali dell'utente. Un ri-tap
+            // sulla chip attiva la spegne. Ordinamento e gestione scaffali restano a destra.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 4.dp),
+                    .padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
+                LazyRow(
                     modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
-                        selected = filterReadingState == null,
-                        onClick = { onSelectReadingState(null) },
-                        label = { Text("Tutti", maxLines = 1) },
-                    )
-                    FavoriteReadingState.entries.forEach { readingState ->
+                    item(key = "all") {
+                        FilterChip(
+                            selected = filterReadingState == null && filterShelfId == null,
+                            onClick = {
+                                onSelectReadingState(null)
+                                onSelectShelf(null)
+                            },
+                            label = { Text("Tutti", maxLines = 1) },
+                        )
+                    }
+                    val visibleStates = FavoriteReadingState.entries.filter {
+                        (readingStateCounts[it] ?: 0) > 0 || it == filterReadingState
+                    }
+                    items(visibleStates, key = { "state-${it.name}" }) { readingState ->
                         FilterChip(
                             selected = filterReadingState == readingState,
                             onClick = {
@@ -160,7 +180,28 @@ fun FavoritesScreen(
                                     readingState.takeIf { filterReadingState != readingState },
                                 )
                             },
-                            label = { Text(readingState.shortLabel, maxLines = 1) },
+                            label = {
+                                Text(
+                                    "${readingState.shortLabel} · ${readingStateCounts[readingState] ?: 0}",
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                    items(shelves.shelves, key = { "shelf-${it.id}" }) { shelf ->
+                        FilterChip(
+                            selected = filterShelfId == shelf.id,
+                            onClick = { onSelectShelf(shelf.id.takeIf { filterShelfId != it }) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Label,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                )
+                            },
+                            label = {
+                                Text("${shelf.name} · ${shelfCounts[shelf.id] ?: 0}", maxLines = 1)
+                            },
                         )
                     }
                 }
@@ -198,34 +239,6 @@ fun FavoritesScreen(
                                 showShelvesManager = true
                             },
                         )
-                    }
-                }
-            }
-            // Gli scaffali dell'utente, solo se ne ha creati: chi non li usa non vede una
-            // riga in più. Qui lo scroll orizzontale serve, i nomi li sceglie l'utente.
-            if (shelves.shelves.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(shelves.shelves, key = { it.id }) { shelf ->
-                            FilterChip(
-                                selected = filterShelfId == shelf.id,
-                                onClick = { onSelectShelf(shelf.id.takeIf { filterShelfId != it }) },
-                                label = {
-                                    Text("${shelf.name} · ${shelfCounts[shelf.id] ?: 0}", maxLines = 1)
-                                },
-                            )
-                        }
-                    }
-                    IconButton(onClick = { showShelvesManager = true }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Gestisci scaffali")
                     }
                 }
             }
@@ -322,6 +335,28 @@ fun FavoritesScreen(
                 shelvesFor = favorite
                 actionsFor = null
             },
+            readingStateSummary = readingStateSummary(
+                shown = readingStateByKey[favorite.canonicalKey()] ?: FavoriteReadingState.TO_READ,
+                manual = manualReadingState(favorite, readingOverrides, readingStateByKey),
+            ),
+            readingStateIcon = (readingStateByKey[favorite.canonicalKey()] ?: FavoriteReadingState.TO_READ).icon(),
+            onEditReadingState = {
+                readingStateFor = favorite
+                actionsFor = null
+            },
+        )
+    }
+
+    readingStateFor?.let { favorite ->
+        FavoriteReadingStateDialog(
+            favoriteTitle = favorite.title,
+            autoState = autoReadingStateByKey[favorite.canonicalKey()] ?: FavoriteReadingState.TO_READ,
+            manualState = manualReadingState(favorite, readingOverrides, readingStateByKey),
+            onSelect = { state ->
+                onSetReadingState(favorite, state)
+                readingStateFor = null
+            },
+            onDismiss = { readingStateFor = null },
         )
     }
 
@@ -382,3 +417,20 @@ private fun UnmatchedAniListHeader(count: Int, expanded: Boolean, onToggle: () -
         )
     }
 }
+
+/**
+ * La scelta manuale ancora valida per il preferito, `null` se lo stato è automatico. Una
+ * scelta "Da leggere"/"In pausa" superata da una lettura successiva non conta più: lo si vede
+ * dallo stato mostrato, che allora non coincide con la scelta.
+ */
+private fun manualReadingState(
+    favorite: FavoriteManga,
+    overrides: FavoriteReadingOverrides,
+    shownByKey: Map<String, FavoriteReadingState>,
+): FavoriteReadingState? {
+    val override = overrides.overrideOf(favorite) ?: return null
+    return override.state.takeIf { it == shownByKey[favorite.canonicalKey()] }
+}
+
+private fun readingStateSummary(shown: FavoriteReadingState, manual: FavoriteReadingState?): String =
+    if (manual != null) "${shown.label} · scelto da te" else "${shown.label} · automatico"

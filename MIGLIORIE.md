@@ -30,6 +30,36 @@
 
 ---
 
+## 📚 Preferiti: stati di lettura e scaffali (analisi del 2026-12-13)
+
+> Convivono lo **stato di lettura** (automatico o scelto a mano: In lettura, Da leggere, In pausa, Completato, Abbandonato) e gli **scaffali**, etichette libere ancora senza alcun effetto.
+>
+> Cosa fanno gli altri: le app di tracking (AniList/MAL, già in [AniListTracking.kt:20](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/anilist/AniListTracking.kt#L20)) usano 5-6 stati **esclusivi** (In lettura, Da leggere, In pausa, Completato, Abbandonato); Goodreads separa gli scaffali-stato esclusivi dagli scaffali liberi non esclusivi, e lo stato si aggiorna da solo quando leggi (Kindle → "Currently reading"); in Mihon le categorie **decidono cosa controllare negli aggiornamenti** e le serie "Completed" si saltano. P1 (stato automatico anche da streaming e capitoli cancellati) e P2 (stato forzabile a mano, 5 stati, filtri in una riga) fatti su `dev` il 2026-12-13. Restano P3 → P4 → P5; P6 rinviabile.
+
+- [ ] **Stato perso dopo un cambio mirror con titolo diverso** ✅ — Impatto Basso-Medio · Sforzo Medio
+  - [FavoritesOrganization.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/domain/series/FavoritesOrganization.kt) abbina la memoria di lettura al preferito solo per fonte+URL **corrente** o per titolo. Se leggi sul mirror B, che chiama la serie in un altro modo, e poi il preferito torna sul mirror A, quelle letture non contano: lo stato torna "Da leggere" e un "In pausa" non decade. Non è una regressione (prima era peggio).
+  - Fix: passare anche gli `identityKey` di tutti i mirror della serie (`SeriesLinksStore`, campo `sources`) e contare i record che ci cadono. Trovato dalla revisione del 2026-12-13.
+
+- [ ] **Conteggi delle chip globali** 🔎 — Impatto Basso · Sforzo Basso
+  - Con uno scaffale attivo, "In lettura · 5" conta tutti i preferiti, ma il filtro si somma allo scaffale: toccandola si può finire su "Nessun preferito corrisponde". Fix: contare sulla lista già filtrata per scaffale.
+
+- [ ] **P3 · "Letti" diventa "In pari" per le serie in corso** 🔎 — Impatto Medio · Sforzo Basso
+  - Una serie in corso letta fino all'ultimo capitolo non è "Completata": è **in pari**. Quando esce un capitolo nuovo (già noto da `favoriteSeenStates`) torna "In lettura" con un badge "N nuovi". "Completato" resta per le serie concluse (`statusByKey` = COMPLETED) lette fino in fondo.
+
+- [ ] **P4 · Scaffali automatici** 🔎 — Impatto Medio · Sforzo Basso-Medio
+  - Scaffali calcolati, in sola lettura, mostrati solo se non vuoti, tutti da dati già presenti: **Nuovi capitoli** (capitoli usciti dopo l'ultimo letto), **Fermi da 30 giorni** ("In lettura" senza letture da un mese, con l'azione "Metti in pausa"), **Senza fonte** (badge "Nessuna fonte raggiungibile" di `FavoriteSourceHealthStore`).
+
+- [ ] **P5 · Scaffali e stati che fanno qualcosa: notifiche** 🔎 — Impatto Medio · Sforzo Medio
+  - Oggi le notifiche dei nuovi capitoli sono un interruttore unico (`setFavoriteNotificationsEnabled`, [MangaViewModel.kt:919](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/MangaViewModel.kt#L919)). Proposta: per ogni scaffale un interruttore "Notifiche nuovi capitoli" (es. silenziare "Per dopo"), e per gli stati una regola fissa come Mihon: **Abbandonato** e **Completato** non notificano e il worker non li controlla (meno richieste alle fonti).
+
+- [ ] **P6 · Stato sincronizzato con AniList** 🔎 — Impatto Basso-Medio · Sforzo Medio · rinviabile
+  - Oggi l'app spinge su AniList solo In lettura/Completato a fine capitolo ([AniListController.kt:478](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/AniListController.kt#L478)). Ora che lo stato si forza a mano, forzare In pausa/Abbandonato potrebbe aggiornare anche AniList, e collegando una serie si potrebbe importarne lo stato. Utile solo a chi ha l'account collegato.
+
+- [ ] **Scartato per ora · Download automatico dei nuovi capitoli per scaffale** 🔎 — Sforzo Alto
+  - Oggi il download automatico scarica solo i capitoli successivi mentre leggi ([ReaderController.kt:719](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L719)); scaricare in background i nuovi capitoli di uno scaffale vorrebbe dire un worker nuovo, spazio e batteria. Da riconsiderare dopo P5.
+
+---
+
 ## ⚙️ Impostazioni (analisi del 2026-11-30)
 
 > Fatti su `dev` il 2026-11-30 (dopo il mockup): riepiloghi su una riga, Backup e ripristino, Gestisci memoria con "Libera", sincronizzazione AniList nascosta senza account, colori dinamici solo da Android 12, "Dimensione delle card", tab Home ripristinata dopo il tutorial, "Connetti" tonale, titoli dei numeri più corti, ricerca che porta alla voce. Restano le due decisioni qui sotto.

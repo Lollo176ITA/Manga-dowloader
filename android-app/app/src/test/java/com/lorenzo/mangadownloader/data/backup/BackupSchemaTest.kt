@@ -11,6 +11,7 @@ import com.lorenzo.mangadownloader.data.sources.SearchScope
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
 import com.lorenzo.mangadownloader.data.store.RecentSearchesStore
 import com.lorenzo.mangadownloader.domain.home.HomeBlock
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -69,6 +70,21 @@ class BackupSchemaTest {
         assertEquals("x", decoded?.appVersionName)
         assertTrue(decoded!!.favorites.isEmpty())
         assertEquals(BACKUP_SCHEMA_VERSION, decoded.schemaVersion)
+    }
+
+    @Test
+    fun decode_unknownReadingStateDropsOnlyThatOverride() {
+        // Uno stato di una versione futura (o rinominato) non deve far rifiutare il backup.
+        val decoded = decodeBackup(
+            """{"appVersionName":"x","favoriteReadingOverrides":{"byKey":{
+                "title:a":{"state":"REREADING","setAtMillis":1},
+                "title:b":{"state":"PAUSED","setAtMillis":2}}}}""",
+        )
+        assertEquals("x", decoded?.appVersionName)
+        val a = FavoriteManga("mangapill", "A", "https://mangapill.com/manga/1", null)
+        val b = FavoriteManga("mangapill", "B", "https://mangapill.com/manga/2", null)
+        assertNull(decoded!!.favoriteReadingOverrides.overrideOf(a))
+        assertEquals(FavoriteReadingState.PAUSED, decoded.favoriteReadingOverrides.overrideOf(b)?.state)
     }
 
     @Test

@@ -28,6 +28,7 @@ import com.lorenzo.mangadownloader.domain.isAdultContent
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoritesSeriesMigration
 import com.lorenzo.mangadownloader.domain.series.GroupedSearchResult
@@ -185,6 +186,7 @@ data class MangaUiState(
     val favoriteFilterReadingState: FavoriteReadingState? = null,
     /** Scaffali scelti dall'utente e filtro attivo (`null` = tutti i preferiti). */
     val favoriteShelves: FavoriteShelves = FavoriteShelves(),
+    val favoriteReadingOverrides: FavoriteReadingOverrides = FavoriteReadingOverrides(),
     val favoriteFilterShelfId: String? = null,
     /** Favourites AniList che nessuna fonte espone (gruppo "Senza scan" dei Preferiti). */
     val aniListUnmatchedFavorites: List<UnmatchedAniListFavorite> = emptyList(),

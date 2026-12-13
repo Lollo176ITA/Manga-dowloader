@@ -57,9 +57,13 @@ import com.lorenzo.mangadownloader.app.visibleTabs
 import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
 import com.lorenzo.mangadownloader.data.anilist.AniListAuth
 import com.lorenzo.mangadownloader.data.model.MangaDetails
+import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
-import com.lorenzo.mangadownloader.domain.series.favoriteReadingStatesByKey
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingInfo
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
+import com.lorenzo.mangadownloader.domain.series.effectiveReadingState
+import com.lorenzo.mangadownloader.domain.series.favoriteReadingInfoByKey
 import com.lorenzo.mangadownloader.ui.app.AppDialogsHost
 import com.lorenzo.mangadownloader.ui.app.AppScreenHost
 import com.lorenzo.mangadownloader.ui.app.PendingCrashReportEffect
@@ -237,9 +241,21 @@ private fun MangaDownloaderAppContent(
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val appContext = remember(context) { context.applicationContext }
-    // Etichette di lettura automatiche dei preferiti, derivate dalla libreria scaricata.
-    val favoriteReadingStates = remember(state.favorites, state.library) {
-        favoriteReadingStatesByKey(state.favorites, state.library)
+    // Stato di lettura automatico dei preferiti: libreria scaricata + memoria di lettura
+    // (streaming e capitoli cancellati compresi).
+    val favoriteReadingInfo = remember(state.favorites, state.library, state.readingMemory) {
+        favoriteReadingInfoByKey(state.favorites, state.library, state.readingMemory)
+    }
+    val favoriteAutoReadingStates = remember(favoriteReadingInfo) {
+        favoriteReadingInfo.mapValues { it.value.state }
+    }
+    // Lo stato che si vede: quello automatico, salvo una scelta manuale ancora valida.
+    val favoriteReadingStates = remember(favoriteReadingInfo, state.favorites, state.favoriteReadingOverrides) {
+        state.favorites.associate { favorite ->
+            val key = favorite.canonicalKey()
+            val auto = favoriteReadingInfo[key] ?: FavoriteReadingInfo(FavoriteReadingState.TO_READ, 0L)
+            key to effectiveReadingState(auto, state.favoriteReadingOverrides.overrideOf(favorite))
+        }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -566,6 +582,7 @@ private fun MangaDownloaderAppContent(
                         onToggleReaderFullscreen = { isReaderFullscreen = !isReaderFullscreen },
                         homeEditMode = homeEditMode,
                         favoriteReadingStates = favoriteReadingStates,
+                        favoriteAutoReadingStates = favoriteAutoReadingStates,
                         downloadStatuses = downloadWorkUiState.statuses,
                         notifications = notifications,
                         backupActions = backupActions,

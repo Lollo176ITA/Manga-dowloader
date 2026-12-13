@@ -39,6 +39,7 @@ internal fun AppTabsPager(
     userScrollEnabled: Boolean,
     homeEditMode: Boolean,
     favoriteReadingStates: Map<String, FavoriteReadingState>,
+    favoriteAutoReadingStates: Map<String, FavoriteReadingState>,
     downloadStatuses: Map<String, SeriesDownloadStatus>,
     goToSearchTab: () -> Unit,
 ) {
@@ -113,6 +114,9 @@ internal fun AppTabsPager(
                 seenByKey = state.favoriteSeenStates,
                 noticesByKey = state.favoriteNotices,
                 readingStateByKey = favoriteReadingStates,
+                autoReadingStateByKey = favoriteAutoReadingStates,
+                readingOverrides = state.favoriteReadingOverrides,
+                onSetReadingState = viewModel::setFavoriteReadingOverride,
                 padding = padding,
                 onQueryChange = viewModel::onFavoritesQueryChange,
                 onSelect = { favorite ->

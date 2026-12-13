@@ -4,6 +4,18 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-12-13
+
+### Aggiunto
+
+- Nei preferiti puoi scegliere a mano lo stato di lettura dal menu della card (riga "Stato"): Automatico, In lettura, Da leggere, In pausa, Completato, Abbandonato. "Da leggere" e "In pausa" tornano automatici appena riprendi a leggere; gli altri restano finché non scegli "Automatico". La scelta è inclusa nel backup.
+
+### Migliorato
+
+- Lo stato di lettura dei preferiti tiene conto anche dei capitoli letti in streaming e di quelli scaricati e poi eliminati.
+- I filtri dei preferiti sono in una sola riga scorrevole: prima gli stati con il numero di titoli (quelli vuoti sono nascosti), poi gli scaffali.
+- Lo stato "Da iniziare" si chiama ora "Da leggere".
+
 ## 2026-12-05
 
 ### Migliorato

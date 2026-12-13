@@ -5,6 +5,7 @@ import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.store.AdultSeriesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteDescriptionsStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
+import com.lorenzo.mangadownloader.data.store.FavoriteReadingOverridesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteShelvesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdatesStore
 import com.lorenzo.mangadownloader.data.store.FavoritesStore
@@ -14,7 +15,9 @@ import com.lorenzo.mangadownloader.data.store.RecentSearchesStore
 import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
+import com.lorenzo.mangadownloader.domain.series.mergeFavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.mergeFavoriteShelves
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -29,6 +32,7 @@ import java.io.OutputStream
 class BackupManager(
     private val favoritesStore: FavoritesStore,
     private val favoriteShelvesStore: FavoriteShelvesStore,
+    private val favoriteReadingOverridesStore: FavoriteReadingOverridesStore,
     private val favoriteUpdatesStore: FavoriteUpdatesStore,
     private val favoriteDescriptionsStore: FavoriteDescriptionsStore,
     private val recentSearchesStore: RecentSearchesStore,
@@ -51,6 +55,7 @@ class BackupManager(
         readingMemory = readingMemoryStore.read().mapValues { (_, record) -> record.toBackupEntry() },
         readingDiary = readingDiaryStore.read().mapValues { (_, stats) -> stats.toBackupEntry() },
         favoriteShelves = favoriteShelvesStore.read(),
+        favoriteReadingOverrides = favoriteReadingOverridesStore.read(),
         adultSeriesKeys = adultSeriesStore.read(),
     )
 
@@ -75,6 +80,7 @@ class BackupManager(
         val favoriteUpdates: Map<String, FavoriteSeenState>
         val favoriteDescriptions: Map<String, String>
         val favoriteShelves: FavoriteShelves
+        val favoriteReadingOverrides: FavoriteReadingOverrides
         when (mode) {
             BackupRestoreMode.REPLACE -> {
                 favorites = backup.favorites.mapNotNull { it.toFavoriteManga() }
@@ -84,6 +90,7 @@ class BackupManager(
                 favoriteUpdates = backup.favoriteUpdates
                 favoriteDescriptions = backup.favoriteDescriptions
                 favoriteShelves = backup.favoriteShelves
+                favoriteReadingOverrides = backup.favoriteReadingOverrides
             }
             BackupRestoreMode.MERGE -> {
                 favorites = mergeFavorites(currentFavorites, backup.favorites)
@@ -91,6 +98,10 @@ class BackupManager(
                 favoriteUpdates = mergeFavoriteUpdates(favoriteUpdatesStore.read(), backup.favoriteUpdates)
                 favoriteDescriptions = favoriteDescriptionsStore.read() + backup.favoriteDescriptions
                 favoriteShelves = mergeFavoriteShelves(favoriteShelvesStore.read(), backup.favoriteShelves)
+                favoriteReadingOverrides = mergeFavoriteReadingOverrides(
+                    favoriteReadingOverridesStore.read(),
+                    backup.favoriteReadingOverrides,
+                )
             }
         }
         // Memoria e diario di lettura si UNISCONO sempre, anche in REPLACE: azzerarli
@@ -105,6 +116,7 @@ class BackupManager(
         favoriteUpdatesStore.write(favoriteUpdates)
         favoriteDescriptionsStore.write(favoriteDescriptions)
         favoriteShelvesStore.write(favoriteShelves)
+        favoriteReadingOverridesStore.write(favoriteReadingOverrides)
         settingsStore.persist(settings)
         readingMemoryStore.persist(readingMemory)
         readingDiaryStore.persist(readingDiary)
@@ -118,6 +130,7 @@ class BackupManager(
             recentSearches = recentSearches,
             favoriteDescriptions = favoriteDescriptions,
             favoriteShelves = favoriteShelves,
+            favoriteReadingOverrides = favoriteReadingOverrides,
             readingMemory = readingMemory,
             readingDiary = readingDiary,
             adultSeriesKeys = adultSeriesKeys,
@@ -135,6 +148,7 @@ data class BackupRestoreResult(
     val recentSearches: List<String>,
     val favoriteDescriptions: Map<String, String>,
     val favoriteShelves: FavoriteShelves,
+    val favoriteReadingOverrides: FavoriteReadingOverrides,
     val readingMemory: Map<String, ReadChapterMemory>,
     val readingDiary: Map<String, ReadingDayStats>,
     val adultSeriesKeys: Set<String>,

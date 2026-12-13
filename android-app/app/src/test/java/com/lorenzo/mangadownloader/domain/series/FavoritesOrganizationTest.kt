@@ -7,6 +7,7 @@ import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
+import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import java.io.File
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -95,7 +96,7 @@ class FavoritesOrganizationTest {
         // B non è nella mappa → conta come "Da iniziare".
         assertEquals(
             listOf("B"),
-            filterFavorites(list, "", FavoriteReadingState.TO_START, states).map { it.title },
+            filterFavorites(list, "", FavoriteReadingState.TO_READ, states).map { it.title },
         )
     }
 
@@ -128,8 +129,8 @@ class FavoritesOrganizationTest {
         )
 
     @Test
-    fun readingState_nullSeriesIsToStart() {
-        assertEquals(FavoriteReadingState.TO_START, favoriteReadingState(null))
+    fun readingState_nullSeriesIsToRead() {
+        assertEquals(FavoriteReadingState.TO_READ, favoriteReadingState(null))
     }
 
     @Test
@@ -145,9 +146,9 @@ class FavoritesOrganizationTest {
     }
 
     @Test
-    fun readingState_downloadedButUnreadIsToStart() {
+    fun readingState_downloadedButUnreadIsToRead() {
         val series = dlSeries(1, listOf(dlChapter("1"), dlChapter("2")), total = 2, readIds = emptySet())
-        assertEquals(FavoriteReadingState.TO_START, favoriteReadingState(series))
+        assertEquals(FavoriteReadingState.TO_READ, favoriteReadingState(series))
     }
 
     @Test
@@ -157,13 +158,97 @@ class FavoritesOrganizationTest {
     }
 
     @Test
-    fun readingStatesByKey_matchesFavoritesToLibrary() {
+    fun readingInfo_matchesFavoritesToLibrary() {
         val a = fav("A", 1)
         val b = fav("B", 2)
         val library = listOf(dlSeries(1, listOf(dlChapter("1"), dlChapter("2")), total = 2, readIds = setOf("id-1", "id-2")))
-        val states = favoriteReadingStatesByKey(listOf(a, b), library)
-        assertEquals(FavoriteReadingState.COMPLETED, states[key(a)])
-        assertEquals(FavoriteReadingState.TO_START, states[key(b)])
+        val infos = favoriteReadingInfoByKey(listOf(a, b), library, emptyMap())
+        assertEquals(FavoriteReadingState.COMPLETED, infos[key(a)]?.state)
+        assertEquals(FavoriteReadingState.TO_READ, infos[key(b)]?.state)
+    }
+
+    // --- Stato dalla memoria di lettura (streaming, capitoli cancellati) ---
+
+    private fun memory(
+        title: String,
+        isRead: Boolean = true,
+        pagesRead: Int = 10,
+        lastReadAt: Long = 1_000L,
+        sourceId: String = "mangapill",
+        mangaUrl: String = "",
+    ) = ReadChapterMemory(
+        seriesKey = if (mangaUrl.isNotBlank()) "streaming:x" else title,
+        seriesTitle = title,
+        chapterLabel = "Capitolo 1",
+        pagesRead = pagesRead,
+        pageCount = 10,
+        isRead = isRead,
+        lastReadAtMillis = lastReadAt,
+        sourceId = sourceId,
+        mangaUrl = mangaUrl,
+    )
+
+    @Test
+    fun readingInfo_streamingMemoryIsInProgress() {
+        val a = fav("One Piece", 1)
+        val mem = mapOf(
+            "streaming:abc/1" to memory("Titolo diverso", mangaUrl = "https://mangapill.com/manga/1"),
+        )
+        val infos = favoriteReadingInfoByKey(listOf(a), emptyList(), mem)
+        assertEquals(FavoriteReadingState.IN_PROGRESS, infos[key(a)]?.state)
+    }
+
+    @Test
+    fun readingInfo_deletedChaptersStayInProgress() {
+        val a = fav("Berserk", 1)
+        // Capitoli scaricati, letti e poi cancellati: in libreria non c'è più nulla.
+        val mem = mapOf("Berserk/chapter_001.cbz" to memory("Berserk"))
+        val infos = favoriteReadingInfoByKey(listOf(a), emptyList(), mem)
+        assertEquals(FavoriteReadingState.IN_PROGRESS, infos[key(a)]?.state)
+    }
+
+    @Test
+    fun readingInfo_memoryMatchedByTitleAfterMirrorSwitch() {
+        val a = fav("Dandadan", 1)
+        // Letto in streaming da un'altra fonte, prima del cambio di mirror.
+        val mem = mapOf(
+            "streaming:zzz/1" to memory("Dandadan", sourceId = "mangaworld", mangaUrl = "https://mangaworld.cx/manga/9"),
+        )
+        val infos = favoriteReadingInfoByKey(listOf(a), emptyList(), mem)
+        assertEquals(FavoriteReadingState.IN_PROGRESS, infos[key(a)]?.state)
+    }
+
+    @Test
+    fun readingInfo_unmarkedRecordDoesNotCount() {
+        val a = fav("Berserk", 1)
+        // "Segna come non letto": il record resta ma senza progresso.
+        val mem = mapOf("Berserk/chapter_001.cbz" to memory("Berserk", isRead = false, pagesRead = 0, lastReadAt = 0L))
+        val infos = favoriteReadingInfoByKey(listOf(a), emptyList(), mem)
+        assertEquals(FavoriteReadingState.TO_READ, infos[key(a)]?.state)
+        assertEquals(0L, infos[key(a)]?.lastReadAtMillis)
+    }
+
+    @Test
+    fun readingInfo_lastReadIncludesDownloadedChaptersMatchedByUrl() {
+        // Preferito "A" abbinato per URL alla serie scaricata "T1" (titolo diverso).
+        val a = fav("A", 1)
+        val chapter = dlChapter("1", readerPageIndex = 3).copy(lastReadAtMillis = 700L)
+        val library = listOf(dlSeries(1, listOf(chapter, dlChapter("2")), total = 2, readIds = emptySet()))
+        val infos = favoriteReadingInfoByKey(listOf(a), library, emptyMap())
+        assertEquals(FavoriteReadingState.IN_PROGRESS, infos[key(a)]?.state)
+        assertEquals(700L, infos[key(a)]?.lastReadAtMillis)
+    }
+
+    @Test
+    fun readingInfo_lastReadIsMaxOfMatchedRecords() {
+        val a = fav("Berserk", 1)
+        val mem = mapOf(
+            "Berserk/chapter_001.cbz" to memory("Berserk", lastReadAt = 500L),
+            "Berserk/chapter_002.cbz" to memory("Berserk", lastReadAt = 900L),
+            "Altro/chapter_001.cbz" to memory("Altro", lastReadAt = 5_000L),
+        )
+        val infos = favoriteReadingInfoByKey(listOf(a), emptyList(), mem)
+        assertEquals(900L, infos[key(a)]?.lastReadAtMillis)
     }
 
     // --- Shortcut "Leggi": selezione primi capitoli ---

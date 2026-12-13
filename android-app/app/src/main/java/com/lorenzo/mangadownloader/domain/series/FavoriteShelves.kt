@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Scaffali dei preferiti scelti dall'utente ("Da rileggere", "Per le vacanze"…). Si affiancano
- * agli stati di lettura automatici ([FavoriteReadingState]), che restano il filtro principale:
+ * agli stati di lettura ([FavoriteReadingState], automatici o scelti a mano), che restano il filtro principale:
  * uno scaffale è solo un'etichetta, e un preferito può stare su più scaffali o su nessuno.
  */
 @Serializable

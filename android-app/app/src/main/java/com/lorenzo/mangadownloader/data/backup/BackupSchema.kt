@@ -21,6 +21,7 @@ import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
 import com.lorenzo.mangadownloader.domain.reading.diaryDayOf
 import com.lorenzo.mangadownloader.domain.reading.mergedWith
 import com.lorenzo.mangadownloader.domain.reading.seriesKeyOf
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
@@ -60,6 +61,8 @@ data class MangaBackup(
     val readingDiary: Map<String, ReadingDiaryBackupEntry> = emptyMap(),
     /** Campo additivo: i backup precedenti non l'hanno e restano validi. */
     val favoriteShelves: FavoriteShelves = FavoriteShelves(),
+    /** Stati di lettura scelti a mano. Additivo come gli scaffali. */
+    val favoriteReadingOverrides: FavoriteReadingOverrides = FavoriteReadingOverrides(),
     /** Registro delle serie per adulti (`AdultSeriesStore`). Additivo come gli scaffali. */
     val adultSeriesKeys: Set<String> = emptySet(),
 )

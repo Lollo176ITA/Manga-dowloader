@@ -50,6 +50,7 @@ internal fun AppScreenHost(
     onToggleReaderFullscreen: () -> Unit,
     homeEditMode: Boolean,
     favoriteReadingStates: Map<String, FavoriteReadingState>,
+    favoriteAutoReadingStates: Map<String, FavoriteReadingState>,
     downloadStatuses: Map<String, SeriesDownloadStatus>,
     notifications: NotificationPermissions,
     backupActions: BackupActions,
@@ -210,6 +211,7 @@ internal fun AppScreenHost(
                 userScrollEnabled = showPager,
                 homeEditMode = homeEditMode,
                 favoriteReadingStates = favoriteReadingStates,
+                favoriteAutoReadingStates = favoriteAutoReadingStates,
                 downloadStatuses = downloadStatuses,
                 goToSearchTab = goToSearchTab,
             )

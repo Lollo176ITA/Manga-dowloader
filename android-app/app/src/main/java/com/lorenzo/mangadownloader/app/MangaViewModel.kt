@@ -48,6 +48,7 @@ import com.lorenzo.mangadownloader.data.sources.sourcesToQuery
 import com.lorenzo.mangadownloader.data.store.AdultSeriesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteDescriptionsStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
+import com.lorenzo.mangadownloader.data.store.FavoriteReadingOverridesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteShelvesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceHealthStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdateEvent
@@ -175,9 +176,11 @@ class MangaViewModel internal constructor(
     private val readingMemoryStore = ReadingMemoryStore(prefs)
     private val readingDiaryStore = ReadingDiaryStore(prefs)
     private val favoriteShelvesStore = FavoriteShelvesStore(prefs)
+    private val favoriteReadingOverridesStore = FavoriteReadingOverridesStore(prefs)
     private val backupManager = BackupManager(
         favoritesStore = favoritesStore,
         favoriteShelvesStore = favoriteShelvesStore,
+        favoriteReadingOverridesStore = favoriteReadingOverridesStore,
         favoriteUpdatesStore = favoriteUpdatesStore,
         favoriteDescriptionsStore = favoriteDescriptionsStore,
         recentSearchesStore = recentSearchesStore,
@@ -228,6 +231,7 @@ class MangaViewModel internal constructor(
             favoriteSeenStates = initialFavoriteSeen,
             favoriteStatusByKey = initialFavoriteSeen.toStatusMap(),
             favoriteShelves = favoriteShelvesStore.read(),
+            favoriteReadingOverrides = favoriteReadingOverridesStore.read(),
             aniListUnmatchedFavorites = aniListFavoritesSyncStore.readUnmatchedFavorites(),
             favoriteNotices = favoriteSourceHealthStore.read()
                 .mapNotNull { (key, health) -> favoriteSourceNotice(health)?.let { key to it } }
@@ -507,6 +511,14 @@ class MangaViewModel internal constructor(
         updateState { copy(favoriteShelves = updated) }
     }
 
+    /** Forza lo stato di lettura del preferito; `null` = torna automatico. */
+    fun setFavoriteReadingOverride(favorite: FavoriteManga, readingState: FavoriteReadingState?) {
+        val updated = favoriteReadingOverridesStore.update {
+            it.withOverride(favorite, readingState, System.currentTimeMillis())
+        }
+        updateState { copy(favoriteReadingOverrides = updated) }
+    }
+
     /**
      * Shortcut "Leggi" dai preferiti: scarica automaticamente i primi capitoli (fino a 3) così
      * puoi iniziare a leggere offline dalla Libreria. Il **1° capitolo** ha priorità assoluta
@@ -726,6 +738,7 @@ class MangaViewModel internal constructor(
                     favoriteSeenStates = restoredSeen,
                     favoriteStatusByKey = restoredSeen.toStatusMap(),
                     favoriteShelves = result.favoriteShelves,
+                    favoriteReadingOverrides = result.favoriteReadingOverrides,
                     favoriteFilterShelfId = favoriteFilterShelfId
                         ?.takeIf { result.favoriteShelves.shelf(it) != null },
                     favoriteUpdates = if (clearFeed) emptyList() else favoriteUpdates,

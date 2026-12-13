@@ -336,6 +336,10 @@ fun FavoriteActionsDialog(
     // Scaffali: riga mostrata solo se il chiamante gestisce gli scaffali.
     shelvesSummary: String? = null,
     onEditShelves: (() -> Unit)? = null,
+    // Stato di lettura: riga mostrata solo se il chiamante lo gestisce.
+    readingStateSummary: String? = null,
+    readingStateIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onEditReadingState: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -361,6 +365,14 @@ fun FavoriteActionsDialog(
                     description = null,
                     onClick = onRead,
                 )
+                if (onEditReadingState != null && readingStateIcon != null) {
+                    FavoriteActionRow(
+                        icon = readingStateIcon,
+                        title = "Stato",
+                        description = readingStateSummary,
+                        onClick = onEditReadingState,
+                    )
+                }
                 onEditShelves?.let { onEdit ->
                     FavoriteActionRow(
                         icon = Icons.AutoMirrored.Outlined.Label,

@@ -2,10 +2,13 @@ package com.lorenzo.mangadownloader.ui.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
@@ -73,17 +76,8 @@ internal fun rememberNotificationPermissions(
                     message = "Le notifiche sono bloccate per l'app",
                     actionLabel = "Impostazioni",
                 )
-                if (result == SnackbarResult.ActionPerformed) {
-                    runCatching {
-                        appContext.startActivity(
-                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(
-                                    android.provider.Settings.EXTRA_APP_PACKAGE,
-                                    appContext.packageName,
-                                )
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
+                if (result == SnackbarResult.ActionPerformed && !openNotificationSettings(appContext)) {
+                    snackbarHostState.showSnackbar("Impossibile aprire le impostazioni di sistema")
                 }
             }
         }
@@ -137,4 +131,24 @@ private fun Context.lacksNotificationPermission(): Boolean {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
+}
+
+/**
+ * Apre le impostazioni notifiche dell'app; se il produttore non le espone, ripiega sulla
+ * scheda dell'app (da lì si arriva comunque alle notifiche). `false` se non si apre niente.
+ */
+private fun openNotificationSettings(context: Context): Boolean {
+    val intents = listOf(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+    )
+    return intents.any { intent ->
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
 }

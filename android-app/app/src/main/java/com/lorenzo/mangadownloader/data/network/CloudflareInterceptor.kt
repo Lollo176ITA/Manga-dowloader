@@ -123,11 +123,18 @@ class CloudflareInterceptor(
         return builder.build()
     }
 
-    private fun storedCookies(url: String): String? = runCatching { cookies.get(url) }.getOrNull()
+    // I cookie passano dalla WebView, che può mancare o essere in aggiornamento: senza, la
+    // richiesta prosegue comunque (al massimo Cloudflare richiederà la verifica).
+    private fun storedCookies(url: String): String? =
+        runCatching { cookies.get(url) }
+            .onFailure { Log.w(TAG, "Cookie non leggibili per $url", it) }
+            .getOrNull()
 
     private fun saveCookies(url: String, response: Response) {
         val setCookies = response.headers("Set-Cookie")
-        if (setCookies.isNotEmpty()) runCatching { cookies.save(url, setCookies) }
+        if (setCookies.isEmpty()) return
+        runCatching { cookies.save(url, setCookies) }
+            .onFailure { Log.w(TAG, "Cookie non salvati per $url", it) }
     }
 
     private fun challengeFailed(host: String) = CloudflareChallengeException(
@@ -136,6 +143,7 @@ class CloudflareInterceptor(
 
     companion object {
         const val CF_CLEARANCE = "cf_clearance"
+        private const val TAG = "CloudflareInterceptor"
     }
 }
 

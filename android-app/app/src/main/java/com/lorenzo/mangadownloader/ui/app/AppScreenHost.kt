@@ -68,7 +68,19 @@ internal fun AppScreenHost(
             // mentre si sfoglia.
             val chapterWithoutProgress = state.readerChapter?.withoutReaderProgress()
             val readerChapter = remember(chapterWithoutProgress) { chapterWithoutProgress }
+            // Da "Riprendi" o dal widget non c'è né un dettaglio né una serie selezionata:
+            // il titolo si ricava dalla serie in libreria che contiene il capitolo.
+            val downloadedSeriesDir = state.readerChapter
+                ?.takeIf { it.streamingChapter == null }
+                ?.relativePath
+                ?.substringBefore('/')
+            val librarySeriesTitle = remember(downloadedSeriesDir, state.library) {
+                downloadedSeriesDir?.let { dir ->
+                    state.library.firstOrNull { it.directory.name == dir }?.title
+                }
+            }
             val seriesTitle = state.readerChapter?.streamingChapter?.mangaTitle
+                ?: librarySeriesTitle
                 ?: state.selected?.title
                 ?: state.selectedDownloadedSeries?.title
             // Leggendo in streaming si può tenere il capitolo: le pagine sono già state

@@ -180,9 +180,10 @@ fun CoverImage(
     modifier: Modifier = Modifier,
 ) {
     if (model != null) {
+        // Decorativa: il titolo è sempre scritto accanto, TalkBack lo leggerebbe due volte.
         AsyncImage(
             model = model,
-            contentDescription = title,
+            contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Crop,
         )
@@ -392,7 +393,7 @@ fun ResultCard(
         coverModel = result.coverUrl,
         title = result.title,
         onClick = onClick,
-        topStartBadge = { InfoBadge(onClick = onShowInfo) },
+        topStartBadge = { InfoBadge(title = result.title, onClick = onShowInfo) },
         topEndBadge = {
             FavoriteToggleBadge(isFavorite = isFavorite, onClick = onToggleFavorite)
         },
@@ -424,6 +425,7 @@ fun SourceBadge(
 
 @Composable
 internal fun InfoBadge(
+    title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -440,7 +442,7 @@ internal fun InfoBadge(
     ) {
         Icon(
             imageVector = Icons.Default.Info,
-            contentDescription = "Informazioni manga",
+            contentDescription = "Informazioni su $title",
             modifier = Modifier.size(20.dp),
         )
     }

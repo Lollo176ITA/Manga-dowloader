@@ -7,12 +7,11 @@ import org.junit.Test
 class BrowserUserAgentTest {
 
     @Test
-    fun chromeMajor_isReadFromTheWebViewUserAgent() {
-        val webView = "Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP4A; wv) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Version/4.0 Chrome/141.0.7390.122 Mobile Safari/537.36"
-
-        assertEquals(141, BrowserUserAgent.chromeMajorFrom(webView))
-        assertNull(BrowserUserAgent.chromeMajorFrom("Dalvik/2.1.0"))
+    fun chromeMajor_isReadFromTheWebViewPackageVersionName() {
+        assertEquals(141, BrowserUserAgent.chromeMajorFromVersionName("141.0.7390.122"))
+        assertEquals(131, BrowserUserAgent.chromeMajorFromVersionName(" 131.0.6778.135 "))
+        assertNull(BrowserUserAgent.chromeMajorFromVersionName(""))
+        assertNull(BrowserUserAgent.chromeMajorFromVersionName("dev-build"))
     }
 
     @Test

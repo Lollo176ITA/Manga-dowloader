@@ -25,8 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -157,12 +160,18 @@ fun MangaPosterCard(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Con font grandi il poster stretto spezzava i titoli a metà parola e li
+                // troncava: sillabazione + una riga in più (fissa, così i caroselli restano allineati).
+                val titleLines = if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) 3 else 2
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    minLines = 2,
-                    maxLines = 2,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        hyphens = Hyphens.Auto,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
+                    minLines = titleLines,
+                    maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 titleTrailing?.invoke(this)
@@ -170,6 +179,9 @@ fun MangaPosterCard(
         }
     }
 }
+
+/** Da qui in su (1,5×) il titolo del poster ha 3 righe invece di 2. */
+private const val LARGE_FONT_SCALE = 1.5f
 
 /** Pallino "non visto/non letto" usato come trailing nelle card-riga. */
 @Composable

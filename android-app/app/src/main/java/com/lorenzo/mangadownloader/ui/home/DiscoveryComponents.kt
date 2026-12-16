@@ -87,17 +87,19 @@ internal fun DiscoveryCard(
     onShowInfo: () -> Unit,
 ) {
     // Sottile wrapper sul poster condiviso [MangaPosterCard]: badge info in alto a sinistra e
-    // valutazione in alto a destra. `fillWidth=false` → larghezza da carosello; le griglie
-    // passano `fillWidth=true`. Gli slot già posizionano e "paddano" i badge.
+    // valutazione in basso a sinistra (in alto a destra, con font grandi, copriva la "i").
+    // `fillWidth=false` → larghezza da carosello; le griglie passano `fillWidth=true`.
+    // Gli slot già posizionano e "paddano" i badge.
+    val title = manga.displayTitle()
     MangaPosterCard(
         coverModel = manga.coverUrl,
-        title = manga.displayTitle(),
+        title = title,
         modifier = modifier,
         onClick = onClick,
         onClickLabel = "Apri",
         fillWidth = fillWidth,
-        topStartBadge = { InfoBadge(onClick = onShowInfo) },
-        topEndBadge = manga.averageScore?.let { score ->
+        topStartBadge = { InfoBadge(title = title, onClick = onShowInfo) },
+        bottomStartBadge = manga.averageScore?.let { score ->
             { ScoreBadge(score = score) }
         },
     )

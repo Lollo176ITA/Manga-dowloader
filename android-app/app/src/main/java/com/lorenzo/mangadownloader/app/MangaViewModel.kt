@@ -248,7 +248,6 @@ class MangaViewModel internal constructor(
             } else {
                 initialSettings
             },
-            isBiometricAvailable = ParentalControlController.isBiometricAvailable(application),
             tutorialState = if (initialSettings.shouldStartTutorial(initialFavorites)) {
                 TutorialUiState(phase = TutorialPhase.Welcome)
             } else {
@@ -368,6 +367,14 @@ class MangaViewModel internal constructor(
         // Preferiti aggiunti su AniList da un altro dispositivo (o dal sito): li porta
         // dentro, e porta fuori quelli aggiunti qui mentre l'account era scollegato.
         syncAniListFavorites()
+        // Binder call sincrona (~70 ms): fuori dal costruttore, che gira sul main thread
+        // all'avvio. Serve solo in Impostazioni e allo sblocco del parental, sempre dopo.
+        viewModelScope.launch {
+            val available = withContext(Dispatchers.Default) {
+                ParentalControlController.isBiometricAvailable(application)
+            }
+            _state.update { it.copy(isBiometricAvailable = available) }
+        }
     }
 
     /**

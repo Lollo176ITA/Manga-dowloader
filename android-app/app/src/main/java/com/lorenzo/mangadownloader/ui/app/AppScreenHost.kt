@@ -118,6 +118,7 @@ internal fun AppScreenHost(
                 isLoading = state.isLoadingReader,
                 readingMode = state.readerReadingMode,
                 spreadPageMode = state.readerSpreadPageMode,
+                readerBrightnessEnabled = state.settings.readerBrightnessEnabled,
                 readerBrightness = state.settings.readerBrightness,
                 readerPageSpacingDp = state.settings.readerPageSpacingDp,
                 doubleTapZoomEnabled = state.settings.doubleTapZoomEnabled,

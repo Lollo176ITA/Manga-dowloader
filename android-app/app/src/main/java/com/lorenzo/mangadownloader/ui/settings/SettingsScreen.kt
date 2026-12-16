@@ -88,6 +88,7 @@ fun SettingsScreen(
     onSelectReaderPageSpacing: (Int) -> Unit,
     onToggleDoubleTapZoom: (Boolean) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
+    onToggleReaderBrightness: (Boolean) -> Unit,
     onToggleShowHomeTab: (Boolean) -> Unit,
     onSetSourceEnabled: (String, Boolean) -> Unit,
     onToggleParentalControl: (Boolean) -> Unit,
@@ -221,6 +222,12 @@ fun SettingsScreen(
                     title = "Doppio tap per zoomare",
                     checked = settings.doubleTapZoomEnabled,
                     onCheckedChange = onToggleDoubleTapZoom,
+                )
+                switchItem(
+                    title = "Luminosità lettore",
+                    description = "Mostra nel lettore lo slider per scurire le pagine",
+                    checked = settings.readerBrightnessEnabled,
+                    onCheckedChange = onToggleReaderBrightness,
                 )
                 switchItem(
                     title = "Mantieni schermo acceso",
@@ -654,6 +661,7 @@ private fun settingsSearchIndex(): List<SearchItem> = buildList {
     add(SearchItem("Pagine doppie", SettingsCategory.READING, "facciate dividi ruota"))
     add(SearchItem("Spazio tra le pagine", SettingsCategory.READING))
     add(SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"))
+    add(SearchItem("Luminosità lettore", SettingsCategory.READING, "scurisci oscura notte"))
     add(SearchItem("Mantieni schermo acceso", SettingsCategory.READING))
     add(SearchItem("Rotazione schermo", SettingsCategory.READING, "orizzontale landscape"))
     add(SearchItem("Scarica solo in Wi-Fi", SettingsCategory.DOWNLOADS, "dati mobili rete"))

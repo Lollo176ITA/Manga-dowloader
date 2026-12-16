@@ -53,6 +53,18 @@ class BackupSchemaTest {
     }
 
     @Test
+    fun readerBrightnessEnabled_payloadPrecedenteLoRicavaDallaLuminosita() {
+        // Payload scritto prima dell'interruttore: il campo manca del tutto.
+        val dimmed = decodeSettingsBackup("""{"readerBrightness": 0.6}""")!!
+        assertTrue(dimmed.applyTo(AppSettings()).readerBrightnessEnabled)
+        val untouched = decodeSettingsBackup("""{"readerBrightness": 1.0}""")!!
+        assertFalse(untouched.applyTo(AppSettings()).readerBrightnessEnabled)
+        // Scelta esplicita: vale quella, anche con la luminosità abbassata.
+        val off = AppSettings(readerBrightnessEnabled = false, readerBrightness = 0.3f).toBackup()
+        assertFalse(off.applyTo(AppSettings()).readerBrightnessEnabled)
+    }
+
+    @Test
     fun disabledSourceIds_backupCheDisabilitaTutteLeFontiVieneAzzerato() {
         val allIds = MangaSourceCatalog.descriptors.map { it.id }
         val tampered = AppSettings().toBackup().copy(disabledSourceIds = allIds)

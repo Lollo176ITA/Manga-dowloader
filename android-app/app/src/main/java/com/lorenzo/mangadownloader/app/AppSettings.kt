@@ -52,7 +52,8 @@ data class AppSettings(
     val hideAdultContent: Boolean = false,
     val labsEnabled: Boolean = false,
     val downloadDevUpdates: Boolean = false,
-    val privacyBrightnessEnabled: Boolean = false,
+    /** Slider luminosità nel pannello del lettore. Spento: niente slider e niente oscuramento. */
+    val readerBrightnessEnabled: Boolean = false,
     val readerBrightness: Float = 1f,
     val readingMode: ReadingMode = ReadingMode.VERTICAL,
     // Come trattare le pagine doppie (le facciate affiancate distribuite come

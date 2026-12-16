@@ -75,6 +75,7 @@ internal fun SettingsRoute(
         onSelectReaderPageSpacing = viewModel::setReaderPageSpacing,
         onToggleDoubleTapZoom = viewModel::setDoubleTapZoomEnabled,
         onToggleKeepScreenOn = viewModel::setKeepScreenOnEnabled,
+        onToggleReaderBrightness = viewModel::setReaderBrightnessEnabled,
         onSetSourceEnabled = viewModel::setSourceEnabled,
         onToggleShowHomeTab = viewModel::setShowHomeTab,
         onToggleParentalControl = viewModel.parental::setEnabled,

@@ -951,6 +951,10 @@ class MangaViewModel internal constructor(
         settingsStore.persist(_state.value.settings)
     }
 
+    fun setReaderBrightnessEnabled(enabled: Boolean) {
+        updateSettings { it.copy(readerBrightnessEnabled = enabled) }
+    }
+
     fun setReaderPageSpacing(spacingDp: Int) {
         updateSettings {
             it.copy(readerPageSpacingDp = spacingDp.coerceIn(0, MAX_READER_PAGE_SPACING_DP))

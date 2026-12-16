@@ -354,7 +354,7 @@ private fun MangaDownloaderAppContent(
     }
 
     val privacyDimAlpha = readerPrivacyDimAlpha(
-        enabled = state.readerChapter != null,
+        enabled = state.readerChapter != null && state.settings.readerBrightnessEnabled,
         brightness = state.settings.readerBrightness,
     )
     // Keyed sull'apertura del reader (null → non-null), non sulla singola relativePath:

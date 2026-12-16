@@ -219,6 +219,7 @@ internal fun ReaderBottomHud(
     nextChapter: ReaderChapter?,
     readingMode: ReadingMode,
     spreadPageMode: SpreadPageMode,
+    readerBrightnessEnabled: Boolean,
     readerBrightness: Float,
     readerPageSpacingDp: Int,
     doubleTapZoomEnabled: Boolean,
@@ -293,6 +294,7 @@ internal fun ReaderBottomHud(
                     IntegratedReaderSettingsPanel(
                         readingMode = readingMode,
                         spreadPageMode = spreadPageMode,
+                        readerBrightnessEnabled = readerBrightnessEnabled,
                         readerBrightness = readerBrightness,
                         readerPageSpacingDp = readerPageSpacingDp,
                         doubleTapZoomEnabled = doubleTapZoomEnabled,
@@ -493,6 +495,7 @@ private fun ReaderExpressiveBottomDock(
 private fun IntegratedReaderSettingsPanel(
     readingMode: ReadingMode,
     spreadPageMode: SpreadPageMode,
+    readerBrightnessEnabled: Boolean,
     readerBrightness: Float,
     readerPageSpacingDp: Int,
     doubleTapZoomEnabled: Boolean,
@@ -608,7 +611,9 @@ private fun IntegratedReaderSettingsPanel(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Lo slider c'è solo se attivato in Impostazioni › Lettura: chi non scurisce le
+            // pagine non se lo ritrova nel pannello.
+            if (readerBrightnessEnabled) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val brightnessPercent = (readerBrightness.coerceIn(0f, 1f) * 100).roundToInt()
                 Row(
                     modifier = Modifier.fillMaxWidth(),

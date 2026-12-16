@@ -92,6 +92,10 @@ class HastaTeamSource(
 
         override val networkDomain = "hastateam.com"
 
+        // Una ricerca senza risultati: risposta JSON minuscola, ma passa dalla verifica come
+        // le chiamate vere.
+        override val cloudflareWarmupUrl = "${BASE_URL}api/search/warmup"
+
         override fun create(
             context: Context,
             networkClient: MangaNetworkClient,

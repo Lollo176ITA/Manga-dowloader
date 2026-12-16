@@ -67,6 +67,14 @@ interface MangaSourceSpec {
      */
     val networkDomain: String
 
+    /**
+     * URL leggero da chiamare in anticipo se la fonte sta dietro la verifica anti-bot di
+     * Cloudflare, così la verifica (una WebView, oltre dieci secondi) si fa in background e
+     * non dentro la prima ricerca dell'utente. `null` = fonte senza verifica. Vedi
+     * [com.lorenzo.mangadownloader.data.network.CloudflareWarmup].
+     */
+    val cloudflareWarmupUrl: String? get() = null
+
     /** `true` se [url] è una serie o un capitolo di questa fonte. */
     fun handlesUrl(url: String): Boolean
 

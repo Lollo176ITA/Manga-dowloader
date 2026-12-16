@@ -11,6 +11,7 @@ import com.lorenzo.mangadownloader.BuildConfig
 import com.lorenzo.mangadownloader.DownloadWorker
 import com.lorenzo.mangadownloader.FavoriteUpdatesScheduler
 import com.lorenzo.mangadownloader.data.anilist.AniListClient
+import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
 import com.lorenzo.mangadownloader.data.anilist.AniListFavoritesSyncStore
 import com.lorenzo.mangadownloader.data.anilist.AniListListStatus
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
@@ -143,6 +144,7 @@ class MangaViewModel internal constructor(
 
     private val sourceRegistry = sharedSourceRegistry(application)
     private val aniListClient = AniListClient(SharedHttpClient.get(application))
+    private val cloudflareWarmup = CloudflareWarmup(SharedHttpClient.get(application))
     private val libraryRepository = sharedLibraryRepository(application)
     private val streamingCacheRepository = StreamingReaderCacheRepository(
         context = application,
@@ -1923,6 +1925,19 @@ class MangaViewModel internal constructor(
             )
         }
         selectTab(AppTab.SEARCH)
+    }
+
+    /**
+     * Verifica Cloudflare fatta in anticipo per le fonti attive che la chiedono (vedi
+     * [CloudflareWarmup]): la chiama l'activity all'apertura e a intervalli in primo piano.
+     */
+    fun warmUpProtectedSources() {
+        val disabled = _state.value.settings.disabledSourceIds
+        val urls = MangaSourceCatalog.specs
+            .filter { it.descriptor.id !in disabled }
+            .mapNotNull { it.cloudflareWarmupUrl }
+        if (urls.isEmpty()) return
+        viewModelScope.launch { cloudflareWarmup.run(urls) }
     }
 
     /** App in background: salva le letture e ridisegna il widget "Continua a leggere". */

@@ -41,6 +41,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lorenzo.mangadownloader.app.AppSystemEffects
 import com.lorenzo.mangadownloader.app.AppTab
@@ -57,6 +59,7 @@ import com.lorenzo.mangadownloader.app.visibleTabs
 import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
 import com.lorenzo.mangadownloader.data.anilist.AniListAuth
 import com.lorenzo.mangadownloader.data.model.canonicalKey
+import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingInfo
@@ -82,6 +85,7 @@ import com.lorenzo.mangadownloader.ui.theme.MangaDownloaderTheme
 import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 import com.lorenzo.mangadownloader.ui.tutorial.TutorialOverlay
 import com.lorenzo.mangadownloader.ui.widget.ReadingWidget
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -107,6 +111,19 @@ class MainActivity : FragmentActivity() {
             handleAniListRedirect(intent)
         }
         handleNotificationIntent(intent)
+
+        // Verifica Cloudflare delle fonti protette fatta prima che serva a una ricerca, e
+        // rifatta a intervalli finché l'app è in primo piano: è così che si rinnova quando
+        // il sito smette di accettare il cookie. In background si ferma.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val viewModel = ViewModelProvider(this@MainActivity)[MangaViewModel::class.java]
+                while (true) {
+                    viewModel.warmUpProtectedSources()
+                    delay(CloudflareWarmup.INTERVAL_MILLIS)
+                }
+            }
+        }
 
         setContent {
             MangaDownloaderApp()

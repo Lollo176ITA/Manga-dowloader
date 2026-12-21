@@ -279,13 +279,7 @@ class ReaderController(
         val savedPageCount = savedPagePosition?.pageCount ?: chapter.readerPageCount
         val initialReaderChapter = chapter.copy(readerPageIndex = savedPageIndex).toReaderChapter()
         val seriesKey = seriesKeyForDownloaded(chapter.relativePath)
-        val readerSourceId = sequenceOf(state.value.selectedDownloadedSeries)
-            .plus(state.value.library.asSequence())
-            .filterNotNull()
-            .firstOrNull { series ->
-                series.chapters.any { it.relativePath == chapter.relativePath }
-            }
-            ?.sourceId
+        val readerSourceId = state.value.downloadedSeriesOf(chapter.relativePath)?.sourceId
 
         updateState {
             copy(
@@ -719,7 +713,7 @@ class ReaderController(
     private fun maybeTriggerAutoDownload(chapter: DownloadedChapter) {
         val settings = state.value.settings
         if (!settings.autoDownloadEnabled) return
-        val series = state.value.selectedDownloadedSeries ?: return
+        val series = state.value.downloadedSeriesOf(chapter.relativePath) ?: return
         val mangaUrl = series.mangaUrl?.takeIf { it.isNotBlank() } ?: return
 
         val chapters = series.chapters
@@ -772,7 +766,7 @@ class ReaderController(
         if (!settings.smartCleanupEnabled) return
         if (smartCleanupJob?.isActive == true) return
 
-        val series = state.value.selectedDownloadedSeries ?: return
+        val series = state.value.downloadedSeriesOf(chapter.relativePath) ?: return
         val currentIndex = series.chapters.indexOfFirst { it.relativePath == chapter.relativePath }
         if (currentIndex <= 0) return
 
@@ -1210,17 +1204,17 @@ class ReaderController(
         )
     }
 
+    /**
+     * La serie scaricata che contiene il capitolo. Il reader si apre anche senza passare dalla
+     * schermata serie ("Riprendi", widget, cronologia, scheda): lì selectedDownloadedSeries è
+     * null, o è un'altra serie, e quella giusta va cercata in libreria.
+     */
+    private fun MangaUiState.downloadedSeriesOf(relativePath: String): DownloadedSeries? =
+        (listOfNotNull(selectedDownloadedSeries) + library)
+            .firstOrNull { series -> series.chapters.any { it.relativePath == relativePath } }
+
     private fun MangaUiState.withReaderAdjacency(relativePath: String?): MangaUiState {
-        // Il reader può essere aperto senza passare dalla schermata serie (es. "Riprendi"
-        // dalla libreria): in quel caso selectedDownloadedSeries è null, quindi i capitoli
-        // adiacenti vanno cercati nella serie di appartenenza dentro la libreria.
-        val chapters = relativePath?.let { path ->
-            selectedDownloadedSeries?.chapters
-                ?.takeIf { list -> list.any { it.relativePath == path } }
-                ?: library.firstOrNull { series ->
-                    series.chapters.any { it.relativePath == path }
-                }?.chapters
-        }.orEmpty()
+        val chapters = relativePath?.let { downloadedSeriesOf(it) }?.chapters.orEmpty()
         val currentIndex = relativePath?.let { path ->
             chapters.indexOfFirst { it.relativePath == path }
         } ?: -1

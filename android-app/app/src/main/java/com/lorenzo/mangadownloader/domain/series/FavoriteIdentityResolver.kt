@@ -124,5 +124,11 @@ class FavoriteIdentityResolver(
             } ?: health
             favoriteSourceHealthStore.write(updated)
         }
+        favoriteSourceHealthStore.readLastChecked()[oldKey]?.let { checkedAt ->
+            val updated = favoriteSourceHealthStore.readLastChecked().toMutableMap()
+            updated.remove(oldKey)
+            updated[newKey] = maxOf(checkedAt, updated[newKey] ?: 0L)
+            favoriteSourceHealthStore.writeLastChecked(updated)
+        }
     }
 }

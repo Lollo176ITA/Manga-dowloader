@@ -78,6 +78,29 @@ class MangaViewModelReaderAdjacencyTest {
         assertEquals(series.chapters[1].relativePath, state.readerNextChapter?.relativePath)
     }
 
+    /** "Riprendi", widget e cronologia aprono il capitolo senza passare dalla schermata serie. */
+    @Test
+    fun smartCleanup_runsWithoutSelectedSeries() {
+        val viewModel = createViewModel()
+        viewModel.setSmartCleanupEnabled(true)
+        viewModel.setSmartCleanupKeepPreviousChapters(1)
+        viewModel.refreshLibrary(forceRefresh = true)
+        waitForLibrary(viewModel)
+        viewModel.markAllChaptersRead(viewModel.state.value.library.single())
+        waitUntil("Capitoli non segnati come letti") {
+            viewModel.state.value.library.single().chapters.all { it.isRead }
+        }
+        assertNull(viewModel.state.value.selectedDownloadedSeries)
+
+        viewModel.openReader(viewModel.state.value.library.single().chapters[2])
+
+        waitUntil("Pulizia non eseguita") { viewModel.state.value.library.single().chapters.size == 2 }
+        assertEquals(
+            listOf("chapter_002.cbz", "chapter_003.cbz"),
+            viewModel.state.value.library.single().chapters.map { it.file.name },
+        )
+    }
+
     /**
      * Sfogliando, l'avanzamento aggiorna solo il capitolo del reader: la libreria non viene
      * ricostruita a ogni pagina. Chiudendo il reader l'avanzamento arriva anche lì.
@@ -108,11 +131,14 @@ class MangaViewModelReaderAdjacencyTest {
      * Lo scan gira su Dispatchers.IO e riconsegna lo stato sul main looper (in pausa
      * sotto Robolectric): pompa la coda finché la libreria non è popolata.
      */
-    private fun waitForLibrary(viewModel: MangaViewModel) {
+    private fun waitForLibrary(viewModel: MangaViewModel) =
+        waitUntil("Libreria non caricata entro il timeout") { viewModel.state.value.library.isNotEmpty() }
+
+    private fun waitUntil(message: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5_000
-        while (viewModel.state.value.library.isEmpty()) {
+        while (!condition()) {
             if (System.currentTimeMillis() > deadline) {
-                fail("Libreria non caricata entro il timeout")
+                fail(message)
             }
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)

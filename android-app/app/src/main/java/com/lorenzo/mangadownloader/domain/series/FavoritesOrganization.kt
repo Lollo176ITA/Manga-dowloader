@@ -1,6 +1,7 @@
 package com.lorenzo.mangadownloader.domain.series
 
 import com.lorenzo.mangadownloader.app.FavoriteManga
+import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
@@ -46,12 +47,20 @@ data class FavoriteReadingInfo(
     val lastReadAtMillis: Long,
 )
 
+/** Letto per id stabile o per numero: il secondo vale anche se è stato letto da un'altra fonte. */
+fun ChapterEntry.isRead(readChapterIds: Set<String>): Boolean =
+    DownloadStorage.stableChapterId(this) in readChapterIds ||
+        DownloadStorage.chapterNumberKey(displayNumber(), variantTag) in readChapterIds
+
 /**
- * I primi [count] capitoli da leggere (numeri più bassi), indipendentemente dall'ordine in cui
- * la fonte li elenca. Usata dalla shortcut "Leggi" dei preferiti. Pura.
+ * Il capitolo da cui riprendere: quello dopo il **più avanzato** letto, così un capitolo
+ * saltato non riporta indietro. Il primo se non si è letto niente, `null` se si è in pari. Pura.
  */
-fun firstChaptersForReading(chapters: List<ChapterEntry>, count: Int = 3): List<ChapterEntry> =
-    chapters.sortedBy { it.numberValue }.take(count.coerceAtLeast(0))
+fun nextChapterToRead(chapters: List<ChapterEntry>, readChapterIds: Set<String>): ChapterEntry? {
+    val sorted = chapters.sortedBy { it.numberValue }
+    val furthest = sorted.lastOrNull { it.isRead(readChapterIds) } ?: return sorted.firstOrNull()
+    return sorted.firstOrNull { it.numberValue > furthest.numberValue }
+}
 
 /** Stato di lettura per una serie scaricata (o null = non in libreria → "Da leggere"). Pura. */
 fun favoriteReadingState(series: DownloadedSeries?): FavoriteReadingState {

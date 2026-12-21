@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,27 +28,41 @@ import com.lorenzo.mangadownloader.ui.components.icon
 /**
  * Feed in-app "Aggiornamenti": i nuovi capitoli dei preferiti rilevati dal
  * [FavoriteUpdatesWorker], più recenti per primi e raggruppati per giorno. Il tap su una riga
- * apre il dettaglio del manga. Vuoto quando non c'è nulla (o le notifiche sono disattivate).
+ * apre il dettaglio del manga. Il controllo gira solo con le notifiche dei preferiti accese
+ * ([checkEnabled]): da spente la pagina vuota lo dice e offre di accenderle.
  */
 @Composable
 fun UpdatesScreen(
     events: List<FavoriteUpdateEvent>,
+    checkEnabled: Boolean,
     padding: PaddingValues,
     onSelect: (FavoriteUpdateEvent) -> Unit,
-    onBrowse: () -> Unit,
+    onEnableCheck: () -> Unit,
+    onOpenFavorites: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding),
     ) {
+        if (events.isEmpty() && !checkEnabled) {
+            EmptyState(
+                icon = Icons.Outlined.NotificationsOff,
+                title = "Controllo spento",
+                description = "Per sapere quando esce un nuovo capitolo dei preferiti, " +
+                    "attiva le notifiche dei preferiti.",
+                actionLabel = "Attiva",
+                onAction = onEnableCheck,
+            )
+            return@Column
+        }
         if (events.isEmpty()) {
             EmptyState(
                 icon = Icons.Outlined.NotificationsNone,
                 title = "Nessun aggiornamento",
                 description = "Quando esce un nuovo capitolo di un preferito comparirà qui.",
                 actionLabel = "Vai ai preferiti",
-                onAction = onBrowse,
+                onAction = onOpenFavorites,
             )
             return@Column
         }

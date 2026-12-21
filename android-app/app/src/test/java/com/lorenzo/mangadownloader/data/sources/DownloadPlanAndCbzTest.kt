@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
+import com.lorenzo.mangadownloader.data.library.SeriesMetadataJson
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.DownloadResult
 import com.lorenzo.mangadownloader.data.model.MangaDetails
@@ -341,6 +342,26 @@ class DownloadPlanAndCbzTest {
         assertFalse(File(outputDir, DownloadStorage.buildChapterFileName(chapter)).exists())
     }
 
+    @Test
+    fun prepareSeriesStorage_secondSourceReplacesSourceAndUrlTogether() {
+        val firstUrl = "https://reader.hastateam.com/comics/test-series"
+        val first = testSource(sourceId = MangaSourceIds.HASTA_TEAM, chapters = listOf(chapter("1")), mangaUrl = firstUrl)
+        val second = testSource(chapters = listOf(chapter("1"), chapter("2")))
+        val firstPlan = first.buildDownloadPlan(chapterUrl("1"))
+        firstPlan.outputDir.deleteRecursively()
+        firstPlan.outputDir.mkdirs()
+
+        first.prepareSeriesStorage(firstPlan)
+        second.prepareSeriesStorage(second.buildDownloadPlan(chapterUrl("2")))
+
+        val metadata = SeriesMetadataJson.read(
+            File(firstPlan.outputDir, DownloadStorage.SERIES_METADATA_FILE_NAME),
+        )
+        assertEquals(MangaSourceIds.MANGAPILL, metadata?.sourceId)
+        assertEquals(MANGA_URL, metadata?.mangaUrl)
+        assertEquals(listOf("1", "2"), metadata?.chapters?.map { it.numberText })
+    }
+
     // ---- helper ----
 
     private fun freshOutputDir(): File =
@@ -365,12 +386,13 @@ class DownloadPlanAndCbzTest {
         pageUrls: List<String> = emptyList(),
         networkClient: MangaNetworkClient = failingClient(),
         freeSpace: Long = Long.MAX_VALUE,
+        mangaUrl: String = MANGA_URL,
     ): TestMangaSource {
         val details = MangaDetails(
             sourceId = sourceId,
             title = SERIES_TITLE,
             coverUrl = null,
-            mangaUrl = MANGA_URL,
+            mangaUrl = mangaUrl,
             chapters = chapters,
         )
         return TestMangaSource(

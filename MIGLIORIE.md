@@ -30,6 +30,41 @@
 
 ---
 
+## 🐞 Revisione del 2026-12-21: difetti e buchi trovati leggendo il codice
+
+> Lista scritta senza guardare questo file e poi confrontata: qui ci sono solo le voci che mancavano. Trovate leggendo il codice, non riprodotte sul telefono. Ordine consigliato: dall'alto in basso.
+
+- [ ] **Italiano e inglese con lo stesso titolo finiscono nella stessa cartella** ✅ — Impatto Medio · decisione
+  - La cartella dipende solo dal titolo: il capitolo 1 inglese viene saltato perché "già presente". Serve una scelta (cartella per lingua?) e un modo per non spostare le librerie esistenti.
+
+- [ ] **Il file di backup perde i "letto" dello streaming nella scheda** ✅ — Impatto Medio · Sforzo Basso
+  - Le spunte della scheda vengono dalle chiavi `streaming_read*` di [LibraryRepository.kt:976](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L976), che [BackupManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/backup/BackupManager.kt) non esporta. Dopo un ripristino statistiche e cronologia tornano, le spunte no. Mancano anche i collegamenti tra fonti (`SeriesLinksStore`) e la modalità di lettura per serie.
+  - Fix: campi additivi nel backup, come già fatto per gli scaffali.
+
+- [ ] **La modalità di lettura scelta per una serie si perde passando da streaming a scaricato** ✅ — Impatto Medio · Sforzo Basso-Medio
+  - Dove: [ReaderController.kt:259](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L259) usa `dl:<cartella>` per gli scaricati e `st:<fonte+URL>` per lo streaming. Lo stesso manga ha due preferenze (tre, cambiando fonte). Vale anche per le pagine doppie.
+  - Fix: chiave unica `seriesKey`, leggendo le vecchie come ripiego.
+
+- [ ] **I preferiti "Terminati" non si controllano mai più** 🔎 — Impatto Medio · Sforzo Basso
+  - [FavoriteUpdatesStore.kt:59](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/FavoriteUpdatesStore.kt#L59) li salta per sempre. Se lo stato della fonte riguarda l'opera originale e la traduzione è ancora in corso, i capitoli nuovi non vengono notificati. Da confermare su qualche serie vera. Fix: controllarli una volta a settimana invece di mai.
+
+- [ ] **Dopo l'ultimo capitolo scaricato il lettore si ferma** ✅ — Impatto Medio-Alto · Sforzo Medio
+  - `withReaderAdjacency` ([ReaderController.kt:1213](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L1213)) conosce solo i file in libreria: se il capitolo dopo esiste online, "Successivo" non c'è. Proposta: continuare in streaming.
+
+- [ ] **Scheda manga: mancano "Continua a leggere", trama e "segna come letto"** ✅ — Impatto Medio-Alto · Sforzo Medio
+  - [DetailScreen.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/detail/DetailScreen.kt) ha solo "Scarica…" come azione principale; la trama viene scaricata ma si legge solo dal pulsante info della ricerca; il long-press "letto / letti fino a qui" esiste solo per i capitoli scaricati. Chi arriva da un'altra app non può segnare a che punto è senza scaricare.
+
+- [ ] **Zone di tocco nel lettore a pagine** ✅ — Impatto Medio · Sforzo Basso
+  - Il tocco mostra o nasconde i controlli ovunque. Con tocco a destra/sinistra per girare pagina (invertito in modalità manga, disattivabile) si legge con un dito.
+
+- [ ] **Notifiche più utili** ✅ — Impatto Basso-Medio · Sforzo Basso
+  - Quella di download ([DownloadWorker.kt:378](android-app/app/src/main/java/com/lorenzo/mangadownloader/DownloadWorker.kt#L378)) non ha barra di avanzamento né "Ferma", e il canale si chiama "Manga downloads", in inglese. A quella dei nuovi capitoli manca un'azione "Scarica".
+
+- [ ] **Griglie fisse a 3 colonne** ✅ — Impatto Basso · Sforzo Basso
+  - Ricerca, Preferiti e Scopri usano `GridCells.Fixed(3)`: su tablet e pieghevoli le copertine diventano enormi. Fix: `GridCells.Adaptive`, legato a "Dimensione delle card".
+
+---
+
 ## 📚 Preferiti: stati di lettura e scaffali (analisi del 2026-12-13)
 
 > Convivono lo **stato di lettura** (automatico o scelto a mano: In lettura, Da leggere, In pausa, Completato, Abbandonato) e gli **scaffali**, etichette libere ancora senza alcun effetto.
@@ -62,10 +97,7 @@
 
 ## ⚙️ Impostazioni (analisi del 2026-11-30)
 
-> Fatti su `dev` il 2026-11-30 (dopo il mockup): riepiloghi su una riga, Backup e ripristino, Gestisci memoria con "Libera", sincronizzazione AniList nascosta senza account, colori dinamici solo da Android 12, "Dimensione delle card", tab Home ripristinata dopo il tutorial, "Connetti" tonale, titoli dei numeri più corti, ricerca che porta alla voce. Restano le due decisioni qui sotto.
-
-- [ ] **Labs: luminosità e rotazione sono ancora sperimentali?** 🔎 — Impatto Medio · decisione
-  - Spegnendo i Labs si azzerano anche luminosità e rotazione ([MangaViewModel.kt:899](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/MangaViewModel.kt#L899)). Se ormai funzionano, il posto naturale è Lettore (luminosità) e Aspetto (rotazione), e i Labs restano per le versioni di sviluppo.
+> Fatti su `dev` il 2026-11-30 (dopo il mockup): riepiloghi su una riga, Backup e ripristino, Gestisci memoria con "Libera", sincronizzazione AniList nascosta senza account, colori dinamici solo da Android 12, "Dimensione delle card", tab Home ripristinata dopo il tutorial, "Connetti" tonale, titoli dei numeri più corti, ricerca che porta alla voce. Luminosità e rotazione sono uscite dai Labs il 2026-12-13. Resta la decisione qui sotto.
 
 - [ ] **Titolo grande allineato a sinistra** 🔎 🎨 — Impatto Basso · Sforzo Medio
   - Il mockup lo usa, ma la barra in alto è la stessa per tutte le schermate: si decide per tutta l'app, non solo per le Impostazioni.

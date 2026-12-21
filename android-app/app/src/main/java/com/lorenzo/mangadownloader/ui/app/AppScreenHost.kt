@@ -156,9 +156,17 @@ internal fun AppScreenHost(
         Screen.Updates -> {
             UpdatesScreen(
                 events = state.favoriteUpdates,
+                checkEnabled = state.settings.favoriteNewChapterNotificationsEnabled,
                 padding = padding,
                 onSelect = viewModel::openMangaFromUpdate,
-                onBrowse = goToSearchTab,
+                onEnableCheck = {
+                    if (notifications.granted) {
+                        viewModel.setFavoriteNotificationsEnabled(true)
+                    } else {
+                        notifications.requestForFavorites()
+                    }
+                },
+                onOpenFavorites = viewModel::openFavoritesFromUpdates,
             )
         }
         Screen.History -> {

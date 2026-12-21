@@ -296,10 +296,10 @@ object SeriesMetadataJson {
     private fun SeriesMetadata.normalizedOrNull(): SeriesMetadata? {
         val normalizedTitle = title.trim().takeIf(String::isNotBlank) ?: return null
         return copy(
-            sourceId = MangaSourceCatalog.resolveSourceId(
-                sourceId = sourceId,
-                url = mangaUrl,
-            ),
+            // Prima l'URL: fino a dicembre 2026 riscaricare da un'altra fonte cambiava l'URL ma non
+            // la fonte, e quei file vanno riparati. La fonte salvata vale se l'URL non è di nessuno.
+            sourceId = MangaSourceCatalog.sourceIdForUrl(mangaUrl)
+                ?: MangaSourceCatalog.resolveSourceId(sourceId),
             title = normalizedTitle,
             readChapterIds = readChapterIds.mapNotNullTo(linkedSetOf()) {
                 it.trim().takeIf(String::isNotBlank)

@@ -467,7 +467,8 @@ abstract class BaseMangaSource(
             )
         }
         return SeriesMetadata(
-            sourceId = existingMetadata?.sourceId ?: plan.sourceId,
+            // Fonte e URL vanno sempre in coppia: chi riscarica da un'altra fonte le cambia entrambe.
+            sourceId = plan.sourceId,
             title = plan.seriesTitle,
             mangaUrl = plan.mangaUrl,
             coverFileName = coverFileName,

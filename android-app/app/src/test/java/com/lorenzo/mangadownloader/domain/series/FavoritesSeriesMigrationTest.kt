@@ -256,6 +256,20 @@ class FavoritesSeriesMigrationTest {
     }
 
     @Test
+    fun laPromozionePortaConSeAncheLaDataDellUltimoControllo() = runBlocking {
+        favoritesStore.persist(
+            listOf(legacyFavorite("mangapill", "Attack on Titan", "https://mangapill.com/manga/7")),
+        )
+        val favorites = migration().migrateIfNeeded()
+        healthStore.writeLastChecked(mapOf("title:attack on titan" to 5_000L))
+
+        resolver { listOf(aniListManga(53390, "Shingeki no Kyojin", "Attack on Titan")) }
+            .resolve(favorites)
+
+        assertEquals(mapOf("anilist:53390" to 5_000L), healthStore.readLastChecked())
+    }
+
+    @Test
     fun unTitoloCheAniListNonRiconosceNonVienePiuRicercato() = runBlocking {
         favoritesStore.persist(
             listOf(legacyFavorite("mangapill", "Serie Ignota", "https://mangapill.com/manga/99")),

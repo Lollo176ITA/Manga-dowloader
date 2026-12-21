@@ -151,6 +151,7 @@ class FavoriteUpdatesWorker(
             seriesLinksStore = seriesLinksStore,
             healthStore = healthStore,
             disabledSourceIds = settings.disabledSourceIds,
+            unavailableSourceIds = unavailableSourceIds,
             adultKeys = adultKeys,
             fetchDetails = { binding ->
                 withContext(Dispatchers.IO) {

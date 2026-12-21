@@ -6,8 +6,12 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.data.library.SeriesMetadata
+import com.lorenzo.mangadownloader.data.library.SeriesMetadataChapter
+import com.lorenzo.mangadownloader.data.library.SeriesMetadataJson
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
+import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
 import com.lorenzo.mangadownloader.data.update.AppUpdateRepository
 import java.io.File
 import java.math.BigDecimal
@@ -83,6 +87,42 @@ class MangaViewModelOpenChapterTest {
         )
     }
 
+    /** Fonte che non risponde: "Leggi" ripiega sul primo capitolo scaricato non ancora letto. */
+    @Test
+    fun readNowFromFavorite_senzaFonteApreIlProssimoCapitoloScaricato() {
+        val seriesDir = File(DownloadStorage.libraryRoot(application), "test_series")
+        File(seriesDir, "chapter_002.cbz").writeText("c2")
+        SeriesMetadataJson.write(
+            File(seriesDir, DownloadStorage.SERIES_METADATA_FILE_NAME),
+            SeriesMetadata(
+                sourceId = MangaSourceIds.MANGAPILL,
+                title = "Test Series",
+                mangaUrl = UNREADABLE_URL,
+                readChapterIds = setOf("c1"),
+                chapters = listOf(
+                    SeriesMetadataChapter(numberText = "1", fileName = "chapter_001.cbz", id = "c1"),
+                    SeriesMetadataChapter(numberText = "2", fileName = "chapter_002.cbz", id = "c2"),
+                ),
+            ),
+        )
+        val viewModel = createViewModel()
+        viewModel.refreshLibrary(forceRefresh = true)
+        waitForLibrary(viewModel)
+
+        viewModel.readNowFromFavorite(
+            FavoriteManga(
+                sourceId = MangaSourceIds.MANGAPILL,
+                title = "Test Series",
+                mangaUrl = UNREADABLE_URL,
+                coverUrl = null,
+                addedAt = 1L,
+            ),
+        )
+        waitUntil("Nessun capitolo aperto") { viewModel.state.value.readerChapter != null }
+
+        assertEquals("test_series/chapter_002.cbz", viewModel.state.value.readerChapter?.relativePath)
+    }
+
     private fun detailsFor(series: DownloadedSeries) = MangaDetails(
         sourceId = series.sourceId,
         title = series.title,
@@ -105,11 +145,14 @@ class MangaViewModelOpenChapterTest {
      * Lo scan gira su Dispatchers.IO e riconsegna lo stato sul main looper (in pausa sotto
      * Robolectric): pompa la coda finché la libreria non è popolata.
      */
-    private fun waitForLibrary(viewModel: MangaViewModel) {
+    private fun waitForLibrary(viewModel: MangaViewModel) =
+        waitUntil("Libreria non caricata entro il timeout") { viewModel.state.value.library.isNotEmpty() }
+
+    private fun waitUntil(message: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + LIBRARY_TIMEOUT_MS
-        while (viewModel.state.value.library.isEmpty()) {
+        while (!condition()) {
             if (System.currentTimeMillis() > deadline) {
-                fail("Libreria non caricata entro il timeout")
+                fail(message)
             }
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
@@ -119,5 +162,8 @@ class MangaViewModelOpenChapterTest {
     companion object {
         private const val PREFS_NAME = "manga_downloader_prefs"
         private const val LIBRARY_TIMEOUT_MS = 5_000L
+
+        /** La fonte lo rifiuta prima di toccare la rete: è una fonte che fallisce, senza attese. */
+        private const val UNREADABLE_URL = "https://example.invalid/test-series"
     }
 }

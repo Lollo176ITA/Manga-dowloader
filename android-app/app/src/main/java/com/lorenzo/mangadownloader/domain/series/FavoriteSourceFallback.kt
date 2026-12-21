@@ -18,11 +18,15 @@ import kotlinx.coroutines.CancellationException
  * pubblicato lì) si prova il mirror successivo invece di lasciare il preferito muto.
  */
 
-/** Mirror da provare per un preferito, in ordine: preferito → altri agganciati. Pura. */
+/**
+ * Mirror da provare per un preferito, in ordine: preferito → altri agganciati, con le fonti di
+ * [skippedSourceIds] in coda (stessa regola di [seriesFetchCandidates]). Pura.
+ */
 fun favoriteSourceCandidates(
     favorite: FavoriteManga,
     link: SeriesLink?,
     disabledSourceIds: Set<String> = emptySet(),
+    skippedSourceIds: Set<String> = emptySet(),
     maxCandidates: Int = MAX_SOURCE_CANDIDATES,
 ): List<SeriesSourceBinding> {
     val current = SeriesSourceBinding(favorite.sourceId, favorite.mangaUrl, favorite.addedAt)
@@ -44,6 +48,8 @@ fun favoriteSourceCandidates(
         // provare mai le fonti *diverse*, che è lo scopo del fallback.
         .distinctBy { it.sourceId }
         .ifEmpty { listOf(current) }
+        // Sort stabile: cambia solo la posizione di quelle in cooldown, prima del taglio.
+        .sortedBy { it.sourceId in skippedSourceIds }
         .take(maxCandidates.coerceAtLeast(1))
 }
 

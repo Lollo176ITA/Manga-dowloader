@@ -5,12 +5,14 @@ import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.data.sources.isSourceOutage
 import com.lorenzo.mangadownloader.data.store.FavoriteDescriptionsStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceHealthStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdateEvent
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdatesFeedStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdatesStore
 import com.lorenzo.mangadownloader.data.store.FavoritesStore
+import com.lorenzo.mangadownloader.data.store.MAX_SOURCE_CANDIDATES
 import com.lorenzo.mangadownloader.data.store.SeriesLinksStore
 import com.lorenzo.mangadownloader.data.store.SeriesSourceBinding
 import com.lorenzo.mangadownloader.data.store.appendUpdateEvent
@@ -33,6 +35,7 @@ import kotlinx.coroutines.CancellationException
  * mirror, interruzione a metà, serie per adulti) con le sole preferenze.
  *
  * @param disabledSourceIds fonti spente in impostazioni: non si interrogano.
+ * @param unavailableSourceIds fonti in cooldown a inizio giro: si provano per ultime.
  * @param adultKeys registro adulti quando il filtro è attivo, vuoto altrimenti: quelle serie
  *   si controllano lo stesso (spegnendo il filtro lo stato è in pari) ma non si notificano,
  *   finiscono solo nel feed, che le nasconde finché il filtro resta acceso.
@@ -45,6 +48,7 @@ class FavoriteUpdatesRun(
     private val seriesLinksStore: SeriesLinksStore,
     private val healthStore: FavoriteSourceHealthStore,
     private val disabledSourceIds: Set<String>,
+    private val unavailableSourceIds: Set<String>,
     private val adultKeys: Set<String>,
     private val fetchDetails: suspend (SeriesSourceBinding) -> MangaDetails,
     private val notifyNewChapter: (favorite: FavoriteManga, seriesKey: String, chapterLabel: String) -> Unit,
@@ -60,9 +64,15 @@ class FavoriteUpdatesRun(
         // Cambi di mirror di questo giro, per chiave di serie: a fine giro si applicano SOLO
         // questi ai preferiti di quel momento, non la copia presa minuti fa (vedi [FavoritesStore.update]).
         val sourceSwitches = mutableMapOf<String, FavoriteManga>()
+        val lastChecked = healthStore.readLastChecked().toMutableMap()
+        // Guasti di fila per fonte in questo giro. Quelle già in cooldown partono a un passo
+        // dalla soglia: sono note come giù, basta una sonda per confermarlo.
+        val outages = unavailableSourceIds.associateWith { OUTAGES_TO_GIVE_UP - 1 }.toMutableMap()
 
         try {
-            for (favorite in favorites) {
+            // Prima chi aspetta da più tempo (mai controllati in testa): il sistema può fermare
+            // il giro a metà, e nessuno deve restare sempre fuori. Ordina solo il giro.
+            for (favorite in favorites.sortedBy { lastChecked[it.canonicalKey()] ?: 0L }) {
                 val key = favorite.canonicalKey()
                 val seen = seenMap[key]
                 if (!shouldPollFavorite(seen)) {
@@ -73,8 +83,27 @@ class FavoriteUpdatesRun(
                         favorite = favorite,
                         link = seriesLinksStore.linkFor(key),
                         disabledSourceIds = disabledSourceIds,
+                        skippedSourceIds = unavailableSourceIds,
+                        // Il taglio va dopo il filtro: le fonti giù non devono occupare posti.
+                        maxCandidates = Int.MAX_VALUE,
                     )
-                    val fetched = fetchFromFirstAvailable(candidates, fetch = fetchDetails)
+                        .filter { (outages[it.sourceId] ?: 0) < OUTAGES_TO_GIVE_UP }
+                        .take(MAX_SOURCE_CANDIDATES)
+                    // Nessuno da interrogare: non è un fallimento della serie e resta in testa.
+                    if (candidates.isEmpty()) continue
+                    // Si segna PRIMA della rete e subito su disco: se il processo viene ucciso
+                    // su questo preferito, al giro dopo non torna davanti agli altri.
+                    lastChecked[key] = now()
+                    healthStore.writeLastChecked(lastChecked)
+                    val fetched = fetchFromFirstAvailable(
+                        candidates,
+                        onFailure = { binding, error ->
+                            // Un 404 o un parsing fallito dicono che il sito risponde.
+                            outages[binding.sourceId] =
+                                if (isSourceOutage(error)) (outages[binding.sourceId] ?: 0) + 1 else 0
+                        },
+                        fetch = fetchDetails,
+                    )
                     if (fetched == null) {
                         // Nessun mirror raggiungibile: NON si cambia la fonte preferita (di
                         // solito è la rete del telefono, non il sito). Si conta e basta.
@@ -83,6 +112,7 @@ class FavoriteUpdatesRun(
                     }
                     val details = fetched.details
                     val usedBinding = fetched.binding
+                    outages[usedBinding.sourceId] = 0
                     healthMap[key] = recordSourceSuccess(
                         current = healthMap[key],
                         previousSourceId = favorite.sourceId,
@@ -176,3 +206,6 @@ class FavoriteUpdatesRun(
         }
     }
 }
+
+/** Guasti di fila dopo i quali una fonte non si interroga più: uno solo può essere un caso. */
+private const val OUTAGES_TO_GIVE_UP = 2

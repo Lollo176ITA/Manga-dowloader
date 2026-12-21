@@ -3,10 +3,14 @@
   Android 12+ (API 31). Tutto va nel backup tranne l'account AniList (token e profilo):
   sul telefono nuovo si ricollega in due tocchi. Il nome del file è
   AniListStore.ACCOUNT_PREFS_NAME. Per API 26-30 vale backup_rules.xml.
+  I capitoli scaricati (memoria esterna dell'app) restano fuori dal cloud: oltre 25 MB Google
+  Drive non salva più niente, preferiti compresi. Nel passaggio diretto tra telefoni il tetto
+  non c'è, quindi lì vanno.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="anilist_account_prefs.xml" />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="anilist_account_prefs.xml" />

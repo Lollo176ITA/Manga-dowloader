@@ -50,6 +50,7 @@ import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
 import com.lorenzo.mangadownloader.data.model.readingUnitPlural
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.domain.series.isRead
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackingRow
 import com.lorenzo.mangadownloader.ui.components.ChapterRow
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
@@ -470,11 +471,6 @@ fun downloadRangeSummary(
         selectedCount = range.size,
         alreadyDownloadedCount = range.count { it.isDownloaded(downloadedChapterKeys) },
     )
-}
-
-private fun ChapterEntry.isRead(readChapterIds: Set<String>): Boolean {
-    val numberKey = DownloadStorage.chapterNumberKey(displayNumber(), variantTag)
-    return DownloadStorage.stableChapterId(this) in readChapterIds || numberKey in readChapterIds
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,6 +1,7 @@
 package com.lorenzo.mangadownloader.domain.series
 
 import com.lorenzo.mangadownloader.app.FavoriteManga
+import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
@@ -12,6 +13,7 @@ import java.io.File
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -251,20 +253,37 @@ class FavoritesOrganizationTest {
         assertEquals(900L, infos[key(a)]?.lastReadAtMillis)
     }
 
-    // --- Shortcut "Leggi": selezione primi capitoli ---
+    // --- Shortcut "Leggi": da dove riprendere ---
 
     private fun chEntry(n: String) =
         ChapterEntry(numberText = n, numberValue = BigDecimal(n), url = "https://x/$n", slug = n)
 
+    private fun readId(n: String) = DownloadStorage.stableChapterId(chEntry(n))
+
     @Test
-    fun firstChaptersForReading_picksLowestThreeRegardlessOfSourceOrder() {
-        val chapters = listOf("5", "4", "3", "2", "1").map { chEntry(it) } // elencati newest-first
-        assertEquals(listOf("1", "2", "3"), firstChaptersForReading(chapters, 3).map { it.numberText })
+    fun nextChapterToRead_startsFromTheFirstWhenNothingIsRead() {
+        val newestFirst = listOf("3", "2", "1").map(::chEntry)
+        assertEquals("1", nextChapterToRead(newestFirst, emptySet())?.numberText)
+        assertNull(nextChapterToRead(emptyList(), emptySet()))
     }
 
     @Test
-    fun firstChaptersForReading_handlesFewerThanCountAndEmpty() {
-        assertEquals(listOf("1", "2"), firstChaptersForReading(listOf(chEntry("2"), chEntry("1")), 3).map { it.numberText })
-        assertTrue(firstChaptersForReading(emptyList(), 3).isEmpty())
+    fun nextChapterToRead_followsTheFurthestReadChapterIgnoringSkippedOnes() {
+        val chapters = listOf("1", "2", "3", "49", "50", "51").map(::chEntry)
+        // Il 2 e il 3 sono stati saltati: chi è al 50 vuole il 51, non tornare al 2.
+        assertEquals("51", nextChapterToRead(chapters, setOf(readId("1"), readId("50")))?.numberText)
+    }
+
+    @Test
+    fun nextChapterToRead_recognizesChaptersReadOnAnotherSource() {
+        val chapters = listOf("1", "2", "3").map(::chEntry)
+        val readElsewhere = setOf(DownloadStorage.chapterNumberKey("2", null))
+        assertEquals("3", nextChapterToRead(chapters, readElsewhere)?.numberText)
+    }
+
+    @Test
+    fun nextChapterToRead_isNullWhenUpToDate() {
+        val chapters = listOf("1", "2").map(::chEntry)
+        assertNull(nextChapterToRead(chapters, setOf(readId("2"))))
     }
 }

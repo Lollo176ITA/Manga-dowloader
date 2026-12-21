@@ -21,6 +21,7 @@ import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
 import com.lorenzo.mangadownloader.domain.reading.diaryDayOf
 import com.lorenzo.mangadownloader.domain.reading.mergedWith
 import com.lorenzo.mangadownloader.domain.reading.seriesKeyOf
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
@@ -60,6 +61,8 @@ data class MangaBackup(
     val readingDiary: Map<String, ReadingDiaryBackupEntry> = emptyMap(),
     /** Campo additivo: i backup precedenti non l'hanno e restano validi. */
     val favoriteShelves: FavoriteShelves = FavoriteShelves(),
+    /** Stati di lettura scelti a mano. Additivo come gli scaffali. */
+    val favoriteReadingOverrides: FavoriteReadingOverrides = FavoriteReadingOverrides(),
     /** Registro delle serie per adulti (`AdultSeriesStore`). Additivo come gli scaffali. */
     val adultSeriesKeys: Set<String> = emptySet(),
 )
@@ -197,7 +200,9 @@ data class SettingsBackup(
     val hideAdultContent: Boolean = false,
     val labsEnabled: Boolean = false,
     val downloadDevUpdates: Boolean = false,
-    val privacyBrightnessEnabled: Boolean = false,
+    // null = payload/backup precedente all'interruttore: lo si ricava da readerBrightness, così
+    // chi aveva già abbassato la luminosità continua a vedere slider e oscuramento.
+    val readerBrightnessEnabled: Boolean? = null,
     val readerBrightness: Float = 1f,
     val readingMode: String = ReadingMode.VERTICAL.name,
     val spreadPageMode: String = SpreadPageMode.SPLIT.name,
@@ -266,7 +271,7 @@ fun AppSettings.toBackup(): SettingsBackup = SettingsBackup(
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,
     downloadDevUpdates = downloadDevUpdates,
-    privacyBrightnessEnabled = privacyBrightnessEnabled,
+    readerBrightnessEnabled = readerBrightnessEnabled,
     readerBrightness = readerBrightness,
     readingMode = readingMode.name,
     spreadPageMode = spreadPageMode.name,
@@ -333,7 +338,7 @@ fun SettingsBackup.applyTo(current: AppSettings): AppSettings = current.copy(
     hideAdultContent = hideAdultContent,
     labsEnabled = labsEnabled,
     downloadDevUpdates = downloadDevUpdates,
-    privacyBrightnessEnabled = privacyBrightnessEnabled,
+    readerBrightnessEnabled = readerBrightnessEnabled ?: (readerBrightness < 1f),
     readerBrightness = readerBrightness.coerceIn(0f, 1f),
     readingMode = runCatching { ReadingMode.valueOf(readingMode) }.getOrDefault(current.readingMode),
     spreadPageMode = runCatching { SpreadPageMode.valueOf(spreadPageMode) }

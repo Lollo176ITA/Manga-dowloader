@@ -98,7 +98,19 @@ class FavoriteSourceHealthStore(private val prefs: SharedPreferences) {
         )
     }
 
+    /**
+     * `seriesKey -> ` quando il controllo aggiornamenti l'ha interrogata l'ultima volta: il giro
+     * parte dalle più vecchie. Chiave a parte perché qui anche le serie sane hanno una voce.
+     */
+    fun readLastChecked(): Map<String, Long> =
+        prefs.readJson(KEY_FAVORITE_LAST_CHECKED_JSON, emptyMap())
+
+    fun writeLastChecked(lastChecked: Map<String, Long>) {
+        prefs.writeJson(KEY_FAVORITE_LAST_CHECKED_JSON, lastChecked)
+    }
+
     private companion object {
         const val KEY_FAVORITE_SOURCE_HEALTH_JSON = "favorite_source_health_json"
+        const val KEY_FAVORITE_LAST_CHECKED_JSON = "favorite_last_checked_json"
     }
 }

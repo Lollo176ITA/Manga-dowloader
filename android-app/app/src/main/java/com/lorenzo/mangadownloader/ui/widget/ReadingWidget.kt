@@ -237,7 +237,7 @@ private fun ReadingWidgetCard(
                     if (full) {
                         Spacer(modifier = GlanceModifier.height(8.dp))
                         LinearProgressIndicator(
-                            progress = resume?.readProgress() ?: 0f,
+                            progress = resume.readProgress(),
                             // Senza altezza esplicita la ProgressBar di sistema è molto più spessa
                             // di quella della Home e spinge fuori l'ultima riga.
                             modifier = GlanceModifier.fillMaxWidth().height(4.dp),

@@ -127,6 +127,21 @@ class FavoriteSourceFallbackTest {
     }
 
     @Test
+    fun leFontiInCooldownVannoInCodaPrimaDelTaglioAlMassimo() {
+        val candidates = favoriteSourceCandidates(
+            favorite = favorite("mangapill", "https://mangapill.com/manga/2"),
+            link = link(
+                "mangapill" to "https://mangapill.com/manga/2",
+                "vymanga" to "https://vymanga.com/manga/9",
+                "asura" to "https://asuracomic.net/series/x",
+                "demonicscans" to "https://demonicscans.org/manga/y",
+            ),
+            skippedSourceIds = setOf("mangapill", "vymanga"),
+        )
+        assertEquals(listOf("asura", "demonicscans", "mangapill"), candidates.map { it.sourceId })
+    }
+
+    @Test
     fun ciSiFermaAlPrimoMirrorCheRisponde() = runBlocking {
         val tried = mutableListOf<String>()
         val result = fetchFromFirstAvailable(

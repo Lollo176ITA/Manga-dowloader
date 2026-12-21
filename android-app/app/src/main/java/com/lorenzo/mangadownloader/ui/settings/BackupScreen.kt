@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Restore
@@ -86,7 +86,7 @@ fun BackupScreen(
                 colors = appCardColors(),
             ) {
                 RestoreRow(
-                    icon = Icons.Default.CallMerge,
+                    icon = Icons.AutoMirrored.Filled.CallMerge,
                     title = "Importa e unisci",
                     description = "Aggiunge i preferiti del file a quelli che hai già",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

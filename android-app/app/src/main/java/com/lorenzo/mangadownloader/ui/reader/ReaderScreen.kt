@@ -13,9 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,28 +27,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,7 +74,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -83,12 +82,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.imageLoader
@@ -103,42 +100,86 @@ import com.lorenzo.mangadownloader.data.model.persistedTallPageGroupKey
 import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.ReaderChapterNavigationRow
-import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.theme.AnimationLevel
 import com.lorenzo.mangadownloader.ui.theme.LocalAnimationLevel
+import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
+import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
 
 @Composable
 fun ReaderScreen(
+    seriesTitle: String?,
     chapter: ReaderChapter?,
     previousChapter: ReaderChapter?,
     nextChapter: ReaderChapter?,
     pages: List<ReaderPage>,
     isLoading: Boolean,
     readingMode: ReadingMode,
+    spreadPageMode: SpreadPageMode,
+    readerBrightnessEnabled: Boolean,
+    readerBrightness: Float,
+    readerPageSpacingDp: Int,
     doubleTapZoomEnabled: Boolean,
-    spreadRotation: SpreadRotation?,
-    pageSpacing: Dp,
-    navBarVisible: Boolean,
-    padding: PaddingValues,
+    keepScreenOnEnabled: Boolean,
+    allowLandscapeRotation: Boolean,
+    fullscreen: Boolean,
     initialPageIndex: Int,
+    onBack: () -> Unit,
+    onSaveStreamingChapter: (() -> Unit)?,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
     onToggleFullscreen: () -> Unit,
     onRetry: () -> Unit,
+    onSelectReadingMode: (ReadingMode) -> Unit,
+    onSelectSpreadPageMode: (SpreadPageMode) -> Unit,
+    onReaderBrightnessChange: (Float) -> Unit,
+    onReaderBrightnessChangeFinished: () -> Unit,
+    onSelectReaderPageSpacing: (Int) -> Unit,
+    onToggleDoubleTapZoom: (Boolean) -> Unit,
+    onToggleKeepScreenOn: (Boolean) -> Unit,
+    onToggleAllowLandscapeRotation: (Boolean) -> Unit,
 ) {
-    // In modalità a pagine il salto di capitolo vive solo nella barra in basso, nascosta in
-    // fullscreen: quando il pager si assesta sull'ultima pagina la barra riappare da sola,
+    // In modalità a pagine il salto di capitolo vive nel dock in basso, nascosto in
+    // fullscreen: quando il pager si assesta sull'ultima pagina i controlli riappaiono da soli,
     // così il passaggio al capitolo successivo non richiede tap + tap.
     var pagedAtLastPage by remember(chapter?.relativePath, readingMode) { mutableStateOf(false) }
+    var settingsExpanded by remember(chapter?.relativePath) { mutableStateOf(false) }
+    var currentPageIndex by remember(chapter?.relativePath, pages.size) {
+        mutableIntStateOf(initialPageIndex.coerceIn(0, pages.lastIndex.coerceAtLeast(0)))
+    }
+    var jumpToken by remember { mutableIntStateOf(0) }
+    var scrubJumpRequest by remember(chapter?.relativePath) {
+        mutableStateOf<Pair<Int, Int>?>(null)
+    }
+
+    LaunchedEffect(fullscreen) {
+        if (fullscreen) {
+            settingsExpanded = false
+        }
+    }
+
     val animationLevel = LocalAnimationLevel.current
+    val anchorFor = LocalTutorialAnchor.current
+    val spreadRotation = spreadPageMode
+        .takeIf { it == SpreadPageMode.ROTATE }
+        ?.let { readingMode.spreadRotation }
+    val controlsVisible = !fullscreen || (readingMode.isPaged && pagedAtLastPage)
+    val topBarVisible = controlsVisible || isLoading || chapter == null || pages.isEmpty()
+    val bottomHudVisible = controlsVisible && chapter != null && !isLoading && pages.isNotEmpty()
+    val handlePageTap: () -> Unit = {
+        if (settingsExpanded) {
+            settingsExpanded = false
+        } else {
+            onToggleFullscreen()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -172,106 +213,64 @@ fun ReaderScreen(
                 readingMode = readingMode,
                 doubleTapZoomEnabled = doubleTapZoomEnabled,
                 spreadRotation = spreadRotation,
-                pageSpacing = pageSpacing,
-                padding = padding,
+                pageSpacing = readerPageSpacingDp.dp,
                 initialPageIndex = initialPageIndex,
-                resumeButtonVisible = navBarVisible,
+                topBarVisible = topBarVisible,
+                bottomHudVisible = bottomHudVisible,
+                settingsExpanded = settingsExpanded,
+                scrubJumpRequest = scrubJumpRequest,
                 onOpenPrevious = onOpenPrevious,
                 onOpenNext = onOpenNext,
                 onPageVisible = onPageVisible,
-                onToggleFullscreen = onToggleFullscreen,
+                onCurrentPageChange = { currentPageIndex = it },
+                onToggleFullscreen = handlePageTap,
                 onRetry = onRetry,
                 onAtLastPageChange = { pagedAtLastPage = it },
             )
         }
 
-        // Barra di navigazione capitoli fissa in basso: resta sopra al contenuto del
-        // reader (sia scroll verticale che a pagine) e segue lo stato del fullscreen
-        // tramite [navBarVisible], così con un tap immersivo sparisce insieme alle barre.
-        // Sull'ultima pagina del pager riappare anche in fullscreen (pagedAtLastPage).
-        ReaderBottomNavBar(
-            visible = (navBarVisible || pagedAtLastPage) &&
-                chapter != null &&
-                !isLoading &&
-                (previousChapter != null || nextChapter != null),
-            currentTitle = chapter?.title.orEmpty(),
+        ReaderTopFloatingBar(
+            visible = topBarVisible,
+            seriesTitle = seriesTitle,
+            chapterTitle = chapter?.title.orEmpty(),
+            onBack = onBack,
+            onSaveStreamingChapter = onSaveStreamingChapter,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        ReaderBottomHud(
+            controlsVisible = bottomHudVisible,
+            settingsExpanded = settingsExpanded,
+            currentPageIndex = currentPageIndex,
+            pageCount = pages.size,
             previousChapter = previousChapter,
             nextChapter = nextChapter,
+            readingMode = readingMode,
+            spreadPageMode = spreadPageMode,
+            readerBrightnessEnabled = readerBrightnessEnabled,
+            readerBrightness = readerBrightness,
+            readerPageSpacingDp = readerPageSpacingDp,
+            doubleTapZoomEnabled = doubleTapZoomEnabled,
+            keepScreenOnEnabled = keepScreenOnEnabled,
+            allowLandscapeRotation = allowLandscapeRotation,
+            settingsToggleModifier = anchorFor(TutorialAnchor.READER_FULLSCREEN),
             onOpenPrevious = onOpenPrevious,
             onOpenNext = onOpenNext,
-            contentPadding = padding,
+            onScrubPage = { targetPage ->
+                jumpToken += 1
+                scrubJumpRequest = targetPage to jumpToken
+            },
+            onToggleSettings = { settingsExpanded = !settingsExpanded },
+            onSelectReadingMode = onSelectReadingMode,
+            onSelectSpreadPageMode = onSelectSpreadPageMode,
+            onReaderBrightnessChange = onReaderBrightnessChange,
+            onReaderBrightnessChangeFinished = onReaderBrightnessChangeFinished,
+            onSelectReaderPageSpacing = onSelectReaderPageSpacing,
+            onToggleDoubleTapZoom = onToggleDoubleTapZoom,
+            onToggleKeepScreenOn = onToggleKeepScreenOn,
+            onToggleAllowLandscapeRotation = onToggleAllowLandscapeRotation,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
-    }
-}
-
-@Composable
-private fun ReaderBottomNavBar(
-    visible: Boolean,
-    currentTitle: String,
-    previousChapter: ReaderChapter?,
-    nextChapter: ReaderChapter?,
-    onOpenPrevious: () -> Unit,
-    onOpenNext: () -> Unit,
-    contentPadding: PaddingValues,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
-        modifier = modifier,
-    ) {
-        Surface(
-            tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-            shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.padding(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = contentPadding.calculateBottomPadding() + 12.dp,
-            ),
-        ) {
-            // Frecce ai lati + titolo del capitolo al centro: il titolo basta a chiarire
-            // che questi controlli cambiano il capitolo, non scorrono le pagine.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = onOpenPrevious,
-                    enabled = previousChapter != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Capitolo precedente",
-                    )
-                }
-                Text(
-                    text = currentTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp),
-                )
-                IconButton(
-                    onClick = onOpenNext,
-                    enabled = nextChapter != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Capitolo successivo",
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -287,27 +286,33 @@ private fun ReaderContent(
     doubleTapZoomEnabled: Boolean,
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
-    padding: PaddingValues,
     initialPageIndex: Int,
-    resumeButtonVisible: Boolean,
+    topBarVisible: Boolean,
+    bottomHudVisible: Boolean,
+    settingsExpanded: Boolean,
+    scrubJumpRequest: Pair<Int, Int>?,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
+    onCurrentPageChange: (Int) -> Unit,
     onToggleFullscreen: () -> Unit,
     onRetry: () -> Unit,
     onAtLastPageChange: (Boolean) -> Unit,
 ) {
-    // Il pulsante "riprendi" deve galleggiare sopra la barra capitoli quando questa
-    // è presente (stessa condizione di ReaderBottomNavBar: esiste un prev/next).
-    val resumeButtonBottomPadding =
-        if (previousChapter != null || nextChapter != null) 80.dp else 16.dp
+    // La pillola "riprendi" galleggia sopra al dock quando i controlli sono aperti,
+    // oppure in basso a destra in versione discreta quando si legge in fullscreen.
+    val resumeButtonBottomPadding by animateDpAsState(
+        targetValue = if (bottomHudVisible) ReaderBottomDockReservedHeight else 18.dp,
+        label = "readerResumeBottomPadding",
+    )
 
     when {
         isLoading -> {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
                 contentAlignment = Alignment.Center,
             ) {
                 AppLoadingIndicator()
@@ -320,7 +325,9 @@ private fun ReaderContent(
                 description = "Potrebbe essere un problema di rete o della fonte.",
                 actionLabel = if (chapter != null) "Riprova" else null,
                 onAction = if (chapter != null) onRetry else null,
-                modifier = Modifier.padding(padding),
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
             )
         }
         readingMode.isPaged -> {
@@ -332,11 +339,13 @@ private fun ReaderContent(
                 spreadRotation = spreadRotation,
                 pageSpacing = pageSpacing,
                 rightToLeft = readingMode.isRightToLeft,
-                padding = padding,
                 initialPageIndex = initialPageIndex,
-                resumeButtonVisible = resumeButtonVisible,
+                controlsVisible = bottomHudVisible,
+                resumePillVisible = !settingsExpanded,
                 resumeButtonBottomPadding = resumeButtonBottomPadding,
+                scrubJumpRequest = scrubJumpRequest,
                 onPageVisible = onPageVisible,
+                onCurrentPageChange = onCurrentPageChange,
                 onToggleFullscreen = onToggleFullscreen,
                 onAtLastPageChange = onAtLastPageChange,
             )
@@ -351,21 +360,22 @@ private fun ReaderContent(
                 doubleTapZoomEnabled = doubleTapZoomEnabled,
                 spreadRotation = spreadRotation,
                 pageSpacing = pageSpacing,
-                padding = padding,
                 initialPageIndex = initialPageIndex,
-                resumeButtonVisible = resumeButtonVisible,
+                bottomHudVisible = bottomHudVisible,
+                resumePillVisible = !settingsExpanded,
                 resumeButtonBottomPadding = resumeButtonBottomPadding,
-                chapterNavBarVisible = resumeButtonVisible &&
-                    (previousChapter != null || nextChapter != null),
+                scrubJumpRequest = scrubJumpRequest,
                 onOpenPrevious = onOpenPrevious,
                 onOpenNext = onOpenNext,
                 onPageVisible = onPageVisible,
+                onCurrentPageChange = onCurrentPageChange,
                 onToggleFullscreen = onToggleFullscreen,
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VerticalReader(
     chapterKey: String?,
@@ -376,14 +386,15 @@ private fun VerticalReader(
     doubleTapZoomEnabled: Boolean,
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
-    padding: PaddingValues,
     initialPageIndex: Int,
-    resumeButtonVisible: Boolean,
+    bottomHudVisible: Boolean,
+    resumePillVisible: Boolean,
     resumeButtonBottomPadding: Dp,
-    chapterNavBarVisible: Boolean,
+    scrubJumpRequest: Pair<Int, Int>?,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
+    onCurrentPageChange: (Int) -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
     val minScale = 1f
@@ -403,13 +414,25 @@ private fun VerticalReader(
     val readerScope = rememberCoroutineScope()
     var zoomFlingJob by remember(chapterKey) { mutableStateOf<Job?>(null) }
     val context = LocalContext.current
-    // Spazio in fondo alla lista per la barra capitoli flottante: senza, la riga
-    // Precedente/Successivo finisce sotto la barra (da ingranditi resta cliccabile
-    // solo la parte di parola che sporge).
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Margine in alto fisso (status bar anche quando è nascosta + barra flottante): se
+    // seguisse la visibilità dei controlli la lista si sposterebbe a ogni tap. A metà
+    // capitolo le pagine scorrono comunque sotto la barra; in cima la riga
+    // Precedente/Successivo resta libera sotto di essa.
+    val listTopPadding = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues()
+        .calculateTopPadding() + ReaderTopBarReservedHeight
     val listBottomPadding by animateDpAsState(
-        targetValue = if (chapterNavBarVisible) ReaderChapterNavBarReservedHeight else 8.dp,
+        targetValue = if (bottomHudVisible) navBottom + ReaderBottomDockReservedHeight else 16.dp,
         label = "readerListBottomPadding",
     )
+
+    LaunchedEffect(scrubJumpRequest) {
+        val (targetPage, _) = scrubJumpRequest ?: return@LaunchedEffect
+        if (pages.isEmpty()) return@LaunchedEffect
+        val clamped = targetPage.coerceIn(0, pages.lastIndex)
+        hasReaderMovedAfterRestore = true
+        listState.scrollToItem(clamped + ReaderPageItemOffset)
+    }
 
     DisposableEffect(chapterKey) {
         onDispose { zoomFlingJob?.cancel() }
@@ -431,7 +454,9 @@ private fun VerticalReader(
         if (pages.isEmpty()) return@LaunchedEffect
 
         val restoredPageIndex = initialPageIndex.coerceIn(0, pages.lastIndex)
-        listState.scrollToItem(restoredPageIndex + ReaderPageItemOffset)
+        // Dalla prima pagina si parte dall'intestazione: col capitolo agganciato alla
+        // pagina 1 la riga Precedente/Successivo finirebbe nel margine, dietro la barra.
+        listState.scrollToItem(if (restoredPageIndex == 0) 0 else restoredPageIndex + ReaderPageItemOffset)
         restoreComplete = true
         currentPageIndex = restoredPageIndex
         furthestPageIndex = maxOf(furthestPageIndex, restoredPageIndex)
@@ -471,6 +496,7 @@ private fun VerticalReader(
                 if (reachedPageIndex > furthestPageIndex) {
                     furthestPageIndex = reachedPageIndex
                 }
+                onCurrentPageChange(reachedPageIndex)
                 onPageVisible(reachedPageIndex, pages.size, allowCompletion)
                 prefetchReaderPages(context, pages, reachedPageIndex, spreadRotation)
             }
@@ -545,7 +571,6 @@ private fun VerticalReader(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(padding)
             .background(if (readerScale > minScale) Color.Black else Color.Transparent)
             .clipToBounds()
             .pointerInput(chapterKey) {
@@ -664,7 +689,7 @@ private fun VerticalReader(
                     translationX = readerOffsetX
                     translationY = readerOffsetY
                 },
-            contentPadding = PaddingValues(top = 8.dp, bottom = listBottomPadding),
+            contentPadding = PaddingValues(top = listTopPadding, bottom = listBottomPadding),
             verticalArrangement = Arrangement.Top,
         ) {
             item("reader-nav-top") {
@@ -703,13 +728,14 @@ private fun VerticalReader(
             }
         }
 
-        // Pulsante "riprendi": compare quando si risale di qualche pagina (per esempio
-        // per ricontrollare un nome) e riporta alla pagina più avanzata raggiunta.
-        ReaderResumeButton(
-            visible = resumeButtonVisible &&
+        // Pillola "riprendi": compare sia con i controlli aperti sia in fullscreen quando
+        // si risale di almeno ReaderResumeMinPagesBehind pagine rispetto al punto più avanzato.
+        ReaderResumePill(
+            visible = resumePillVisible &&
                 furthestPageIndex - currentPageIndex >= ReaderResumeMinPagesBehind,
             targetPageNumber = furthestPageIndex + 1,
             icon = Icons.Default.KeyboardDoubleArrowDown,
+            inFullscreen = !bottomHudVisible,
             bottomPadding = resumeButtonBottomPadding,
             onClick = {
                 readerScope.launch {
@@ -731,34 +757,45 @@ private fun PagedReader(
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
     rightToLeft: Boolean,
-    padding: PaddingValues,
     initialPageIndex: Int,
-    resumeButtonVisible: Boolean,
+    controlsVisible: Boolean,
+    resumePillVisible: Boolean,
     resumeButtonBottomPadding: Dp,
+    scrubJumpRequest: Pair<Int, Int>?,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
+    onCurrentPageChange: (Int) -> Unit,
     onToggleFullscreen: () -> Unit,
     onAtLastPageChange: (Boolean) -> Unit,
 ) {
-    // Solo le pagine reali: niente più "pagine di navigazione" all'inizio/fine. Il salto
-    // al capitolo precedente/successivo vive nella barra fissa in basso (ReaderBottomNavBar),
-    // così lo swipe resta dedicato alle pagine e l'indicatore "x/y" non si confonde col capitolo.
     val pagerState = rememberPagerState(
         initialPage = initialPageIndex.coerceIn(0, pages.lastIndex),
         pageCount = { pages.size },
     )
     var hasMoved by remember(chapterKey) { mutableStateOf(false) }
     val context = LocalContext.current
-    // Pagina più avanzata raggiunta nel capitolo: pilota il pulsante "riprendi"
+    // Pagina più avanzata raggiunta nel capitolo: pilota la pillola "riprendi"
     // quando si torna indietro di qualche pagina.
     var furthestPageIndex by remember(chapterKey) {
         mutableIntStateOf(initialPageIndex.coerceIn(0, pages.lastIndex))
     }
     val resumeScope = rememberCoroutineScope()
 
+    LaunchedEffect(scrubJumpRequest) {
+        val (targetPage, _) = scrubJumpRequest ?: return@LaunchedEffect
+        if (pages.isEmpty()) return@LaunchedEffect
+        val clamped = targetPage.coerceIn(0, pages.lastIndex)
+        hasMoved = true
+        pagerState.scrollToPage(clamped)
+    }
+
     LaunchedEffect(chapterKey) {
+        onCurrentPageChange(pagerState.currentPage.coerceIn(0, pages.lastIndex))
         snapshotFlow { pagerState.currentPage }
             .drop(1)
-            .collect { hasMoved = true }
+            .collect { current ->
+                hasMoved = true
+                onCurrentPageChange(current.coerceIn(0, pages.lastIndex))
+            }
     }
 
     LaunchedEffect(chapterKey, pages.size) {
@@ -769,6 +806,7 @@ private fun PagedReader(
                 if (pageIndex > furthestPageIndex) {
                     furthestPageIndex = pageIndex
                 }
+                onCurrentPageChange(pageIndex)
                 onPageVisible(pageIndex, pages.size, hasMoved)
                 onAtLastPageChange(pageIndex == pages.lastIndex)
                 prefetchReaderPages(context, pages, pageIndex, spreadRotation)
@@ -778,14 +816,12 @@ private fun PagedReader(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(padding)
             .background(Color.Black),
     ) {
         // In modalità manga forziamo il layout RTL solo sul pager: così pagina 1 sta a
         // destra e lo swipe procede da destra verso sinistra. Le immagini e l'indicatore
         // "x/y" (fuori da questo provider) restano in layout normale, quindi non si
-        // specchiano. Le coordinate dei gesti di zoom/pan sono in pixel, indipendenti dalla
-        // direzione, quindi ZoomablePage funziona identico nelle due modalità.
+        // specchiano.
         val pagerLayoutDirection = if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
         CompositionLocalProvider(LocalLayoutDirection provides pagerLayoutDirection) {
             HorizontalPager(
@@ -808,25 +844,28 @@ private fun PagedReader(
             }
         }
 
-        // Indicatore di pagina discreto: appare al cambio pagina e svanisce da solo.
-        // Sta in alto, separato dalla barra capitolo in basso: così "x/y" è chiaramente
-        // la pagina e non si sovrappone alla navigazione capitoli.
-        ReaderPageIndicator(
-            currentPageIndex = pagerState.currentPage,
-            pageCount = pages.size,
-            isScrolling = pagerState.isScrollInProgress,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        // In fullscreen (dove il dock è nascosto), mostra brevemente l'indicatore "x / y"
+        // al cambio pagina; coi controlli aperti il numero è già fisso nel dock.
+        if (!controlsVisible) {
+            ReaderPageIndicator(
+                currentPageIndex = pagerState.currentPage,
+                pageCount = pages.size,
+                isScrolling = pagerState.isScrollInProgress,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding(),
+            )
+        }
 
-        // Pulsante "riprendi": compare quando si sfoglia indietro di qualche pagina
-        // e riporta alla pagina più avanzata raggiunta. In modalità manga (RTL)
-        // "avanti" è visivamente verso sinistra, quindi la freccia viene specchiata.
-        ReaderResumeButton(
-            visible = resumeButtonVisible &&
+        // Pillola "riprendi": compare sia con i controlli aperti sia in fullscreen quando
+        // si sfoglia indietro di almeno ReaderResumeMinPagesBehind pagine.
+        ReaderResumePill(
+            visible = resumePillVisible &&
                 furthestPageIndex - pagerState.currentPage >= ReaderResumeMinPagesBehind,
             targetPageNumber = furthestPageIndex + 1,
             icon = Icons.Default.KeyboardDoubleArrowRight,
             mirrorIcon = rightToLeft,
+            inFullscreen = !controlsVisible,
             bottomPadding = resumeButtonBottomPadding,
             onClick = {
                 resumeScope.launch { pagerState.animateScrollToPage(furthestPageIndex) }
@@ -861,7 +900,7 @@ private fun BoxScope.ReaderPageIndicator(
         visible = visible && visiblePage,
         enter = fadeIn(),
         exit = fadeOut(),
-        modifier = modifier.padding(top = 20.dp),
+        modifier = modifier.padding(top = 16.dp),
     ) {
         Surface(
             color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
@@ -872,42 +911,6 @@ private fun BoxScope.ReaderPageIndicator(
                 text = "${currentPageIndex + 1} / $pageCount",
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            )
-        }
-    }
-}
-
-/**
- * Pulsante flottante "riprendi lettura", in basso a destra: compare quando l'utente
- * risale/torna indietro di almeno [ReaderResumeMinPagesBehind] pagine rispetto al punto
- * più avanzato raggiunto nel capitolo (per esempio per ricontrollare un nome) e con un
- * tap lo riporta a quella pagina. Solo icona (la doppia freccia già usata dalla lista
- * capitoli nel dettaglio); segue lo stato del fullscreen come le altre barre.
- */
-@Composable
-private fun ReaderResumeButton(
-    visible: Boolean,
-    targetPageNumber: Int,
-    icon: ImageVector,
-    bottomPadding: Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    mirrorIcon: Boolean = false,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
-        modifier = modifier,
-    ) {
-        FloatingActionButton(
-            onClick = onClick,
-            modifier = Modifier.padding(end = 16.dp, bottom = bottomPadding),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = "Torna a pagina $targetPageNumber",
-                modifier = Modifier.graphicsLayer { scaleX = if (mirrorIcon) -1f else 1f },
             )
         }
     }
@@ -1214,13 +1217,14 @@ private const val ReaderPageItemOffset = 1
 private const val MinZoomFlingVelocityPxPerSecond = 120f
 private const val ReaderPrefetchPagesAhead = 3
 
-// Ingombro della barra capitoli flottante (56dp + 12dp di margine) più un po' di respiro.
-private val ReaderChapterNavBarReservedHeight = 80.dp
+// Ingombro delle barre flottanti nel reader (usato dal padding di LazyColumn e dalla pillola "riprendi").
+private val ReaderTopBarReservedHeight = 76.dp
+private val ReaderBottomDockReservedHeight = 112.dp
 
 // Ingombro delle pagine non ancora caricate (spinner/errore): evita item ad altezza
 // zero in verticale e dà un bersaglio visibile al "tocca per riprovare".
 private val ReaderPagePlaceholderMinHeight = 360.dp
 
 // Di quante pagine bisogna tornare indietro rispetto al punto più avanzato
-// raggiunto prima che compaia il pulsante "riprendi".
+// raggiunto prima che compaia la pillola "riprendi".
 private const val ReaderResumeMinPagesBehind = 2

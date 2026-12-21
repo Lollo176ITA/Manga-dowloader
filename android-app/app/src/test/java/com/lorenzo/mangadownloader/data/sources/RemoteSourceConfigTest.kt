@@ -1,6 +1,7 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -10,6 +11,19 @@ import org.junit.Test
 class RemoteSourceConfigTest {
 
     private fun overrides(json: String) = parseSourceOverrides(json)
+
+    @Test
+    fun copyFetchedByAnOlderVersion_isRefreshedAtOnce_evenIfRecent() {
+        // Caso vero (1.17.6): il telefono aveva scaricato il file prima che ci comparisse
+        // `fixed_by`; la versione nuova teneva per sei ore la manutenzione già corretta.
+        val anHourAgo = 60L * 60L * 1000L
+        assertTrue(isSourceConfigStale(ageMillis = anHourAgo, fetchedByVersion = 101700599, currentVersion = 101700701))
+        assertTrue(isSourceConfigStale(ageMillis = anHourAgo, fetchedByVersion = null, currentVersion = 101700701))
+        assertFalse(isSourceConfigStale(ageMillis = anHourAgo, fetchedByVersion = 101700701, currentVersion = 101700701))
+        assertTrue(isSourceConfigStale(ageMillis = 7 * anHourAgo, fetchedByVersion = 101700701, currentVersion = 101700701))
+        // Orologio spostato all'indietro: età negativa, meglio riscaricare.
+        assertTrue(isSourceConfigStale(ageMillis = -1L, fetchedByVersion = 101700701, currentVersion = 101700701))
+    }
 
     @Test
     fun movedSource_requestsGoToTheNewDomain_subdomainsIncluded() {

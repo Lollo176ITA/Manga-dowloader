@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Notifications
@@ -21,16 +24,22 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +49,7 @@ import com.lorenzo.mangadownloader.app.ParentalPinSetupState
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
 import com.lorenzo.mangadownloader.data.update.AppUpdateInfo
+import com.lorenzo.mangadownloader.domain.sanitizeParentalPin
 import com.lorenzo.mangadownloader.ui.library.formatBytes
 
 @Composable
@@ -336,6 +346,10 @@ fun FavoriteActionsDialog(
     // Scaffali: riga mostrata solo se il chiamante gestisce gli scaffali.
     shelvesSummary: String? = null,
     onEditShelves: (() -> Unit)? = null,
+    // Stato di lettura: riga mostrata solo se il chiamante lo gestisce.
+    readingStateSummary: String? = null,
+    readingStateIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onEditReadingState: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -361,6 +375,14 @@ fun FavoriteActionsDialog(
                     description = null,
                     onClick = onRead,
                 )
+                if (onEditReadingState != null && readingStateIcon != null) {
+                    FavoriteActionRow(
+                        icon = readingStateIcon,
+                        title = "Stato",
+                        description = readingStateSummary,
+                        onClick = onEditReadingState,
+                    )
+                }
                 onEditShelves?.let { onEdit ->
                     FavoriteActionRow(
                         icon = Icons.AutoMirrored.Outlined.Label,
@@ -428,13 +450,37 @@ private fun PinTextField(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+    val textState = rememberTextFieldState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    // Ultimo PIN scambiato col controller: distingue le sue modifiche (l'azzeramento dopo un
+    // PIN sbagliato) dall'eco di quello che si è appena digitato, che non va riscritto.
+    var synced by remember { mutableStateOf(value) }
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }.collect { text ->
+            if (text != synced) {
+                synced = text
+                currentOnValueChange(text)
+            }
+        }
+    }
+    LaunchedEffect(value) {
+        if (value != synced) {
+            synced = value
+            textState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    OutlinedSecureTextField(
+        state = textState,
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        inputTransformation = PinInputTransformation,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
     )
+}
+
+/** Solo cifre e al massimo la lunghezza del PIN, con la stessa regola del controller. */
+private val PinInputTransformation = InputTransformation {
+    val text = asCharSequence().toString()
+    val clean = sanitizeParentalPin(text)
+    if (clean != text) replace(0, length, clean)
 }

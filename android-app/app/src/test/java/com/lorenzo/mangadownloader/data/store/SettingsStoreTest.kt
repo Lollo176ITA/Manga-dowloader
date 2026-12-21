@@ -57,7 +57,7 @@ class SettingsStoreTest {
             parentalPinHash = "hash",
             labsEnabled = true,
             downloadDevUpdates = true,
-            privacyBrightnessEnabled = true,
+            readerBrightnessEnabled = true,
             readerBrightness = 0.4f,
             readingMode = ReadingMode.PAGED_RTL,
             readerPageSpacingDp = 8,

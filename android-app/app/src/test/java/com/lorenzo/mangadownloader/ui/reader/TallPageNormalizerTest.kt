@@ -33,7 +33,7 @@ class TallPageNormalizerTest {
         assertEquals(0, ranges.first().first)
         assertEquals(10_000, ranges.last().last)
         assertTrue(ranges.all { it.count() <= 2_048 })
-        ranges.zipWithNext { current, next ->
+        ranges.zipWithNext().forEach { (current, next) ->
             assertEquals(current.last + 1, next.first)
         }
     }

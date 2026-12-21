@@ -5,13 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.anilist.UnmatchedAniListFavorite
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
 import com.lorenzo.mangadownloader.testing.saveScreenshot
@@ -40,6 +46,7 @@ class FavoritesScreenUiTest {
         shelves: FavoriteShelves,
         unmatched: List<UnmatchedAniListFavorite> = emptyList(),
         onPickUnmatched: (UnmatchedAniListFavorite) -> Unit = {},
+        onSetReadingState: (FavoriteManga, FavoriteReadingState?) -> Unit = { _, _ -> },
     ) {
         composeRule.setContent {
             var filter by remember { mutableStateOf<String?>(null) }
@@ -66,6 +73,7 @@ class FavoritesScreenUiTest {
                     onSelectShelf = { filter = it },
                     unmatchedAniList = unmatched,
                     onPickUnmatched = onPickUnmatched,
+                    onSetReadingState = onSetReadingState,
                 )
             }
         }
@@ -91,7 +99,41 @@ class FavoritesScreenUiTest {
 
         composeRule.onNodeWithText("One Piece").assertExists()
         composeRule.onNodeWithText("Berserk").assertDoesNotExist()
+        // Stati e scaffali stanno in una sola riga scorrevole: lo scaffale vuoto è più in là.
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+            .performScrollToNode(hasText("Vacanze · 0"))
         composeRule.onNodeWithText("Vacanze · 0").assertExists()
+    }
+
+    @Test
+    fun actionsDialog_forcesReadingState() {
+        val chosen = mutableListOf<Pair<String, FavoriteReadingState?>>()
+        render(FavoriteShelves(), onSetReadingState = { fav, state -> chosen += fav.title to state })
+        composeRule.onNodeWithText("Da leggere · 2").assertExists()
+        // Ordine A-Z: la prima card è Berserk.
+        composeRule.onAllNodesWithContentDescription("Altre azioni", useUnmergedTree = true)[0]
+            .performClick()
+        composeRule.onNodeWithText("Da leggere · automatico").performClick()
+        saveScreenshot(composeRule, "favorites-reading-state")
+
+        composeRule.onNodeWithText("In pausa").performClick()
+
+        assertEquals(listOf("Berserk" to FavoriteReadingState.PAUSED), chosen)
+        composeRule.onNodeWithText("Stato di lettura").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun readingStateDialog_lastOptionReachableInLandscape() {
+        val chosen = mutableListOf<FavoriteReadingState?>()
+        render(FavoriteShelves(), onSetReadingState = { _, state -> chosen += state })
+        composeRule.onAllNodesWithContentDescription("Altre azioni", useUnmergedTree = true)[0]
+            .performClick()
+        composeRule.onNodeWithText("Da leggere · automatico").performClick()
+
+        composeRule.onNodeWithText("Abbandonato").performScrollTo().performClick()
+
+        assertEquals(listOf(FavoriteReadingState.DROPPED), chosen)
     }
 
     @Test

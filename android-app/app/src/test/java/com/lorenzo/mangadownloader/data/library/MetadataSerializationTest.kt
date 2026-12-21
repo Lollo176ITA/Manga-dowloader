@@ -105,6 +105,27 @@ class MetadataSerializationTest {
         assertEquals(200, SeriesMetadataJson.read(target)?.readChapterIds?.size)
     }
 
+    /** File rovinati dalle versioni che tenevano la fonte vecchia scrivendo l'URL nuovo. */
+    @Test
+    fun seriesMetadata_repairsSourceThatDoesNotOwnTheUrl() {
+        val metadata = SeriesMetadataJson.parse(
+            """{"sourceId":"${MangaSourceIds.HASTA_TEAM}","title":"Berserk",""" +
+                """"mangaUrl":"https://mangapill.com/manga/1/berserk","chapters":[]}""",
+        )
+
+        assertEquals(MangaSourceIds.MANGAPILL, metadata?.sourceId)
+    }
+
+    @Test
+    fun seriesMetadata_keepsSourceWhenTheUrlBelongsToNoKnownSite() {
+        val metadata = SeriesMetadataJson.parse(
+            """{"sourceId":"${MangaSourceIds.HASTA_TEAM}","title":"Berserk",""" +
+                """"mangaUrl":"https://dominio-vecchio.example/berserk","chapters":[]}""",
+        )
+
+        assertEquals(MangaSourceIds.HASTA_TEAM, metadata?.sourceId)
+    }
+
     @Test
     fun seriesMetadata_rejectsBlankTitle() {
         assertNull(SeriesMetadataJson.parse("""{"title":"   ","chapters":[]}"""))

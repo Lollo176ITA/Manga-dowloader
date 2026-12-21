@@ -6,7 +6,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.Screen
@@ -50,6 +49,7 @@ internal fun AppScreenHost(
     onToggleReaderFullscreen: () -> Unit,
     homeEditMode: Boolean,
     favoriteReadingStates: Map<String, FavoriteReadingState>,
+    favoriteAutoReadingStates: Map<String, FavoriteReadingState>,
     downloadStatuses: Map<String, SeriesDownloadStatus>,
     notifications: NotificationPermissions,
     backupActions: BackupActions,
@@ -68,26 +68,79 @@ internal fun AppScreenHost(
             // mentre si sfoglia.
             val chapterWithoutProgress = state.readerChapter?.withoutReaderProgress()
             val readerChapter = remember(chapterWithoutProgress) { chapterWithoutProgress }
+            // Da "Riprendi" o dal widget non c'è né un dettaglio né una serie selezionata:
+            // il titolo si ricava dalla serie in libreria che contiene il capitolo.
+            val downloadedSeriesDir = state.readerChapter
+                ?.takeIf { it.streamingChapter == null }
+                ?.relativePath
+                ?.substringBefore('/')
+            val librarySeriesTitle = remember(downloadedSeriesDir, state.library) {
+                downloadedSeriesDir?.let { dir ->
+                    state.library.firstOrNull { it.directory.name == dir }?.title
+                }
+            }
+            val seriesTitle = state.readerChapter?.streamingChapter?.mangaTitle
+                ?: librarySeriesTitle
+                ?: state.selected?.title
+                ?: state.selectedDownloadedSeries?.title
+            // Leggendo in streaming si può tenere il capitolo: le pagine sono già state
+            // scaricate per mostrarlo, quindi salvarlo è a un tocco invece che a un giro
+            // completo (esci → dettaglio → selettore intervallo).
+            val saveStreamingChapter = state.readerChapter?.streamingChapter?.let { streaming ->
+                {
+                    onStartDownload(
+                        MangaDetails(
+                            sourceId = streaming.sourceId,
+                            title = streaming.mangaTitle,
+                            // La copertina correda la serie salvata: si prende dal dettaglio da cui
+                            // siamo entrati, e solo se è la stessa serie.
+                            coverUrl = state.selected
+                                ?.takeIf { it.mangaUrl == streaming.mangaUrl }
+                                ?.coverUrl,
+                            mangaUrl = streaming.mangaUrl,
+                            chapters = streaming.chapters,
+                        ),
+                        streaming.chapter,
+                        streaming.chapter,
+                    )
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Capitolo aggiunto ai download")
+                    }
+                    Unit
+                }
+            }
             ReaderScreen(
+                seriesTitle = seriesTitle,
                 chapter = readerChapter,
                 previousChapter = state.readerPreviousChapter,
                 nextChapter = state.readerNextChapter,
                 pages = state.readerPages,
                 isLoading = state.isLoadingReader,
                 readingMode = state.readerReadingMode,
+                spreadPageMode = state.readerSpreadPageMode,
+                readerBrightnessEnabled = state.settings.readerBrightnessEnabled,
+                readerBrightness = state.settings.readerBrightness,
+                readerPageSpacingDp = state.settings.readerPageSpacingDp,
                 doubleTapZoomEnabled = state.settings.doubleTapZoomEnabled,
-                spreadRotation = state.readerSpreadPageMode
-                    .takeIf { it == SpreadPageMode.ROTATE }
-                    ?.let { state.readerReadingMode.spreadRotation },
-                pageSpacing = state.settings.readerPageSpacingDp.dp,
-                navBarVisible = !readerFullscreen,
-                padding = padding,
+                keepScreenOnEnabled = state.settings.keepScreenOnEnabled,
+                allowLandscapeRotation = state.settings.allowLandscapeRotation,
+                fullscreen = readerFullscreen,
                 initialPageIndex = state.readerInitialPageIndex,
+                onBack = viewModel::handleBack,
+                onSaveStreamingChapter = saveStreamingChapter,
                 onOpenPrevious = viewModel::openPreviousReaderChapter,
                 onOpenNext = viewModel::openNextReaderChapter,
                 onPageVisible = viewModel::saveReaderPagePosition,
                 onToggleFullscreen = onToggleReaderFullscreen,
                 onRetry = viewModel::retryReaderLoad,
+                onSelectReadingMode = viewModel::setReaderReadingMode,
+                onSelectSpreadPageMode = viewModel::setReaderSpreadPageMode,
+                onReaderBrightnessChange = viewModel::previewReaderBrightness,
+                onReaderBrightnessChangeFinished = viewModel::commitReaderBrightness,
+                onSelectReaderPageSpacing = viewModel::setReaderPageSpacing,
+                onToggleDoubleTapZoom = viewModel::setDoubleTapZoomEnabled,
+                onToggleKeepScreenOn = viewModel::setKeepScreenOnEnabled,
+                onToggleAllowLandscapeRotation = viewModel::setAllowLandscapeRotation,
             )
         }
         Screen.StorageManager -> {
@@ -103,9 +156,17 @@ internal fun AppScreenHost(
         Screen.Updates -> {
             UpdatesScreen(
                 events = state.favoriteUpdates,
+                checkEnabled = state.settings.favoriteNewChapterNotificationsEnabled,
                 padding = padding,
                 onSelect = viewModel::openMangaFromUpdate,
-                onBrowse = goToSearchTab,
+                onEnableCheck = {
+                    if (notifications.granted) {
+                        viewModel.setFavoriteNotificationsEnabled(true)
+                    } else {
+                        notifications.requestForFavorites()
+                    }
+                },
+                onOpenFavorites = viewModel::openFavoritesFromUpdates,
             )
         }
         Screen.History -> {
@@ -210,6 +271,7 @@ internal fun AppScreenHost(
                 userScrollEnabled = showPager,
                 homeEditMode = homeEditMode,
                 favoriteReadingStates = favoriteReadingStates,
+                favoriteAutoReadingStates = favoriteAutoReadingStates,
                 downloadStatuses = downloadStatuses,
                 goToSearchTab = goToSearchTab,
             )

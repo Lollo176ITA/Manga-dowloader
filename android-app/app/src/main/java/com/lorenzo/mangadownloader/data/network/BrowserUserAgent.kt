@@ -1,7 +1,7 @@
 package com.lorenzo.mangadownloader.data.network
 
 import android.content.Context
-import android.webkit.WebSettings
+import android.webkit.WebView
 
 /**
  * User-Agent "da browser" di pagine, download e copertine: Chrome desktop su Windows, con la
@@ -9,8 +9,9 @@ import android.webkit.WebSettings
  * Uno UA fermo a una versione vecchia è un segnale per Cloudflare, e con molti utenti i blocchi
  * pesano di più. Resta desktop perché i parser delle fonti sono scritti sull'HTML desktop.
  *
- * La WebView si interroga una volta per processo, al primo uso (che avviene su un thread IO):
- * caricarla costa e all'avvio non serve.
+ * La versione si legge dal `versionName` del pacchetto WebView, non da
+ * `WebSettings.getDefaultUserAgent`: quest'ultimo avvia Chromium, che occupa il main thread
+ * per ~100 ms anche se chiamato da un thread IO (es. alla prima copertina scaricata da Coil).
  */
 object BrowserUserAgent {
 
@@ -18,7 +19,7 @@ object BrowserUserAgent {
     private var appContext: Context? = null
 
     val value: String by lazy {
-        build(appContext?.let(::webViewChromeMajor))
+        build(appContext?.let { webViewChromeMajor() })
     }
 
     /** Da chiamare in `Application.onCreate`: senza, si usa la versione di ripiego. */
@@ -26,13 +27,14 @@ object BrowserUserAgent {
         appContext = context.applicationContext
     }
 
-    private fun webViewChromeMajor(context: Context): Int? =
-        // Lancia se la WebView manca o si sta aggiornando: in quel caso basta il ripiego.
-        runCatching { chromeMajorFrom(WebSettings.getDefaultUserAgent(context)) }.getOrNull()
+    private fun webViewChromeMajor(): Int? =
+        // Null o eccezione se la WebView manca o si sta aggiornando: in quel caso basta il ripiego.
+        runCatching { WebView.getCurrentWebViewPackage()?.versionName?.let(::chromeMajorFromVersionName) }
+            .getOrNull()
 
-    /** Major di `Chrome/<n>` nello UA della WebView. Pura. */
-    internal fun chromeMajorFrom(webViewUserAgent: String): Int? =
-        Regex("""Chrome/(\d+)""").find(webViewUserAgent)?.groupValues?.get(1)?.toIntOrNull()
+    /** Major dal `versionName` del pacchetto WebView (es. `131.0.6778.135`). Pura. */
+    internal fun chromeMajorFromVersionName(versionName: String): Int? =
+        Regex("""^(\d+)\.""").find(versionName.trim())?.groupValues?.get(1)?.toIntOrNull()
 
     /** Formato ridotto di Chrome (`<major>.0.0.0`), come lo manda oggi il browser vero. Pura. */
     internal fun build(chromeMajor: Int?): String {

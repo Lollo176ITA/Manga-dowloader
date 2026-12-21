@@ -4,6 +4,54 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-12-22
+
+### Migliorato
+
+- "Leggi" nel menu di un preferito apre subito il capitolo successivo all'ultimo che hai letto, scaricato o in streaming. Prima scaricava sempre i primi tre capitoli. Senza connessione apre il prossimo capitolo già scaricato.
+- La pagina Aggiornamenti avvisa quando il controllo dei nuovi capitoli è spento e permette di attivarlo da lì.
+- Il controllo dei nuovi capitoli è più affidabile con molti preferiti: un sito che non risponde non rallenta più tutti gli altri, e si parte dai preferiti che aspettano da più tempo.
+
+### Corretto
+
+- Il backup automatico di Android non si blocca più quando hai capitoli scaricati: salva preferiti, impostazioni e progressi, senza i file dei capitoli.
+- Download automatico e pulizia intelligente funzionano anche aprendo il capitolo da "Riprendi", dal widget, dalla cronologia o dalla scheda del manga.
+- Scaricare la stessa serie da due fonti diverse non confonde più la fonte della serie. Le serie già interessate si sistemano da sole.
+- "Vai ai preferiti" nella pagina Aggiornamenti apre i preferiti invece della ricerca.
+
+## 2026-12-16
+
+### Migliorato
+
+- Le ricerche su Hasta Team sono più rapide: la verifica anti-bot del sito viene fatta in anticipo, all'apertura dell'app.
+- Con i caratteri grandi i titoli sulle copertine hanno una riga in più e vanno a capo con la sillabazione.
+- Nei blocchi della Home la valutazione è in basso a sinistra sulla copertina e non copre più il pulsante delle informazioni.
+- TalkBack non legge più due volte il titolo dei manga, e il pulsante delle informazioni dice a quale manga si riferisce.
+
+### Corretto
+
+- Aprendo un capitolo da "Riprendi" o dal widget, il lettore mostra il titolo della serie.
+- Se le notifiche sono bloccate, "Impostazioni" apre la pagina giusta anche sui telefoni che non hanno quella dedicata alle notifiche.
+
+## 2026-12-13
+
+### Aggiunto
+
+- Nei preferiti puoi scegliere a mano lo stato di lettura dal menu della card (riga "Stato"): Automatico, In lettura, Da leggere, In pausa, Completato, Abbandonato. "Da leggere" e "In pausa" tornano automatici appena riprendi a leggere; gli altri restano finché non scegli "Automatico". La scelta è inclusa nel backup.
+- Il lettore ha una nuova grafica: barra flottante in alto con serie e capitolo, e in basso una barra con capitolo precedente e successivo, contatore delle pagine e uno slider per scorrere rapidamente tra le pagine (anche in modalità manga).
+- Il pulsante impostazioni del lettore apre un pannello con modalità di lettura, pagine doppie (solo per la serie aperta), luminosità, spazio tra le pagine, doppio tap, schermo sempre acceso e rotazione.
+
+### Migliorato
+
+- La luminosità del lettore non è più una funzione sperimentale: si attiva da Impostazioni > Lettore e si regola nel pannello del lettore.
+- "Rotazione schermo" non è più una funzione sperimentale: si trova in Impostazioni > Lettore e nel pannello del lettore. Disattivare le funzioni sperimentali non la azzera più.
+- Il pulsante "Torna a pagina" compare anche a schermo intero, in versione discreta.
+- Toccando la pagina i controlli del lettore si mostrano o nascondono senza spostare la pagina che stai leggendo.
+- Nel pannello del lettore gli interruttori sono annunciati da TalkBack e i controlli hanno un'area di tocco adeguata.
+- Lo stato di lettura dei preferiti tiene conto anche dei capitoli letti in streaming e di quelli scaricati e poi eliminati.
+- I filtri dei preferiti sono in una sola riga scorrevole: prima gli stati con il numero di titoli (quelli vuoti sono nascosti), poi gli scaffali.
+- Lo stato "Da iniziare" si chiama ora "Da leggere".
+
 ## 2026-12-05
 
 ### Migliorato

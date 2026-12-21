@@ -8,9 +8,10 @@ import androidx.lifecycle.viewModelScope
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import com.lorenzo.mangadownloader.BuildConfig
-import com.lorenzo.mangadownloader.DownloadWorker
 import com.lorenzo.mangadownloader.FavoriteUpdatesScheduler
 import com.lorenzo.mangadownloader.data.anilist.AniListClient
+import com.lorenzo.mangadownloader.data.library.DownloadStorage
+import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
 import com.lorenzo.mangadownloader.data.anilist.AniListFavoritesSyncStore
 import com.lorenzo.mangadownloader.data.anilist.AniListListStatus
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
@@ -48,6 +49,7 @@ import com.lorenzo.mangadownloader.data.sources.sourcesToQuery
 import com.lorenzo.mangadownloader.data.store.AdultSeriesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteDescriptionsStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
+import com.lorenzo.mangadownloader.data.store.FavoriteReadingOverridesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteShelvesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceHealthStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdateEvent
@@ -86,11 +88,11 @@ import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
 import com.lorenzo.mangadownloader.domain.series.FavoritesSeriesMigration
 import com.lorenzo.mangadownloader.domain.series.GroupedSearchResult
+import com.lorenzo.mangadownloader.domain.series.LibraryMatching
 import com.lorenzo.mangadownloader.domain.series.SeriesGrouping
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
-import com.lorenzo.mangadownloader.domain.series.favoriteSourceCandidates
 import com.lorenzo.mangadownloader.domain.series.fetchFromFirstAvailable
-import com.lorenzo.mangadownloader.domain.series.firstChaptersForReading
+import com.lorenzo.mangadownloader.domain.series.nextChapterToRead
 import com.lorenzo.mangadownloader.domain.series.seriesFetchCandidates
 import com.lorenzo.mangadownloader.sharedLibraryRepository
 import com.lorenzo.mangadownloader.sharedSourceRegistry
@@ -142,6 +144,7 @@ class MangaViewModel internal constructor(
 
     private val sourceRegistry = sharedSourceRegistry(application)
     private val aniListClient = AniListClient(SharedHttpClient.get(application))
+    private val cloudflareWarmup = CloudflareWarmup(SharedHttpClient.get(application))
     private val libraryRepository = sharedLibraryRepository(application)
     private val streamingCacheRepository = StreamingReaderCacheRepository(
         context = application,
@@ -175,9 +178,11 @@ class MangaViewModel internal constructor(
     private val readingMemoryStore = ReadingMemoryStore(prefs)
     private val readingDiaryStore = ReadingDiaryStore(prefs)
     private val favoriteShelvesStore = FavoriteShelvesStore(prefs)
+    private val favoriteReadingOverridesStore = FavoriteReadingOverridesStore(prefs)
     private val backupManager = BackupManager(
         favoritesStore = favoritesStore,
         favoriteShelvesStore = favoriteShelvesStore,
+        favoriteReadingOverridesStore = favoriteReadingOverridesStore,
         favoriteUpdatesStore = favoriteUpdatesStore,
         favoriteDescriptionsStore = favoriteDescriptionsStore,
         recentSearchesStore = recentSearchesStore,
@@ -228,6 +233,7 @@ class MangaViewModel internal constructor(
             favoriteSeenStates = initialFavoriteSeen,
             favoriteStatusByKey = initialFavoriteSeen.toStatusMap(),
             favoriteShelves = favoriteShelvesStore.read(),
+            favoriteReadingOverrides = favoriteReadingOverridesStore.read(),
             aniListUnmatchedFavorites = aniListFavoritesSyncStore.readUnmatchedFavorites(),
             favoriteNotices = favoriteSourceHealthStore.read()
                 .mapNotNull { (key, health) -> favoriteSourceNotice(health)?.let { key to it } }
@@ -244,7 +250,6 @@ class MangaViewModel internal constructor(
             } else {
                 initialSettings
             },
-            isBiometricAvailable = ParentalControlController.isBiometricAvailable(application),
             tutorialState = if (initialSettings.shouldStartTutorial(initialFavorites)) {
                 TutorialUiState(phase = TutorialPhase.Welcome)
             } else {
@@ -364,6 +369,14 @@ class MangaViewModel internal constructor(
         // Preferiti aggiunti su AniList da un altro dispositivo (o dal sito): li porta
         // dentro, e porta fuori quelli aggiunti qui mentre l'account era scollegato.
         syncAniListFavorites()
+        // Binder call sincrona (~70 ms): fuori dal costruttore, che gira sul main thread
+        // all'avvio. Serve solo in Impostazioni e allo sblocco del parental, sempre dopo.
+        viewModelScope.launch {
+            val available = withContext(Dispatchers.Default) {
+                ParentalControlController.isBiometricAvailable(application)
+            }
+            _state.update { it.copy(isBiometricAvailable = available) }
+        }
     }
 
     /**
@@ -507,84 +520,55 @@ class MangaViewModel internal constructor(
         updateState { copy(favoriteShelves = updated) }
     }
 
+    /** Forza lo stato di lettura del preferito; `null` = torna automatico. */
+    fun setFavoriteReadingOverride(favorite: FavoriteManga, readingState: FavoriteReadingState?) {
+        val updated = favoriteReadingOverridesStore.update {
+            it.withOverride(favorite, readingState, System.currentTimeMillis())
+        }
+        updateState { copy(favoriteReadingOverrides = updated) }
+    }
+
     /**
-     * Shortcut "Leggi" dai preferiti: scarica automaticamente i primi capitoli (fino a 3) così
-     * puoi iniziare a leggere offline dalla Libreria. Il **1° capitolo** ha priorità assoluta
-     * (accodato da solo prima dei successivi).
+     * Shortcut "Leggi" dai preferiti: apre la scheda e subito il prossimo capitolo da leggere
+     * (vedi [nextChapterToRead]), dal file se è scaricato, altrimenti in streaming.
      */
     fun readNowFromFavorite(favorite: FavoriteManga) {
-        viewModelScope.launch {
-            updateState { copy(errorMessage = "Preparo i primi capitoli di ${favorite.title}…") }
-            try {
-                // Stessa regola del worker: se il mirror abituale non risponde si prova il
-                // successivo, invece di far fallire la scorciatoia "Leggi".
-                val fetched = fetchFromFirstAvailable(
-                    favoriteSourceCandidates(
-                        favorite = favorite,
-                        link = seriesLinksStore.linkFor(favorite.canonicalKey()),
-                        disabledSourceIds = _state.value.settings.disabledSourceIds,
-                    ),
-                ) { binding ->
-                    withContext(Dispatchers.IO) {
-                        sourceRegistry.resolve(binding.sourceId, binding.mangaUrl)
-                            .fetchMangaDetails(binding.mangaUrl)
-                    }
-                }
-                if (fetched == null) {
-                    updateState {
-                        copy(errorMessage = "${favorite.title} non è raggiungibile da nessuna fonte")
-                    }
-                    return@launch
-                }
-                val details = fetched.details
-                cacheMangaDescription(
-                    details.sourceId,
-                    details.mangaUrl,
-                    details.title,
-                    details.description,
-                )
-                val firstChapters = firstChaptersForReading(details.chapters, READ_NOW_CHAPTER_COUNT)
-                if (firstChapters.isEmpty()) {
-                    updateState { copy(errorMessage = "Nessun capitolo disponibile per ${details.title}") }
-                    return@launch
-                }
-                val app = getApplication<Application>()
-                // 1° capitolo da solo = priorità assoluta nella coda di download.
-                DownloadWorker.enqueue(
-                    context = app,
-                    firstUrl = firstChapters.first().url,
-                    lastUrl = firstChapters.first().url,
-                    sourceId = details.sourceId,
-                    seriesTitle = details.title,
-                    mangaUrl = details.mangaUrl,
-                    coverUrl = details.coverUrl,
-                )
-                // Eventuali capitoli successivi (2°-3°) accodati dopo il primo.
-                if (firstChapters.size > 1) {
-                    DownloadWorker.enqueue(
-                        context = app,
-                        firstUrl = firstChapters[1].url,
-                        lastUrl = firstChapters.last().url,
-                        sourceId = details.sourceId,
-                        seriesTitle = details.title,
-                        mangaUrl = details.mangaUrl,
-                        coverUrl = details.coverUrl,
-                    )
-                }
-                updateState {
-                    copy(
-                        errorMessage = "Scarico i primi ${firstChapters.size} capitoli di ${details.title}: " +
-                            "li trovi nella Libreria appena pronti.",
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (exc: Exception) {
-                updateState {
-                    copy(errorMessage = exc.message ?: "Errore nel preparare la lettura")
-                }
-            }
+        pendingStreamingChapter = null
+        selectManga(favorite.toSearchResult(), openNextChapter = true)
+    }
+
+    private fun openNextChapter(details: MangaDetails) {
+        val current = _state.value
+        val readChapterIds = current.selectedMangaReadChapterIds + LibraryMatching.downloadedReadChapterIds(
+            details,
+            current.library,
+            current.selectedSeriesLink?.sources.orEmpty(),
+        )
+        val next = nextChapterToRead(details.chapters, readChapterIds)
+        if (next != null) {
+            reader.openChapterFromDetail(details, next)
+        } else if (details.chapters.isNotEmpty()) {
+            updateState { copy(errorMessage = "Hai già letto tutti i capitoli di ${details.title}") }
         }
+    }
+
+    /** Senza rete, "Leggi" riprende dal prossimo capitolo scaricato. `false` se non ce n'è. */
+    private fun openNextDownloadedChapter(): Boolean {
+        val current = _state.value
+        val series = LibraryMatching.matchingDownloadedSeries(
+            current.selected ?: return false,
+            current.library,
+            current.selectedSeriesLink?.sources.orEmpty(),
+        ) ?: return false
+        val readIds = current.selectedMangaReadChapterIds
+        val lastRead = series.chapters.indexOfLast { chapter ->
+            chapter.isRead || chapter.chapterId in readIds ||
+                DownloadStorage.chapterNumberKey(chapter.numberText, chapter.variantTag) in readIds
+        }
+        val next = series.chapters.getOrNull(lastRead + 1) ?: return false
+        updateState { copy(isLoadingDetails = false) }
+        reader.openReader(next)
+        return true
     }
 
     fun onLibraryQueryChange(text: String) {
@@ -726,6 +710,7 @@ class MangaViewModel internal constructor(
                     favoriteSeenStates = restoredSeen,
                     favoriteStatusByKey = restoredSeen.toStatusMap(),
                     favoriteShelves = result.favoriteShelves,
+                    favoriteReadingOverrides = result.favoriteReadingOverrides,
                     favoriteFilterShelfId = favoriteFilterShelfId
                         ?.takeIf { result.favoriteShelves.shelf(it) != null },
                     favoriteUpdates = if (clearFeed) emptyList() else favoriteUpdates,
@@ -772,6 +757,12 @@ class MangaViewModel internal constructor(
     fun closeUpdates() {
         markAllUpdatesSeen()
         updateState { copy(showUpdates = false) }
+    }
+
+    /** "Vai ai preferiti" dal feed vuoto: il pager segue da solo il cambio di tab. */
+    fun openFavoritesFromUpdates() {
+        closeUpdates()
+        selectTab(AppTab.FAVORITES)
     }
 
     /**
@@ -902,9 +893,6 @@ class MangaViewModel internal constructor(
             else it.copy(
                 labsEnabled = false,
                 downloadDevUpdates = false,
-                privacyBrightnessEnabled = false,
-                readerBrightness = 1f,
-                allowLandscapeRotation = false,
             )
         }
     }
@@ -921,10 +909,6 @@ class MangaViewModel internal constructor(
         FavoriteUpdatesScheduler.setEnabled(getApplication<Application>(), enabled)
     }
 
-    fun setPrivacyBrightnessEnabled(enabled: Boolean) {
-        updateSettings { it.copy(privacyBrightnessEnabled = enabled) }
-    }
-
     /**
      * Trascinamento dello slider luminosità: solo stato, così l'oscuramento segue il dito.
      * Il salvataggio arriva al rilascio ([commitReaderBrightness]): persistere a ogni frame
@@ -936,6 +920,10 @@ class MangaViewModel internal constructor(
 
     fun commitReaderBrightness() {
         settingsStore.persist(_state.value.settings)
+    }
+
+    fun setReaderBrightnessEnabled(enabled: Boolean) {
+        updateSettings { it.copy(readerBrightnessEnabled = enabled) }
     }
 
     fun setReaderPageSpacing(spacingDp: Int) {
@@ -1148,7 +1136,10 @@ class MangaViewModel internal constructor(
         )
     }
 
-    fun selectManga(result: MangaSearchResult) {
+    fun selectManga(result: MangaSearchResult) = selectManga(result, openNextChapter = false)
+
+    /** [openNextChapter]: caricata la scheda, apre subito il prossimo capitolo da leggere. */
+    private fun selectManga(result: MangaSearchResult, openNextChapter: Boolean) {
         if (_state.value.currentTab == AppTab.SEARCH) {
             recordRecentSearch(_state.value.query)
         }
@@ -1232,6 +1223,7 @@ class MangaViewModel internal constructor(
                     val (binding, exc) = firstFailure
                         ?: (tapped to IOException("Nessuna fonte disponibile"))
                     pendingStreamingChapter = null
+                    if (openNextChapter && openNextDownloadedChapter()) return@launch
                     updateState {
                         copy(
                             isLoadingDetails = false,
@@ -1292,6 +1284,7 @@ class MangaViewModel internal constructor(
                 consumePendingStreamingChapter(details)?.let { chapter ->
                     reader.openStreamingReader(details, chapter)
                 }
+                if (openNextChapter) openNextChapter(details)
             } catch (e: CancellationException) {
                 throw e
             } catch (exc: Exception) {
@@ -1908,6 +1901,19 @@ class MangaViewModel internal constructor(
         selectTab(AppTab.SEARCH)
     }
 
+    /**
+     * Verifica Cloudflare fatta in anticipo per le fonti attive che la chiedono (vedi
+     * [CloudflareWarmup]): la chiama l'activity all'apertura e a intervalli in primo piano.
+     */
+    fun warmUpProtectedSources() {
+        val disabled = _state.value.settings.disabledSourceIds
+        val urls = MangaSourceCatalog.specs
+            .filter { it.descriptor.id !in disabled }
+            .mapNotNull { it.cloudflareWarmupUrl }
+        if (urls.isEmpty()) return
+        viewModelScope.launch { cloudflareWarmup.run(urls) }
+    }
+
     /** App in background: salva le letture e ridisegna il widget "Continua a leggere". */
     fun onAppBackgrounded() {
         val write = reader.persistReadingMemory()
@@ -2057,7 +2063,6 @@ class MangaViewModel internal constructor(
 
     companion object {
         private const val DEBOUNCE_MS = 350L
-        private const val READ_NOW_CHAPTER_COUNT = 3
     }
 }
 

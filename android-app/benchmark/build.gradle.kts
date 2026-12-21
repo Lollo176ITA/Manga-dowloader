@@ -1,5 +1,6 @@
 plugins {
     id("com.android.test")
+    id("androidx.baselineprofile")
 }
 
 android {
@@ -42,7 +43,10 @@ dependencies {
     implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
 }
 
-// Solo la variante benchmark: le altre non hanno una build dell'app da misurare.
+// Solo benchmark (giri di /perf) e nonMinifiedRelease (creata dal plugin per generare il
+// Baseline Profile): le altre non hanno una build dell'app da misurare.
 androidComponents {
-    beforeVariants(selector().all()) { it.enable = it.buildType == "benchmark" }
+    beforeVariants(selector().all()) {
+        it.enable = it.buildType == "benchmark" || it.buildType == "nonMinifiedRelease"
+    }
 }

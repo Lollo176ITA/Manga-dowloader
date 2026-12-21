@@ -9,6 +9,7 @@ import com.lorenzo.mangadownloader.data.model.ThemeMode
 import com.lorenzo.mangadownloader.data.store.AdultSeriesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteDescriptionsStore
 import com.lorenzo.mangadownloader.data.store.FavoriteSeenState
+import com.lorenzo.mangadownloader.data.store.FavoriteReadingOverridesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteShelvesStore
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdatesStore
 import com.lorenzo.mangadownloader.data.store.FavoritesStore
@@ -19,6 +20,8 @@ import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.domain.home.HomeBlock
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingOverrides
+import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
@@ -49,6 +52,7 @@ class BackupManagerTest {
     private fun manager() = BackupManager(
         favoritesStore = FavoritesStore(prefs()),
         favoriteShelvesStore = FavoriteShelvesStore(prefs()),
+        favoriteReadingOverridesStore = FavoriteReadingOverridesStore(prefs()),
         favoriteUpdatesStore = FavoriteUpdatesStore(prefs()),
         favoriteDescriptionsStore = FavoriteDescriptionsStore(prefs()),
         recentSearchesStore = RecentSearchesStore(prefs()),
@@ -262,6 +266,41 @@ class BackupManagerTest {
         assertEquals(listOf("local"), result.favoriteShelves.shelves.map { it.id })
         assertEquals(setOf("local"), result.favoriteShelves.shelfIdsOf(favA))
         assertEquals(result.favoriteShelves, FavoriteShelvesStore(prefs()).read())
+    }
+
+    @Test
+    fun readingOverrides_roundTrip_andMergeKeepsMostRecent() {
+        val favA = favorite("A", 1)
+        val favB = favorite("B", 2)
+        FavoritesStore(prefs()).persist(listOf(favA, favB))
+        FavoriteReadingOverridesStore(prefs()).write(
+            FavoriteReadingOverrides()
+                .withOverride(favA, FavoriteReadingState.DROPPED, nowMillis = 100L)
+                .withOverride(favB, FavoriteReadingState.PAUSED, nowMillis = 100L),
+        )
+        val out = ByteArrayOutputStream()
+        manager().export(out, nowMs = 1L)
+
+        // Sul telefono "nuovo" B ha una scelta più recente: in MERGE resta quella.
+        prefs().edit().clear().commit()
+        FavoriteReadingOverridesStore(prefs()).write(
+            FavoriteReadingOverrides().withOverride(favB, FavoriteReadingState.COMPLETED, nowMillis = 500L),
+        )
+        val result = manager().restore(out.toByteArray().inputStream(), BackupRestoreMode.MERGE)!!
+
+        assertEquals(FavoriteReadingState.DROPPED, result.favoriteReadingOverrides.overrideOf(favA)?.state)
+        assertEquals(FavoriteReadingState.COMPLETED, result.favoriteReadingOverrides.overrideOf(favB)?.state)
+        assertEquals(result.favoriteReadingOverrides, FavoriteReadingOverridesStore(prefs()).read())
+    }
+
+    @Test
+    fun readingOverrides_oldBackupWithoutField_replaceLeavesNone() {
+        FavoriteReadingOverridesStore(prefs()).write(
+            FavoriteReadingOverrides().withOverride(favorite("A", 1), FavoriteReadingState.PAUSED, nowMillis = 1L),
+        )
+        val oldBackup = """{"schemaVersion":1,"favorites":[]}"""
+        val result = manager().restore(oldBackup.byteInputStream(), BackupRestoreMode.REPLACE)!!
+        assertEquals(FavoriteReadingOverrides(), result.favoriteReadingOverrides)
     }
 
     @Test

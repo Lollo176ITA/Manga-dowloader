@@ -24,10 +24,12 @@ import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
 import java.io.IOException
 import java.math.BigDecimal
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,6 +57,8 @@ class FavoriteUpdatesRunTest {
     private val notified = mutableListOf<Triple<FavoriteManga, String, String>>()
     private val summaries = mutableListOf<List<FavoriteUpdateEvent>>()
     private val fetchedSourceIds = mutableListOf<String>()
+    private val fetchedUrls = mutableListOf<String>()
+    private var clock = NOW
 
     @Before
     fun setUp() {
@@ -70,6 +74,8 @@ class FavoriteUpdatesRunTest {
         notified.clear()
         summaries.clear()
         fetchedSourceIds.clear()
+        fetchedUrls.clear()
+        clock = NOW
     }
 
     @Test
@@ -289,10 +295,192 @@ class FavoriteUpdatesRunTest {
         assertEquals(listOf(MangaSourceIds.MANGA_WORLD), fetchedSourceIds)
     }
 
+    @Test
+    fun `una fonte in cooldown si prova per ultima`() = runBlocking {
+        val berserk = favorite(1, "Berserk")
+        linkWithMirror(BERSERK_KEY, berserk)
+
+        run(listOf(berserk), unavailableSourceIds = setOf(MangaSourceIds.MANGAPILL)) { binding ->
+            if (binding.sourceId == MangaSourceIds.MANGA_WORLD) throw IOException("HTTP 404 su $MIRROR_URL")
+            details(binding, latest = "380")
+        }
+
+        assertEquals(listOf(MangaSourceIds.MANGA_WORLD, MangaSourceIds.MANGAPILL), fetchedSourceIds)
+    }
+
+    @Test
+    fun `un preferito che esiste solo sulla fonte in cooldown viene comunque provato`() = runBlocking {
+        val berserk = favorite(1, "Berserk")
+
+        run(listOf(berserk), unavailableSourceIds = setOf(MangaSourceIds.MANGAPILL)) { details(it, latest = "380") }
+
+        assertEquals(listOf(berserk.mangaUrl), fetchedUrls)
+        assertEquals("380", updatesStore.read()[BERSERK_KEY]?.latestChapterNumber)
+    }
+
+    @Test
+    fun `una fonte che si rivela giù non viene più interrogata nel giro`() = runBlocking {
+        val favorites = (1..5).map { favorite(it, "Serie $it") }
+        // L'ultimo ha anche un mirror: ci si va direttamente, senza ripagare il timeout.
+        linkWithMirror(SeriesIdentity.keyForAniList(5), favorites[4])
+
+        run(favorites) { binding ->
+            if (binding.sourceId == MangaSourceIds.MANGAPILL) throw SocketTimeoutException("timeout")
+            details(binding, latest = "10")
+        }
+
+        assertEquals(listOf(favorites[0].mangaUrl, favorites[1].mangaUrl, MIRROR_URL), fetchedUrls)
+        val health = healthStore.read()
+        assertEquals(
+            "chi non è stato interrogato non ha fallito",
+            setOf(BERSERK_KEY, VAGABOND_KEY),
+            health.filterValues { it.consecutiveFailures > 0 }.keys,
+        )
+    }
+
+    @Test
+    fun `chi è stato saltato conserva i fallimenti che aveva e passa per primo al giro dopo`() = runBlocking {
+        val favorites = (1..3).map { favorite(it, "Serie $it") }
+        healthStore.write(mapOf(VINLAND_KEY to FavoriteSourceHealth(consecutiveFailures = 2)))
+        run(favorites) { throw SocketTimeoutException("timeout") }
+        assertEquals(2, healthStore.read()[VINLAND_KEY]?.consecutiveFailures)
+
+        nextRound()
+        run(favorites) { details(it, latest = "10") }
+
+        assertEquals(listOf(favorites[2], favorites[0], favorites[1]).map { it.mangaUrl }, fetchedUrls)
+    }
+
+    @Test
+    fun `timeout isolati non condannano la fonte`() = runBlocking {
+        val favorites = (1..5).map { favorite(it, "Serie $it") }
+
+        run(favorites) { binding ->
+            // Uno sì e uno no: ogni risposta buona riparte da zero.
+            if (fetchedUrls.size % 2 == 1) throw SocketTimeoutException("timeout")
+            details(binding, latest = "10")
+        }
+
+        assertEquals(favorites.map { it.mangaUrl }, fetchedUrls)
+    }
+
+    @Test
+    fun `una fonte già in cooldown si sonda una volta sola se è ancora giù`() = runBlocking {
+        val favorites = (1..4).map { favorite(it, "Serie $it") }
+
+        run(favorites, unavailableSourceIds = setOf(MangaSourceIds.MANGAPILL)) {
+            throw SocketTimeoutException("timeout")
+        }
+
+        assertEquals(listOf(favorites[0].mangaUrl), fetchedUrls)
+    }
+
+    @Test
+    fun `un 404 tra due timeout dice che il sito risponde e riparte da zero`() = runBlocking {
+        val favorites = (1..4).map { favorite(it, "Serie $it") }
+
+        run(favorites) { binding ->
+            if (fetchedUrls.size == 2) throw IOException("HTTP 404 su ${binding.mangaUrl}")
+            throw SocketTimeoutException("timeout")
+        }
+
+        assertEquals(favorites.map { it.mangaUrl }, fetchedUrls)
+    }
+
+    @Test
+    fun `404 ed errori di parsing non condannano la fonte`() = runBlocking {
+        val favorites = (1..6).map { favorite(it, "Serie $it") }
+
+        run(favorites) { binding ->
+            if (fetchedUrls.size <= 3) throw IOException("HTTP 404 su ${binding.mangaUrl}")
+            throw IllegalStateException("pagina inattesa")
+        }
+
+        assertEquals(favorites.map { it.mangaUrl }, fetchedUrls)
+        assertEquals(6, healthStore.read().count { it.value.consecutiveFailures == 1 })
+    }
+
+    @Test
+    fun `con ogni giro interrotto a metà tutti i preferiti arrivano al loro turno`() {
+        val favorites = (1..4).map { favorite(it, "Serie $it") }
+
+        // Ogni giro regge un solo preferito, che fallisce, e viene fermato durante il secondo.
+        repeat(2) {
+            nextRound()
+            runInterrupted(favorites) { binding ->
+                if (fetchedUrls.size == 2) throw CancellationException("worker fermato")
+                throw IOException("HTTP 404 su ${binding.mangaUrl}")
+            }
+            assertEquals(favorites.drop(it * 2).take(2).map { favorite -> favorite.mangaUrl }, fetchedUrls)
+        }
+    }
+
+    @Test
+    fun `un preferito che fa sempre fermare il worker non tiene fuori gli altri`() {
+        val favorites = (1..3).map { favorite(it, "Serie $it") }
+        runInterrupted(favorites) { throw CancellationException("worker fermato") }
+
+        nextRound()
+        runInterrupted(favorites) { binding ->
+            if (binding.mangaUrl == favorites[0].mangaUrl) throw CancellationException("worker fermato")
+            details(binding, latest = "10")
+        }
+
+        assertEquals(listOf(favorites[1], favorites[2], favorites[0]).map { it.mangaUrl }, fetchedUrls)
+    }
+
+    @Test
+    fun `l'ordine dei preferiti salvati non cambia anche se il giro ne segue un altro`() = runBlocking {
+        val favorites = (1..3).map { favorite(it, "Serie $it") }
+        favoritesStore.persist(favorites)
+        linkWithMirror(VINLAND_KEY, favorites[2])
+        run(favorites.take(2)) { details(it, latest = "10") }
+
+        nextRound()
+        // Il cambio di mirror fa riscrivere la lista: è lì che l'ordine potrebbe perdersi.
+        run(favorites) { binding ->
+            if (binding.mangaUrl == favorites[2].mangaUrl) throw IOException("sito giù")
+            details(binding, latest = "10")
+        }
+
+        assertEquals(
+            listOf(favorites[2].mangaUrl, MIRROR_URL, favorites[0].mangaUrl, favorites[1].mangaUrl),
+            fetchedUrls,
+        )
+        assertEquals(favorites.map { it.seriesKey }, favoritesStore.read().map { it.seriesKey })
+        assertEquals(MIRROR_URL, favoritesStore.read().last().mangaUrl)
+    }
+
+    @Test
+    fun `la prima baseline dopo un giro fallito non notifica`() = runBlocking {
+        val berserk = favorite(1, "Berserk")
+        run(listOf(berserk)) { throw SocketTimeoutException("timeout") }
+
+        nextRound()
+        run(listOf(berserk)) { details(it, latest = "380") }
+
+        assertEquals("380", updatesStore.read()[BERSERK_KEY]?.latestChapterNumber)
+        assertTrue(notified.isEmpty())
+        assertTrue(feedStore.read().isEmpty())
+    }
+
+    private fun nextRound() {
+        clock += 60_000L
+        fetchedUrls.clear()
+    }
+
+    private fun runInterrupted(
+        favorites: List<FavoriteManga>,
+        fetch: suspend (SeriesSourceBinding) -> MangaDetails,
+    ) {
+        assertThrows(CancellationException::class.java) { runBlocking { run(favorites, fetch = fetch) } }
+    }
+
     private suspend fun run(
         favorites: List<FavoriteManga>,
         adultKeys: Set<String> = emptySet(),
         disabledSourceIds: Set<String> = emptySet(),
+        unavailableSourceIds: Set<String> = emptySet(),
         fetch: suspend (SeriesSourceBinding) -> MangaDetails,
     ) = FavoriteUpdatesRun(
         favoritesStore = favoritesStore,
@@ -302,14 +490,16 @@ class FavoriteUpdatesRunTest {
         seriesLinksStore = seriesLinksStore,
         healthStore = healthStore,
         disabledSourceIds = disabledSourceIds,
+        unavailableSourceIds = unavailableSourceIds,
         adultKeys = adultKeys,
         fetchDetails = { binding ->
             fetchedSourceIds += binding.sourceId
+            fetchedUrls += binding.mangaUrl
             fetch(binding)
         },
         notifyNewChapter = { favorite, key, label -> notified += Triple(favorite, key, label) },
         notifySummary = { summaries += it },
-        now = { NOW },
+        now = { clock },
     ).run(favorites)
 
     private fun seen(

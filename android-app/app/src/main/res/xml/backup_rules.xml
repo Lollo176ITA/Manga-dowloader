@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- API 26-30: stessa esclusione di data_extraction_rules.xml. -->
+<!--
+  API 26-30: stesse esclusioni di data_extraction_rules.xml. Qui non si distingue tra cloud e
+  passaggio diretto, quindi i capitoli scaricati restano fuori da entrambi.
+-->
 <full-backup-content>
     <exclude domain="sharedpref" path="anilist_account_prefs.xml" />
+    <exclude domain="external" path="." />
 </full-backup-content>

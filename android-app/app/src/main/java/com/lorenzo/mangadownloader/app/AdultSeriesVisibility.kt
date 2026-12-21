@@ -11,13 +11,6 @@ import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
  * completo e da lì riscrive i preferiti su disco, quindi filtrarlo li cancellerebbe. Pure.
  */
 
-/**
- * Detto all'accensione del filtro: il registro copre ciò che è stato segnalato da una fonte, da
- * AniList o dal titolo, quindi una serie salvata in passato e sconosciuta ad AniList sfugge.
- */
-const val ADULT_FILTER_ENABLED_NOTICE =
-    "Filtro adulti attivo. Alcune serie già salvate potrebbero restare visibili se non sono su AniList"
-
 /** Il registro da applicare: vuoto (non nasconde nulla) se il filtro è spento. */
 fun MangaUiState.activeAdultKeys(): Set<String> =
     if (settings.hidesAdultContent()) adultSeriesKeys else emptySet()

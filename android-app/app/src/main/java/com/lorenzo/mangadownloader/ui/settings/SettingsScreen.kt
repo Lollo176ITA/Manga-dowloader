@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.settings
 
+import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,14 +33,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.app.AppLanguage
 import com.lorenzo.mangadownloader.app.AppSettings
 import com.lorenzo.mangadownloader.app.DEFAULT_READER_PAGE_SPACING_DP
 import com.lorenzo.mangadownloader.app.SettingsCategory
+import com.lorenzo.mangadownloader.app.canChooseAppLanguage
+import com.lorenzo.mangadownloader.app.currentAppLanguage
+import com.lorenzo.mangadownloader.app.readableRemoteMessage
+import com.lorenzo.mangadownloader.app.setAppLanguage
 import com.lorenzo.mangadownloader.data.model.ReadingMode
 import com.lorenzo.mangadownloader.data.model.ThemeMode
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
@@ -118,7 +126,18 @@ fun SettingsScreen(
     }
     val maintenance = remember { RemoteSourceConfig.current.maintenance }
     val sourceWarning = { id: String ->
-        maintenance[id]?.let { "In manutenzione: $it" } ?: unreachable[id]
+        maintenance[id]?.let { message ->
+            readableRemoteMessage(message, resources)
+                ?.let { resources.getString(R.string.settings_source_maintenance_warning, it) }
+                ?: resources.getString(R.string.error_maintenance)
+        } ?: unreachable[id]
+    }
+
+    // La lingua salvata vive nel sistema (Android 13+): la copia locale tiene il segmento
+    // aggiornato anche quando il cambio non ricrea l'activity.
+    val context = LocalContext.current
+    var appLanguage by remember(context) {
+        mutableStateOf(if (canChooseAppLanguage()) currentAppLanguage(context) else AppLanguage.SYSTEM)
     }
 
     val highlightTarget = remember(highlight) { highlight?.let { SettingsHighlight(it, onHighlightShown) } }
@@ -139,7 +158,7 @@ fun SettingsScreen(
 
             SettingsCategory.APPEARANCE -> SettingsCard {
                 choiceItem(
-                    title = "Tema",
+                    title = resources.getString(R.string.settings_theme),
                     options = listOf(ThemeMode.AUTO, ThemeMode.LIGHT, ThemeMode.DARK),
                     selected = settings.themeMode,
                     label = { stringResource(it.labelRes) },
@@ -152,36 +171,48 @@ fun SettingsScreen(
                     },
                     onSelect = onSelectThemeMode,
                 )
+                if (canChooseAppLanguage()) {
+                    choiceItem(
+                        title = resources.getString(R.string.settings_language),
+                        options = AppLanguage.entries,
+                        selected = appLanguage,
+                        label = { stringResource(it.optionRes) },
+                        onSelect = { language ->
+                            appLanguage = language
+                            setAppLanguage(context, language)
+                        },
+                    )
+                }
                 // Il tema li usa solo da Android 12: prima l'interruttore non farebbe nulla.
                 if (DynamicColorSupported) {
                     switchItem(
-                        title = "Colori dinamici",
-                        description = "Usa i colori dello sfondo del telefono",
+                        title = resources.getString(R.string.settings_dynamic_color),
+                        description = resources.getString(R.string.settings_dynamic_color_desc),
                         checked = settings.useDynamicColor,
                         onCheckedChange = onToggleDynamicColor,
                     )
                 }
                 choiceItem(
-                    title = "Dimensione delle card",
+                    title = resources.getString(R.string.settings_card_density),
                     options = CardDensity.entries,
                     selected = settings.cardDensity,
                     label = { stringResource(it.labelRes) },
                     onSelect = onSelectCardDensity,
                 )
                 choiceItem(
-                    title = "Animazioni",
+                    title = resources.getString(R.string.settings_animations),
                     options = AnimationLevel.entries,
                     selected = settings.animationLevel,
                     label = { stringResource(it.labelRes) },
                     onSelect = onSelectAnimationLevel,
                     footer = when (settings.animationLevel) {
-                        AnimationLevel.FULL -> "Se su Android hai attivato \"Rimuovi animazioni\", vale quella."
-                        AnimationLevel.REDUCED -> "Movimenti senza rimbalzo, capitoli e immagini senza scivolamenti né dissolvenze."
-                        AnimationLevel.NONE -> "Tutto istantaneo: tab, capitoli e menu cambiano di colpo, i caricamenti restano fermi."
+                        AnimationLevel.FULL -> resources.getString(R.string.settings_animations_full_footer)
+                        AnimationLevel.REDUCED -> resources.getString(R.string.settings_animations_reduced_footer)
+                        AnimationLevel.NONE -> resources.getString(R.string.settings_animations_none_footer)
                     },
                 )
                 switchItem(
-                    title = "Mostra la tab Home",
+                    title = resources.getString(R.string.settings_show_home_tab),
                     checked = settings.showHomeTab,
                     onCheckedChange = onToggleShowHomeTab,
                 )
@@ -190,57 +221,53 @@ fun SettingsScreen(
 
             SettingsCategory.READING -> SettingsCard {
                 choiceItem(
-                    title = "Modalità di lettura",
+                    title = resources.getString(R.string.settings_reading_mode),
                     options = ReadingMode.entries,
                     selected = settings.readingMode,
                     label = { stringResource(it.shortLabelRes) },
                     onSelect = onSelectReadingMode,
-                    footer = "Vale per i nuovi manga. Nel lettore la cambi per la singola serie.",
+                    footer = resources.getString(R.string.settings_reading_mode_footer),
                 )
                 // Subito sotto la modalità perché è da quella che dipende l'ordine delle due
                 // metà: nella modalità occidentale si legge prima la sinistra, altrove la destra.
                 choiceItem(
-                    title = "Pagine doppie",
+                    title = resources.getString(R.string.settings_double_pages),
                     options = SpreadPageMode.entries,
                     selected = settings.spreadPageMode,
                     label = { stringResource(it.shortLabelRes) },
                     onSelect = onSelectSpreadPageMode,
                     footer = when (settings.spreadPageMode) {
-                        SpreadPageMode.FIT ->
-                            "Le facciate affiancate restano in un'unica immagine, rimpicciolita per starci."
-                        SpreadPageMode.SPLIT ->
-                            "Le facciate affiancate diventano due pagine, nell'ordine di lettura giusto."
-                        SpreadPageMode.ROTATE ->
-                            "Le facciate affiancate vengono ruotate: si leggono girando il telefono, " +
-                                "che resta bloccato in verticale."
+                        SpreadPageMode.FIT -> resources.getString(R.string.settings_spread_fit_footer)
+                        SpreadPageMode.SPLIT -> resources.getString(R.string.settings_spread_split_footer)
+                        SpreadPageMode.ROTATE -> resources.getString(R.string.settings_spread_rotate_footer)
                     },
                 )
                 choiceItem(
-                    title = "Spazio tra le pagine",
+                    title = resources.getString(R.string.settings_page_spacing),
                     options = PageSpacingLabels.keys.toList(),
                     selected = settings.readerPageSpacingDp,
-                    label = { PageSpacingLabels.getValue(it) },
+                    label = { stringResource(PageSpacingLabels.getValue(it)) },
                     onSelect = onSelectReaderPageSpacing,
                 )
                 switchItem(
-                    title = "Doppio tap per zoomare",
+                    title = resources.getString(R.string.settings_double_tap_zoom),
                     checked = settings.doubleTapZoomEnabled,
                     onCheckedChange = onToggleDoubleTapZoom,
                 )
                 switchItem(
-                    title = "Luminosità lettore",
-                    description = "Mostra nel lettore lo slider per scurire le pagine",
+                    title = resources.getString(R.string.settings_reader_brightness),
+                    description = resources.getString(R.string.settings_reader_brightness_desc),
                     checked = settings.readerBrightnessEnabled,
                     onCheckedChange = onToggleReaderBrightness,
                 )
                 switchItem(
-                    title = "Mantieni schermo acceso",
+                    title = resources.getString(R.string.settings_keep_screen_on),
                     checked = settings.keepScreenOnEnabled,
                     onCheckedChange = onToggleKeepScreenOn,
                 )
                 switchItem(
-                    title = "Rotazione schermo",
-                    description = "Permetti la rotazione in orizzontale",
+                    title = resources.getString(R.string.settings_screen_rotation),
+                    description = resources.getString(R.string.settings_screen_rotation_desc),
                     checked = settings.allowLandscapeRotation,
                     onCheckedChange = onToggleAllowLandscapeRotation,
                 )
@@ -250,47 +277,54 @@ fun SettingsScreen(
             // salta e si vede cosa si sblocca accendendo l'interruttore sopra.
             SettingsCategory.DOWNLOADS -> SettingsCard {
                 switchItem(
-                    title = "Scarica solo in Wi-Fi",
-                    description = "Con i dati mobili i nuovi download restano in coda finché non trovi una rete Wi-Fi",
+                    title = resources.getString(R.string.settings_wifi_only),
+                    description = resources.getString(R.string.settings_wifi_only_desc),
                     checked = settings.downloadOnlyOnWifi,
                     onCheckedChange = onToggleDownloadOnlyOnWifi,
                 )
                 switchItem(
-                    title = "Auto-download",
-                    description = "Scarica i nuovi capitoli quando ti avvicini alla fine",
+                    title = resources.getString(R.string.settings_auto_download),
+                    description = resources.getString(R.string.settings_auto_download_desc),
                     checked = settings.autoDownloadEnabled,
                     onCheckedChange = onToggleAutoDownload,
                 )
                 stepperItem(
-                    title = "Scarica quando ne mancano",
+                    title = resources.getString(R.string.settings_auto_download_trigger),
                     value = settings.autoDownloadTriggerChapters,
                     onValueChange = onTriggerChange,
                     min = 1,
                     enabled = settings.autoDownloadEnabled,
                 )
                 stepperItem(
-                    title = "Capitoli per volta",
+                    title = resources.getString(R.string.settings_auto_download_batch),
                     value = settings.autoDownloadBatchSize,
                     onValueChange = onBatchChange,
                     min = 1,
                     enabled = settings.autoDownloadEnabled,
                 )
                 switchItem(
-                    title = "Pulizia intelligente",
-                    description = "Elimina i capitoli letti, tenendone solo alcuni prima di quello in lettura",
+                    title = resources.getString(R.string.settings_smart_cleanup),
+                    description = resources.getString(R.string.settings_smart_cleanup_desc),
                     checked = settings.smartCleanupEnabled,
                     onCheckedChange = onToggleSmartCleanup,
                 )
                 stepperItem(
-                    title = "Capitoli letti da tenere",
+                    title = resources.getString(R.string.settings_smart_cleanup_keep),
                     value = settings.smartCleanupKeepPreviousChapters,
                     onValueChange = onSmartCleanupKeepChange,
                     min = 0,
                     enabled = settings.smartCleanupEnabled,
                 )
                 navItem(
-                    title = "Gestisci memoria",
-                    description = "${seriesCountLabel(downloadedSeriesCount)} · vedi e libera spazio",
+                    title = resources.getString(R.string.settings_manage_storage),
+                    description = resources.getString(
+                        R.string.settings_manage_storage_desc,
+                        resources.getQuantityString(
+                            R.plurals.settings_downloaded_manga,
+                            downloadedSeriesCount,
+                            downloadedSeriesCount,
+                        ),
+                    ),
                     onClick = onOpenStorageManager,
                 )
             }
@@ -302,7 +336,7 @@ fun SettingsScreen(
                 MangaSourceCatalog.descriptors.forEach { descriptor ->
                     switchItem(
                         title = descriptor.displayName,
-                        description = "Lingua: ${descriptor.language.displayName}",
+                        description = resources.getString(R.string.settings_source_language, descriptor.language.displayName),
                         warning = sourceWarning(descriptor.id),
                         checked = descriptor.id !in settings.disabledSourceIds,
                         onCheckedChange = { enabled -> onSetSourceEnabled(descriptor.id, enabled) },
@@ -312,6 +346,7 @@ fun SettingsScreen(
 
             SettingsCategory.ACCOUNT -> SettingsCard {
                 aniListAccountItem(
+                    title = resources.getString(R.string.settings_anilist_account),
                     viewerName = aniListViewerName,
                     isConnecting = isAniListConnecting,
                     onConnect = onConnectAniList,
@@ -321,26 +356,25 @@ fun SettingsScreen(
                 // ma accese, sembrava che sincronizzassero qualcosa.
                 if (aniListViewerName != null) {
                     switchItem(
-                        title = "Sincronizza lettura",
-                        description = "A fine capitolo aggiorna stato e progresso su AniList",
+                        title = resources.getString(R.string.settings_anilist_sync_reading),
+                        description = resources.getString(R.string.settings_anilist_sync_reading_desc),
                         checked = settings.aniListSyncEnabled,
                         onCheckedChange = onToggleAniListSync,
                     )
                     switchItem(
-                        title = "Sincronizza preferiti",
-                        description = "Unisce i preferiti dell'app e di AniList, senza rimuovere nulla",
+                        title = resources.getString(R.string.settings_anilist_sync_favorites),
+                        description = resources.getString(R.string.settings_anilist_sync_favorites_desc),
                         checked = settings.aniListFavoritesSyncEnabled,
                         onCheckedChange = onToggleAniListFavoritesSync,
                     )
                 }
                 switchItem(
-                    title = "Notifiche preferiti",
-                    description = "Avvisa quando esce un nuovo capitolo",
+                    title = resources.getString(R.string.settings_favorite_notifications),
+                    description = resources.getString(R.string.settings_favorite_notifications_desc),
                     // Permesso revocato a posteriori dalle impostazioni di sistema: senza
                     // l'avviso il toggle ON sarebbe un fallimento silenzioso.
                     warning = if (settings.favoriteNewChapterNotificationsEnabled && !notificationsPermissionGranted) {
-                        "Permesso notifiche disattivato: non riceverai avvisi. " +
-                            "Riattivalo dalle impostazioni di sistema."
+                        resources.getString(R.string.settings_favorite_notifications_warning)
                     } else {
                         null
                     },
@@ -348,8 +382,8 @@ fun SettingsScreen(
                     onCheckedChange = onToggleFavoriteNotifications,
                 )
                 navItem(
-                    title = "Backup e ripristino",
-                    description = "Esporta o importa preferiti e impostazioni in un file",
+                    title = resources.getString(R.string.settings_backup_restore),
+                    description = resources.getString(R.string.settings_backup_restore_desc),
                     onClick = onOpenBackup,
                 )
             }
@@ -359,38 +393,37 @@ fun SettingsScreen(
                 // Col controllo genitori il filtro è imposto: la riga resta visibile (si
                 // capisce che è attivo) ma non si tocca, si spegne solo col PIN.
                 switchItem(
-                    title = "Nascondi manga per adulti",
+                    title = resources.getString(R.string.settings_hide_adult),
                     description = if (parental) {
-                        "Sempre attivo con il controllo genitori"
+                        resources.getString(R.string.settings_hide_adult_forced_desc)
                     } else {
-                        "Nasconde i titoli per adulti ed ecchi, secondo le fonti e AniList"
+                        resources.getString(R.string.settings_hide_adult_desc)
                     },
                     checked = settings.hideAdultContent || parental,
                     onCheckedChange = onToggleHideAdultContent,
                     enabled = !parental,
                 )
                 switchItem(
-                    title = "Controllo genitori",
-                    description = "Blocca ricerca e contenuti per adulti con un PIN",
+                    title = resources.getString(R.string.settings_parental_control),
+                    description = resources.getString(R.string.settings_parental_control_desc),
                     checked = parental,
                     onCheckedChange = onToggleParentalControl,
                 )
                 switchItem(
-                    title = "Consenti la ricerca filtrata",
-                    description = "Cerca si apre senza PIN, i titoli per adulti restano nascosti",
+                    title = resources.getString(R.string.settings_filtered_search),
+                    description = resources.getString(R.string.settings_filtered_search_desc),
                     checked = parental && settings.parentalAllowFilteredSearch,
                     onCheckedChange = onToggleParentalFilteredSearch,
                     enabled = parental,
                 )
-                navItem(title = "Cambia PIN", onClick = onRequestChangeParentalPin, enabled = parental)
+                navItem(title = resources.getString(R.string.settings_change_pin), onClick = onRequestChangeParentalPin, enabled = parental)
                 if (isBiometricAvailable) {
                     // Il telefono accetta qualsiasi impronta registrata: su quello di un
                     // ragazzo c'è quasi sempre anche la sua.
                     switchItem(
-                        title = "Sblocco biometrico",
-                        description = "Usa l'impronta o il volto per sbloccare",
-                        warning = "Attivalo solo se sul telefono ci sono unicamente le tue " +
-                            "impronte e il tuo volto: il sistema accetta chiunque sia registrato.",
+                        title = resources.getString(R.string.settings_biometric),
+                        description = resources.getString(R.string.settings_biometric_desc),
+                        warning = resources.getString(R.string.settings_biometric_warning),
                         checked = settings.parentalBiometricEnabled,
                         onCheckedChange = onToggleParentalBiometric,
                         enabled = parental,
@@ -401,14 +434,14 @@ fun SettingsScreen(
             SettingsCategory.LABS -> SettingsCard {
                 val labs = settings.labsEnabled
                 switchItem(
-                    title = "Abilita funzioni sperimentali",
-                    description = "Opzioni in fase di test, potrebbero non funzionare",
+                    title = resources.getString(R.string.settings_enable_labs),
+                    description = resources.getString(R.string.settings_enable_labs_desc),
                     checked = labs,
                     onCheckedChange = onToggleLabs,
                 )
                 switchItem(
-                    title = "Scarica aggiornamenti di sviluppo",
-                    description = "Ricevi le versioni preview (dev) dell'app",
+                    title = resources.getString(R.string.settings_dev_updates),
+                    description = resources.getString(R.string.settings_dev_updates_desc),
                     checked = settings.downloadDevUpdates,
                     onCheckedChange = onToggleDownloadDevUpdates,
                     enabled = labs,
@@ -416,18 +449,18 @@ fun SettingsScreen(
             }
 
             SettingsCategory.INFO -> SettingsCard {
-                navItem(title = "Versione", description = "MangApp $appVersion", onClick = null)
+                navItem(title = resources.getString(R.string.settings_version), description = "MangApp $appVersion", onClick = null)
                 navItem(
-                    title = "Novità",
-                    description = "Scopri cosa è cambiato nelle ultime versioni",
+                    title = resources.getString(R.string.settings_changelog),
+                    description = resources.getString(R.string.settings_changelog_desc),
                     onClick = onOpenChangelog,
                 )
                 navItem(
-                    title = "Aiutaci a migliorare",
-                    description = "Segnala un bug o proponi una funzionalità, con foto o vocale",
+                    title = resources.getString(R.string.settings_report),
+                    description = resources.getString(R.string.settings_report_desc),
                     onClick = onOpenReportProblem,
                 )
-                navItem(title = "Rivedi il tutorial", onClick = onRestartTutorial)
+                navItem(title = resources.getString(R.string.settings_restart_tutorial), onClick = onRestartTutorial)
             }
         }
     }
@@ -464,15 +497,16 @@ private fun SettingsRoot(
     appVersion: String,
     onOpenCategory: (SettingsCategory, highlight: String?) -> Unit,
 ) {
+    val resources = LocalResources.current
     var query by rememberSaveable { mutableStateOf("") }
     SettingsSearchField(query = query, onQueryChange = { query = it })
 
     val trimmed = query.trim()
     if (trimmed.isNotEmpty()) {
-        val results = settingsSearchIndex().filter { it.matches(trimmed) }
+        val results = settingsSearchIndex(resources).filter { it.matches(trimmed) }
         if (results.isEmpty()) {
             Text(
-                text = "Nessuna impostazione per \"$trimmed\"",
+                text = stringResource(R.string.settings_search_empty, trimmed),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -498,7 +532,6 @@ private fun SettingsRoot(
         return
     }
 
-    val resources = LocalResources.current
     val entry = { category: SettingsCategory, summary: String ->
         SettingsEntry(
             title = resources.getString(category.titleRes),
@@ -514,16 +547,33 @@ private fun SettingsRoot(
         listOf(
             entry(
                 SettingsCategory.APPEARANCE,
-                "Tema ${settings.themeMode.summaryLabel} · card ${settings.cardDensity.summaryLabel}",
+                stringResource(
+                    R.string.settings_summary_join,
+                    stringResource(settings.themeMode.summaryRes),
+                    stringResource(settings.cardDensity.summaryRes),
+                ),
             ),
             entry(
                 SettingsCategory.READING,
-                "${stringResource(settings.readingMode.shortLabelRes)} · pagine doppie ${settings.spreadPageMode.summaryLabel}",
+                stringResource(
+                    R.string.settings_summary_join,
+                    stringResource(settings.readingMode.shortLabelRes),
+                    stringResource(settings.spreadPageMode.summaryRes),
+                ),
             ),
             entry(
                 SettingsCategory.DOWNLOADS,
-                "Auto-download ${onOff(settings.autoDownloadEnabled)} · " +
-                    seriesCountLabel(downloadedSeriesCount, short = true),
+                stringResource(
+                    R.string.settings_summary_join,
+                    stringResource(
+                        if (settings.autoDownloadEnabled) {
+                            R.string.settings_summary_auto_download_on
+                        } else {
+                            R.string.settings_summary_auto_download_off
+                        },
+                    ),
+                    stringResource(R.string.settings_manga_count, downloadedSeriesCount),
+                ),
             ),
         ),
     )
@@ -533,11 +583,22 @@ private fun SettingsRoot(
             SettingsEntry(
                 title = stringResource(SettingsCategory.SOURCES.titleRes),
                 summary = when (sourceIssues.size) {
-                    0 -> "$activeSources attive su $totalSources"
+                    0 -> stringResource(R.string.settings_summary_sources_active, activeSources, totalSources)
                     1 -> sourceIssues.single().let { (name, maintenance) ->
-                        if (maintenance) "$name in manutenzione" else "$name non risponde"
+                        stringResource(
+                            if (maintenance) {
+                                R.string.settings_summary_source_maintenance
+                            } else {
+                                R.string.settings_summary_source_down
+                            },
+                            name,
+                        )
                     }
-                    else -> "${sourceIssues.size} fonti non disponibili"
+                    else -> pluralStringResource(
+                        R.plurals.settings_summary_sources_unavailable,
+                        sourceIssues.size,
+                        sourceIssues.size,
+                    )
                 },
                 icon = SettingsCategory.SOURCES.icon,
                 isWarning = sourceIssues.isNotEmpty(),
@@ -546,17 +607,17 @@ private fun SettingsRoot(
             entry(
                 SettingsCategory.ACCOUNT,
                 when {
-                    isAniListConnecting -> "Collegamento ad AniList…"
-                    aniListViewerName != null -> "Connesso come $aniListViewerName"
-                    else -> "AniList non collegato"
+                    isAniListConnecting -> stringResource(R.string.settings_summary_anilist_connecting)
+                    aniListViewerName != null -> stringResource(R.string.settings_connected_as, aniListViewerName)
+                    else -> stringResource(R.string.settings_summary_anilist_disconnected)
                 },
             ),
             entry(
                 SettingsCategory.PRIVACY,
                 when {
-                    settings.parentalControlEnabled -> "Controllo genitori attivo"
-                    settings.hideAdultContent -> "Manga per adulti nascosti"
-                    else -> "Controllo genitori spento"
+                    settings.parentalControlEnabled -> stringResource(R.string.settings_summary_parental_on)
+                    settings.hideAdultContent -> stringResource(R.string.settings_summary_adult_hidden)
+                    else -> stringResource(R.string.settings_summary_parental_off)
                 },
             ),
         ),
@@ -565,51 +626,45 @@ private fun SettingsRoot(
         listOf(
             entry(
                 SettingsCategory.LABS,
-                "Funzioni sperimentali ${onOffFem(settings.labsEnabled, plural = true)}",
+                stringResource(
+                    if (settings.labsEnabled) R.string.settings_summary_labs_on else R.string.settings_summary_labs_off,
+                ),
             ),
             entry(SettingsCategory.INFO, "MangApp $appVersion"),
         ),
     )
 }
 
-private fun onOff(on: Boolean) = if (on) "attivo" else "spento"
-
-private fun onOffFem(on: Boolean, plural: Boolean = false) = when {
-    on && plural -> "attive"
-    on -> "attiva"
-    plural -> "spente"
-    else -> "spenta"
-}
-
-private fun seriesCountLabel(count: Int, short: Boolean = false) = when {
-    short -> "$count manga"
-    count == 1 -> "1 manga scaricato"
-    else -> "$count manga scaricati"
-}
-
 /** I colori dinamici esistono da Android 12: sotto, la voce non si mostra né si cerca. */
 private val DynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-private val CardDensity.summaryLabel: String
+private val CardDensity.summaryRes: Int
     get() = when (this) {
-        CardDensity.COMPACT -> "compatte"
-        CardDensity.NORMAL -> "normali"
-        CardDensity.LARGE -> "grandi"
+        CardDensity.COMPACT -> R.string.settings_summary_cards_compact
+        CardDensity.NORMAL -> R.string.settings_summary_cards_normal
+        CardDensity.LARGE -> R.string.settings_summary_cards_large
     }
 
-private val SpreadPageMode.summaryLabel: String
+private val SpreadPageMode.summaryRes: Int
     get() = when (this) {
-        SpreadPageMode.FIT -> "adattate"
-        SpreadPageMode.SPLIT -> "divise"
-        SpreadPageMode.ROTATE -> "ruotate"
+        SpreadPageMode.FIT -> R.string.settings_summary_spreads_fit
+        SpreadPageMode.SPLIT -> R.string.settings_summary_spreads_split
+        SpreadPageMode.ROTATE -> R.string.settings_summary_spreads_rotate
     }
 
 private val PageSpacingLabels = mapOf(
-    0 to "Zero",
-    4 to "Poco",
-    DEFAULT_READER_PAGE_SPACING_DP to "Medio",
-    16 to "Tanto",
+    0 to R.string.settings_page_spacing_zero,
+    4 to R.string.settings_page_spacing_small,
+    DEFAULT_READER_PAGE_SPACING_DP to R.string.settings_page_spacing_medium,
+    16 to R.string.settings_page_spacing_large,
 )
+
+private val AppLanguage.optionRes: Int
+    get() = when (this) {
+        AppLanguage.SYSTEM -> R.string.settings_language_system
+        AppLanguage.ITALIAN -> R.string.settings_language_italian
+        AppLanguage.ENGLISH -> R.string.settings_language_english
+    }
 
 private val ThemeMode.labelRes: Int
     get() = when (this) {
@@ -618,11 +673,11 @@ private val ThemeMode.labelRes: Int
         ThemeMode.DARK -> R.string.enum_theme_dark
     }
 
-private val ThemeMode.summaryLabel: String
+private val ThemeMode.summaryRes: Int
     get() = when (this) {
-        ThemeMode.AUTO -> "automatico"
-        ThemeMode.LIGHT -> "chiaro"
-        ThemeMode.DARK -> "scuro"
+        ThemeMode.AUTO -> R.string.settings_summary_theme_auto
+        ThemeMode.LIGHT -> R.string.settings_summary_theme_light
+        ThemeMode.DARK -> R.string.settings_summary_theme_dark
     }
 
 private val SettingsCategory.icon
@@ -655,40 +710,225 @@ private class SearchItem(
  * Indice della ricerca: le voci di ogni sotto-pagina. Va tenuto allineato a mano quando si
  * aggiunge una voce (le pagine sono codice, non dati: non si possono enumerare).
  */
-private fun settingsSearchIndex(): List<SearchItem> = buildList {
-    add(SearchItem("Tema", SettingsCategory.APPEARANCE, "chiaro scuro dark"))
-    if (DynamicColorSupported) add(SearchItem("Colori dinamici", SettingsCategory.APPEARANCE, "material you sfondo"))
-    add(SearchItem("Dimensione delle card", SettingsCategory.APPEARANCE, "densità compatta grande"))
-    add(SearchItem("Animazioni", SettingsCategory.APPEARANCE, "movimento rimbalzo"))
-    add(SearchItem("Mostra la tab Home", SettingsCategory.APPEARANCE))
-    add(SearchItem("Widget \"Continua a leggere\"", SettingsCategory.APPEARANCE, target = ReadingWidgetKey))
-    add(SearchItem("Modalità di lettura", SettingsCategory.READING, "verticale pagine manga destra"))
-    add(SearchItem("Pagine doppie", SettingsCategory.READING, "facciate dividi ruota"))
-    add(SearchItem("Spazio tra le pagine", SettingsCategory.READING))
-    add(SearchItem("Doppio tap per zoomare", SettingsCategory.READING, "zoom"))
-    add(SearchItem("Luminosità lettore", SettingsCategory.READING, "scurisci oscura notte"))
-    add(SearchItem("Mantieni schermo acceso", SettingsCategory.READING))
-    add(SearchItem("Rotazione schermo", SettingsCategory.READING, "orizzontale landscape"))
-    add(SearchItem("Scarica solo in Wi-Fi", SettingsCategory.DOWNLOADS, "dati mobili rete"))
-    add(SearchItem("Auto-download", SettingsCategory.DOWNLOADS, "scarica automatico"))
-    add(SearchItem("Pulizia intelligente", SettingsCategory.DOWNLOADS, "elimina capitoli letti"))
-    add(SearchItem("Gestisci memoria", SettingsCategory.DOWNLOADS, "spazio storage"))
-    add(SearchItem("Fonti", SettingsCategory.SOURCES, "siti", target = null))
-    MangaSourceCatalog.descriptors.forEach { add(SearchItem(it.displayName, SettingsCategory.SOURCES, "fonte")) }
-    add(SearchItem("Account AniList", SettingsCategory.ACCOUNT, "collega"))
-    add(SearchItem("Sincronizza lettura", SettingsCategory.ACCOUNT, "anilist sync"))
-    add(SearchItem("Sincronizza preferiti", SettingsCategory.ACCOUNT, "anilist sync"))
-    add(SearchItem("Notifiche preferiti", SettingsCategory.ACCOUNT, "nuovi capitoli avvisi"))
-    add(SearchItem("Backup e ripristino", SettingsCategory.ACCOUNT, "esporta importa"))
-    add(SearchItem("Nascondi manga per adulti", SettingsCategory.PRIVACY, "ecchi"))
-    add(SearchItem("Controllo genitori", SettingsCategory.PRIVACY, "parental pin"))
-    add(SearchItem("Consenti la ricerca filtrata", SettingsCategory.PRIVACY, "cerca senza pin parental"))
-    add(SearchItem("Cambia PIN", SettingsCategory.PRIVACY))
-    add(SearchItem("Sblocco biometrico", SettingsCategory.PRIVACY, "impronta volto"))
-    add(SearchItem("Funzioni sperimentali", SettingsCategory.LABS, "labs", target = "Abilita funzioni sperimentali"))
-    add(SearchItem("Aggiornamenti di sviluppo", SettingsCategory.LABS, "preview dev", target = "Scarica aggiornamenti di sviluppo"))
-    add(SearchItem("Versione", SettingsCategory.INFO))
-    add(SearchItem("Novità", SettingsCategory.INFO, "changelog"))
-    add(SearchItem("Aiutaci a migliorare", SettingsCategory.INFO, "segnala bug feedback"))
-    add(SearchItem("Rivedi il tutorial", SettingsCategory.INFO))
+private fun settingsSearchIndex(resources: Resources): List<SearchItem> = buildList {
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_theme),
+            SettingsCategory.APPEARANCE,
+            resources.getString(R.string.settings_keywords_theme),
+        ),
+    )
+    if (canChooseAppLanguage()) {
+        add(
+            SearchItem(
+                resources.getString(R.string.settings_language),
+                SettingsCategory.APPEARANCE,
+                resources.getString(R.string.settings_keywords_language),
+            ),
+        )
+    }
+    if (DynamicColorSupported) {
+        add(
+            SearchItem(
+                resources.getString(R.string.settings_dynamic_color),
+                SettingsCategory.APPEARANCE,
+                resources.getString(R.string.settings_keywords_dynamic_color),
+            ),
+        )
+    }
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_card_density),
+            SettingsCategory.APPEARANCE,
+            resources.getString(R.string.settings_keywords_card_density),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_animations),
+            SettingsCategory.APPEARANCE,
+            resources.getString(R.string.settings_keywords_animations),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_show_home_tab), SettingsCategory.APPEARANCE))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_widget_title),
+            SettingsCategory.APPEARANCE,
+            target = ReadingWidgetKey,
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_reading_mode),
+            SettingsCategory.READING,
+            resources.getString(R.string.settings_keywords_reading_mode),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_double_pages),
+            SettingsCategory.READING,
+            resources.getString(R.string.settings_keywords_double_pages),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_page_spacing), SettingsCategory.READING))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_double_tap_zoom),
+            SettingsCategory.READING,
+            resources.getString(R.string.settings_keywords_double_tap_zoom),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_reader_brightness),
+            SettingsCategory.READING,
+            resources.getString(R.string.settings_keywords_reader_brightness),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_keep_screen_on), SettingsCategory.READING))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_screen_rotation),
+            SettingsCategory.READING,
+            resources.getString(R.string.settings_keywords_screen_rotation),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_wifi_only),
+            SettingsCategory.DOWNLOADS,
+            resources.getString(R.string.settings_keywords_wifi_only),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_auto_download),
+            SettingsCategory.DOWNLOADS,
+            resources.getString(R.string.settings_keywords_auto_download),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_smart_cleanup),
+            SettingsCategory.DOWNLOADS,
+            resources.getString(R.string.settings_keywords_smart_cleanup),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_manage_storage),
+            SettingsCategory.DOWNLOADS,
+            resources.getString(R.string.settings_keywords_manage_storage),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(SettingsCategory.SOURCES.titleRes),
+            SettingsCategory.SOURCES,
+            resources.getString(R.string.settings_keywords_sources),
+            target = null,
+        ),
+    )
+    val sourceKeywords = resources.getString(R.string.settings_keywords_source_item)
+    MangaSourceCatalog.descriptors.forEach {
+        add(SearchItem(it.displayName, SettingsCategory.SOURCES, sourceKeywords))
+    }
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_anilist_account),
+            SettingsCategory.ACCOUNT,
+            resources.getString(R.string.settings_keywords_anilist_account),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_anilist_sync_reading),
+            SettingsCategory.ACCOUNT,
+            resources.getString(R.string.settings_keywords_anilist_sync),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_anilist_sync_favorites),
+            SettingsCategory.ACCOUNT,
+            resources.getString(R.string.settings_keywords_anilist_sync),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_favorite_notifications),
+            SettingsCategory.ACCOUNT,
+            resources.getString(R.string.settings_keywords_favorite_notifications),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_backup_restore),
+            SettingsCategory.ACCOUNT,
+            resources.getString(R.string.settings_keywords_backup_restore),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_hide_adult),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_hide_adult),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_parental_control),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_parental_control),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_filtered_search),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_filtered_search),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_change_pin), SettingsCategory.PRIVACY))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_biometric),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_biometric),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_search_labs),
+            SettingsCategory.LABS,
+            resources.getString(R.string.settings_keywords_labs),
+            target = resources.getString(R.string.settings_enable_labs),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_search_dev_updates),
+            SettingsCategory.LABS,
+            resources.getString(R.string.settings_keywords_dev_updates),
+            target = resources.getString(R.string.settings_dev_updates),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_version), SettingsCategory.INFO))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_changelog),
+            SettingsCategory.INFO,
+            resources.getString(R.string.settings_keywords_changelog),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_report),
+            SettingsCategory.INFO,
+            resources.getString(R.string.settings_keywords_report),
+        ),
+    )
+    add(SearchItem(resources.getString(R.string.settings_restart_tutorial), SettingsCategory.INFO))
 }

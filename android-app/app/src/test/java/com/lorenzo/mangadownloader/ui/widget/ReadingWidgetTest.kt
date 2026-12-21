@@ -61,7 +61,7 @@ class ReadingWidgetTest {
         val resume = readingWidgetResume(emptyList(), mapOf("streaming:abc" to streamingRead))
 
         assertEquals("Berserk", resume?.seriesTitle)
-        assertEquals("pagina 8 di 40", resume?.widgetPageLabel())
+        assertEquals("pagina 8 di 40", resume?.widgetPageLabel(context.resources))
         assertEquals(0.2f, resume!!.readProgress(), 0.001f)
     }
 

@@ -1,5 +1,8 @@
 package com.lorenzo.mangadownloader.app
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.anilist.AniListAuth
 import com.lorenzo.mangadownloader.data.anilist.AniListAuthException
 import com.lorenzo.mangadownloader.data.anilist.AniListClient
@@ -33,6 +36,7 @@ import kotlinx.coroutines.withContext
 class AniListController(
     private val state: MutableStateFlow<MangaUiState>,
     private val scope: CoroutineScope,
+    private val context: Context,
     private val aniListClient: AniListClient,
     private val aniListStore: AniListStore,
     private val aniListFavoritesSyncStore: AniListFavoritesSyncStore,
@@ -53,6 +57,11 @@ class AniListController(
         state.update(transform)
     }
 
+    private fun text(@StringRes id: Int): String = context.resources.getString(id)
+
+    private fun errorText(exc: Exception, @StringRes fallback: Int): String =
+        userFacingErrorMessage(context.resources, exc, text(fallback), sourceName = "AniList")
+
     /** Avvia il login AniList: ricorda lo `state` monouso e restituisce l'URL da aprire. */
     fun beginLogin(): String {
         val loginState = AniListAuth.newLoginState()
@@ -70,13 +79,13 @@ class AniListController(
         // aperto durante un login vero non deve farlo fallire.
         val pendingState = aniListStore.readPendingLoginState()
         if (pendingState == null || AniListAuth.extractState(fragment) != pendingState) {
-            updateState { copy(errorMessage = "Collegamento AniList non richiesto dall'app: ignorato") }
+            updateState { copy(errorMessage = text(R.string.message_anilist_unsolicited)) }
             return
         }
         aniListStore.clearPendingLoginState()
         val token = AniListAuth.extractAccessToken(fragment)
         if (token == null) {
-            updateState { copy(errorMessage = "Accesso ad AniList annullato o non riuscito") }
+            updateState { copy(errorMessage = text(R.string.message_anilist_cancelled)) }
             return
         }
         updateState { copy(aniList = aniList.copy(isConnecting = true)) }
@@ -87,7 +96,7 @@ class AniListController(
                 updateState {
                     copy(
                         aniList = aniList.copy(viewer = viewer, isConnecting = false),
-                        errorMessage = "AniList collegato come ${viewer.name}",
+                        errorMessage = context.resources.getString(R.string.message_anilist_connected, viewer.name),
                     )
                 }
                 flushPendingSync()
@@ -101,14 +110,14 @@ class AniListController(
                 updateState {
                     copy(
                         aniList = aniList.copy(isConnecting = false),
-                        errorMessage = "AniList ha rifiutato l'accesso: riprova il collegamento",
+                        errorMessage = text(R.string.message_anilist_rejected),
                     )
                 }
             } catch (exc: Exception) {
                 updateState {
                     copy(
                         aniList = aniList.copy(isConnecting = false),
-                        errorMessage = exc.message ?: "Impossibile collegare AniList",
+                        errorMessage = errorText(exc, R.string.message_anilist_connect_failed),
                     )
                 }
             }
@@ -141,7 +150,7 @@ class AniListController(
                     isSavingEntry = false,
                     match = aniList.match?.copy(isLinking = false),
                 ),
-                errorMessage = "Account AniList non collegato: ricollegalo dalle impostazioni",
+                errorMessage = text(R.string.message_anilist_not_connected),
             )
         }
     }
@@ -267,7 +276,7 @@ class AniListController(
                         aniList = aniList.copy(
                             match = aniList.match?.copy(
                                 isLoading = false,
-                                errorMessage = exc.message ?: "Ricerca su AniList non riuscita",
+                                errorMessage = errorText(exc, R.string.message_anilist_search_failed),
                             ),
                         ),
                     )
@@ -323,7 +332,7 @@ class AniListController(
                         aniList = aniList.copy(
                             match = aniList.match?.copy(
                                 isLinking = false,
-                                errorMessage = exc.message ?: "Collegamento non riuscito",
+                                errorMessage = errorText(exc, R.string.message_anilist_link_failed),
                             ),
                         ),
                     )
@@ -416,7 +425,7 @@ class AniListController(
                 updateState {
                     copy(
                         aniList = aniList.copy(isSavingEntry = false),
-                        errorMessage = exc.message ?: "Salvataggio su AniList non riuscito",
+                        errorMessage = errorText(exc, R.string.message_anilist_save_failed),
                     )
                 }
             }
@@ -551,7 +560,7 @@ class AniListController(
                     trackerKey = null,
                     isSavingEntry = false,
                 ),
-                errorMessage = "Sessione AniList scaduta: ricollega l'account dalle impostazioni",
+                errorMessage = text(R.string.message_anilist_session_expired_reconnect),
             )
         }
     }

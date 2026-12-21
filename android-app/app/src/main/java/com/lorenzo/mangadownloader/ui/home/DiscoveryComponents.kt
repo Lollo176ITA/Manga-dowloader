@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
 import com.lorenzo.mangadownloader.data.model.displayLabel
 import com.lorenzo.mangadownloader.ui.components.InfoBadge
@@ -47,13 +49,15 @@ import com.lorenzo.mangadownloader.ui.theme.FavoriteYellow
 
 /** Sezione a carosello: header + [LazyRow] di [DiscoveryCard]. Non renderizza nulla se [items] è vuota. */
 internal fun androidx.compose.foundation.lazy.LazyListScope.discoverySection(
+    /** Chiave stabile delle righe: non dipende dal titolo tradotto. */
+    key: String,
     title: String,
     items: List<AniListManga>,
     onPick: (AniListManga) -> Unit,
     onShowInfo: (AniListManga) -> Unit,
 ) {
     if (items.isEmpty()) return
-    item(key = "header-$title") {
+    item(key = "header-$key") {
         Text(
             text = title,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -62,7 +66,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.discoverySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    item(key = "row-$title") {
+    item(key = "row-$key") {
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -97,7 +101,7 @@ internal fun DiscoveryCard(
         title = title,
         modifier = modifier,
         onClick = onClick,
-        onClickLabel = "Apri",
+        onClickLabel = stringResource(R.string.home_open),
         fillWidth = fillWidth,
         topStartBadge = { InfoBadge(title = title, onClick = onShowInfo) },
         bottomStartBadge = manga.averageScore?.let { score ->
@@ -111,12 +115,13 @@ private fun ScoreBadge(
     score: Int,
     modifier: Modifier = Modifier,
 ) {
+    val description = stringResource(R.string.home_score_description, score)
     Row(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .background(Color.Black.copy(alpha = 0.55f))
             .padding(horizontal = 6.dp, vertical = 3.dp)
-            .semantics { contentDescription = "Valutazione $score percento" },
+            .semantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -167,7 +172,7 @@ internal fun AniListInfoDialog(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
                 Text(
-                    text = manga.description?.takeIf { it.isNotBlank() } ?: "Trama non disponibile.",
+                    text = manga.description?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_synopsis_unavailable),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -175,7 +180,7 @@ internal fun AniListInfoDialog(
         shape = MaterialTheme.shapes.extraLarge,
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Chiudi")
+                Text(stringResource(R.string.common_close))
             }
         },
     )

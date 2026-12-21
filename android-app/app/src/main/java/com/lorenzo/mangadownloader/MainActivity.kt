@@ -34,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.compositionContext
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.fragment.app.FragmentActivity
@@ -44,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppSystemEffects
 import com.lorenzo.mangadownloader.app.AppTab
 import com.lorenzo.mangadownloader.app.MangaUiState
@@ -275,6 +277,7 @@ private fun MangaDownloaderAppContent(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     val downloadWorkUiState = rememberDownloadWorkUiState(context, viewModel, snackbarHostState)
     val scope = rememberCoroutineScope()
     // Conserva lo stato salvabile (posizione di scroll in testa) di ogni schermata quando
@@ -289,7 +292,7 @@ private fun MangaDownloaderAppContent(
         scope.launch {
             val result = snackbarHostState.showAutoDismissSnackbar(
                 message = message,
-                actionLabel = if (retryResult != null) "Riprova" else null,
+                actionLabel = if (retryResult != null) resources.getString(R.string.common_retry) else null,
             )
             viewModel.dismissError()
             if (result == SnackbarResult.ActionPerformed && retryResult != null) {

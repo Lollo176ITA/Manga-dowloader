@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Resources
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -22,15 +23,16 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.lorenzo.mangadownloader.app.userFacingErrorMessage
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.DownloadResult
-import com.lorenzo.mangadownloader.data.model.readingUnitPlural
-import com.lorenzo.mangadownloader.data.model.readingUnitSingular
 import com.lorenzo.mangadownloader.data.network.HttpStatusException
 import com.lorenzo.mangadownloader.data.network.isWorthRetrying
 import com.lorenzo.mangadownloader.data.sources.InsufficientStorageException
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.store.SettingsStore
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
+import com.lorenzo.mangadownloader.domain.reading.readingUnitCountLabel
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -53,6 +55,8 @@ class DownloadWorker(
 
     private val sourceRegistry = sharedSourceRegistry(appContext)
     private val workTags = workerParams.tags
+    private val resources: Resources
+        get() = applicationContext.resources
 
     override suspend fun doWork(): Result {
         val firstUrl = inputData.getString(KEY_FIRST_URL)?.trim().orEmpty()
@@ -62,7 +66,7 @@ class DownloadWorker(
         val taggedMangaUrl = workTags.tagValue(TAG_MANGA_URL_PREFIX)
         val taggedSourceId = workTags.tagValue(TAG_SOURCE_ID_PREFIX)
         if (firstUrl.isEmpty()) {
-            return Result.failure(workDataOf(PROGRESS_MESSAGE to "URL iniziale mancante"))
+            return Result.failure(workDataOf(PROGRESS_MESSAGE to resources.getString(R.string.download_error_missing_url)))
         }
 
         // Una serie alla volta, come quando la coda era unica: il carico sulle fonti e la
@@ -76,10 +80,10 @@ class DownloadWorker(
                     PROGRESS_SOURCE_ID to (inputSourceId ?: taggedSourceId),
                     PROGRESS_SERIES_TITLE to taggedSeriesTitle,
                     PROGRESS_MANGA_URL to taggedMangaUrl,
-                    PROGRESS_MESSAGE to "In coda",
+                    PROGRESS_MESSAGE to resources.getString(R.string.download_queued),
                 ),
             )
-            safeSetForeground(lastForegroundMessage ?: "Download in coda")
+            safeSetForeground(lastForegroundMessage ?: resources.getString(R.string.download_queued_notification))
             seriesSlot.acquire()
         }
         return try {
@@ -98,20 +102,27 @@ class DownloadWorker(
         taggedMangaUrl: String?,
     ): Result {
         return try {
-            safeSetForeground(taggedSeriesTitle ?: "Preparazione download")
+            safeSetForeground(taggedSeriesTitle ?: resources.getString(R.string.download_preparing))
             val source = sourceRegistry.resolve(inputSourceId ?: taggedSourceId, firstUrl)
             val plan = source.buildDownloadPlan(firstUrl, lastUrl)
-            val unitSingular = readingUnitSingular(plan.chapters)
-            val unitPlural = readingUnitPlural(plan.chapters)
             source.prepareSeriesStorage(plan)
             updateStatus(
                 sourceId = plan.sourceId,
                 seriesTitle = plan.seriesTitle,
                 mangaUrl = plan.mangaUrl,
                 message = if (plan.startChapterLabel == plan.endChapterLabel) {
-                    "Trovato 1 $unitSingular: ${plan.startChapterLabel}"
+                    resources.getString(
+                        R.string.download_found_single,
+                        readingUnitCountLabel(plan.chapters, 1, resources),
+                        localizedChapterLabel(plan.startChapterLabel, resources),
+                    )
                 } else {
-                    "Trovati ${plan.chapters.size} $unitPlural da ${plan.startChapterLabel} a ${plan.endChapterLabel}"
+                    resources.getString(
+                        R.string.download_found_range,
+                        readingUnitCountLabel(plan.chapters, plan.chapters.size, resources),
+                        localizedChapterLabel(plan.startChapterLabel, resources),
+                        localizedChapterLabel(plan.endChapterLabel, resources),
+                    )
                 },
                 doneChapters = 0,
                 totalChapters = plan.chapters.size,
@@ -132,13 +143,13 @@ class DownloadWorker(
                 abortOn = { !isLastAttempt && it is IOException && !it.hasHttpStatus() },
             ) { chapter ->
                 ensureActiveDownload()
-                val chapterLabel = chapter.displayLabel()
+                val chapterLabel = localizedChapterLabel(chapter.displayLabel(), resources)
                 emitStatus(
                     mutex = statusMutex,
                     sourceId = plan.sourceId,
                     seriesTitle = plan.seriesTitle,
                     mangaUrl = plan.mangaUrl,
-                    message = "$chapterLabel in download",
+                    message = resources.getString(R.string.download_chapter_downloading, chapterLabel),
                     doneChapters = completedChapters.get(),
                     totalChapters = totalChapters,
                 )
@@ -157,7 +168,12 @@ class DownloadWorker(
                             sourceId = plan.sourceId,
                             seriesTitle = plan.seriesTitle,
                             mangaUrl = plan.mangaUrl,
-                            message = "$chapterLabel: preparazione immagini $processed/$pageTotal",
+                            message = resources.getString(
+                                R.string.download_chapter_images,
+                                chapterLabel,
+                                processed,
+                                pageTotal,
+                            ),
                             doneChapters = completedChapters.get(),
                             totalChapters = totalChapters,
                         )
@@ -184,7 +200,12 @@ class DownloadWorker(
                         sourceId = plan.sourceId,
                         seriesTitle = plan.seriesTitle,
                         mangaUrl = plan.mangaUrl,
-                        message = "$chapterLabel: pagina $pageDone/$pageTotal",
+                        message = resources.getString(
+                            R.string.download_chapter_page,
+                            chapterLabel,
+                            pageDone,
+                            pageTotal,
+                        ),
                         doneChapters = completedChapters.get(),
                         totalChapters = totalChapters,
                     )
@@ -193,9 +214,9 @@ class DownloadWorker(
                 val done = completedChapters.incrementAndGet()
                 val message = when (result) {
                     DownloadResult.DOWNLOADED ->
-                        "$chapterLabel completato"
+                        resources.getString(R.string.download_chapter_done, chapterLabel)
                     DownloadResult.SKIPPED_EXISTING ->
-                        "$chapterLabel già presente"
+                        resources.getString(R.string.download_chapter_skipped, chapterLabel)
                 }
                 emitStatus(
                     mutex = statusMutex,
@@ -216,7 +237,12 @@ class DownloadWorker(
                     return Result.retry()
                 }
                 return failedResult(
-                    IOException(chapterFailuresMessage(failures, plan.chapters), failures.first().error),
+                    chapterFailuresMessage(
+                        failures,
+                        plan.chapters,
+                        resources,
+                        MangaSourceCatalog.displayName(plan.sourceId),
+                    ),
                     firstUrl,
                     lastUrl,
                     plan.sourceId,
@@ -225,11 +251,12 @@ class DownloadWorker(
                 )
             }
 
+            val downloadedLabel = readingUnitCountLabel(plan.chapters, totalChapters, resources)
             updateStatus(
                 sourceId = plan.sourceId,
                 seriesTitle = plan.seriesTitle,
                 mangaUrl = plan.mangaUrl,
-                message = "Download completato: $totalChapters $unitPlural",
+                message = resources.getString(R.string.download_complete, downloadedLabel),
                 doneChapters = totalChapters,
                 totalChapters = totalChapters,
             )
@@ -239,11 +266,11 @@ class DownloadWorker(
             postResultNotification(
                 key = notificationKey(plan.sourceId, plan.mangaUrl, plan.seriesTitle),
                 title = plan.seriesTitle,
-                text = "Download completato: $totalChapters $unitPlural — tocca per leggere",
+                text = resources.getString(R.string.download_complete_tap, downloadedLabel),
             )
             Result.success(
                 workDataOf(
-                    PROGRESS_MESSAGE to "Completato",
+                    PROGRESS_MESSAGE to resources.getString(R.string.download_done),
                     PROGRESS_DONE_CHAPTERS to totalChapters,
                     PROGRESS_TOTAL_CHAPTERS to totalChapters,
                     PROGRESS_SOURCE_ID to plan.sourceId,
@@ -258,12 +285,12 @@ class DownloadWorker(
             if (isWorthRetrying(ioe) && runAttemptCount < MAX_DOWNLOAD_ATTEMPTS - 1) {
                 Result.retry()
             } else {
-                failedResult(ioe, firstUrl, lastUrl, inputSourceId ?: taggedSourceId, taggedSeriesTitle, taggedMangaUrl)
+                failedResult(errorReason(ioe, inputSourceId ?: taggedSourceId), firstUrl, lastUrl, inputSourceId ?: taggedSourceId, taggedSeriesTitle, taggedMangaUrl)
             }
         } catch (cancelled: DownloadStoppedException) {
             Result.success(
                 workDataOf(
-                    PROGRESS_MESSAGE to "Fermato",
+                    PROGRESS_MESSAGE to resources.getString(R.string.download_stopped),
                     PROGRESS_SOURCE_ID to (inputSourceId ?: taggedSourceId),
                     PROGRESS_SERIES_TITLE to taggedSeriesTitle,
                     PROGRESS_MANGA_URL to taggedMangaUrl,
@@ -273,7 +300,7 @@ class DownloadWorker(
             // Stop mentre si aspetta la rete: non è un errore, niente notifica "non riuscito".
             throw cancelled
         } catch (exc: Exception) {
-            failedResult(exc, firstUrl, lastUrl, inputSourceId ?: taggedSourceId, taggedSeriesTitle, taggedMangaUrl)
+            failedResult(errorReason(exc, inputSourceId ?: taggedSourceId), firstUrl, lastUrl, inputSourceId ?: taggedSourceId, taggedSeriesTitle, taggedMangaUrl)
         }
     }
 
@@ -282,7 +309,7 @@ class DownloadWorker(
      * può proporre "Riprova" ri-accodando lo stesso intervallo.
      */
     private fun failedResult(
-        exc: Exception,
+        reason: String,
         firstUrl: String,
         lastUrl: String?,
         sourceId: String?,
@@ -292,11 +319,11 @@ class DownloadWorker(
         postResultNotification(
             key = notificationKey(sourceId, mangaUrl, seriesTitle),
             title = seriesTitle,
-            text = "Download non riuscito: ${exc.message ?: "errore sconosciuto"}",
+            text = resources.getString(R.string.download_failed_reason, reason),
         )
         return Result.failure(
             workDataOf(
-                PROGRESS_MESSAGE to (exc.message ?: "Errore sconosciuto"),
+                PROGRESS_MESSAGE to reason,
                 PROGRESS_SOURCE_ID to sourceId,
                 PROGRESS_SERIES_TITLE to seriesTitle,
                 PROGRESS_MANGA_URL to mangaUrl,
@@ -305,6 +332,9 @@ class DownloadWorker(
             ),
         )
     }
+
+    private fun errorReason(exc: Exception, sourceId: String?): String =
+        downloadErrorMessage(resources, exc, sourceId?.let(MangaSourceCatalog::displayName))
 
     private suspend fun emitStatus(
         mutex: Mutex,
@@ -441,12 +471,10 @@ class DownloadWorker(
 
     private fun ensureNotificationChannel() {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(NOTIFICATION_CHANNEL_ID) != null) {
-            return
-        }
+        // Ricreato ogni volta: su un canale esistente aggiorna solo il nome (cambio lingua).
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            "Manga downloads",
+            resources.getString(R.string.download_channel_name),
             NotificationManager.IMPORTANCE_LOW,
         )
         manager.createNotificationChannel(channel)
@@ -652,14 +680,33 @@ internal suspend fun downloadChaptersCollectingFailures(
  * Testo per notifica e snackbar. Se non si è scaricato niente la causa è quasi sempre una
  * sola (fonte giù, accesso negato): vale più l'errore originale di un conteggio.
  */
-internal fun chapterFailuresMessage(failures: List<ChapterFailure>, chapters: List<ChapterEntry>): String {
+internal fun chapterFailuresMessage(
+    failures: List<ChapterFailure>,
+    chapters: List<ChapterEntry>,
+    resources: Resources,
+    sourceName: String? = null,
+): String {
     if (failures.size >= chapters.size) {
-        return failures.first().error.message ?: "Errore sconosciuto"
+        return downloadErrorMessage(resources, failures.first().error, sourceName)
     }
     val named = failures.take(MAX_NAMED_FAILURES).joinToString(", ") { it.chapter.displayNumber() }
     val more = if (failures.size > MAX_NAMED_FAILURES) "…" else ""
-    return "${failures.size} ${readingUnitPlural(chapters)} su ${chapters.size} non scaricati: $named$more"
+    return resources.getQuantityString(
+        R.plurals.download_partial_failure,
+        failures.size,
+        readingUnitCountLabel(chapters, failures.size, resources),
+        chapters.size,
+        "$named$more",
+    )
 }
+
+/** Il disco pieno non è un errore del sito: ha il suo testo. */
+private fun downloadErrorMessage(resources: Resources, exc: Exception, sourceName: String?): String =
+    if (exc is InsufficientStorageException) {
+        resources.getString(R.string.download_error_storage_full)
+    } else {
+        userFacingErrorMessage(resources, exc, resources.getString(R.string.error_unknown), sourceName)
+    }
 
 private const val MAX_NAMED_FAILURES = 3
 

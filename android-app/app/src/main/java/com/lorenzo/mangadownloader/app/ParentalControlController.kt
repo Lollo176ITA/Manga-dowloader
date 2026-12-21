@@ -1,7 +1,9 @@
 package com.lorenzo.mangadownloader.app
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.store.ParentalLockoutStore
 import com.lorenzo.mangadownloader.domain.generateParentalPinSalt
 import com.lorenzo.mangadownloader.domain.hashParentalPin
@@ -56,6 +58,7 @@ data class ParentalBiometricPromptRequest(
  */
 class ParentalControlController(
     private val state: MutableStateFlow<MangaUiState>,
+    private val context: Context,
     private val lockoutStore: ParentalLockoutStore,
     private val updateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -64,6 +67,8 @@ class ParentalControlController(
     private inline fun updateState(transform: MangaUiState.() -> MangaUiState) {
         state.update(transform)
     }
+
+    private fun text(@StringRes id: Int): String = context.resources.getString(id)
 
     fun setEnabled(enabled: Boolean) {
         val currentSettings = state.value.settings
@@ -160,7 +165,7 @@ class ParentalControlController(
                 updateState {
                     copy(
                         parentalPinSetupState = setupState.copy(
-                            errorMessage = "Il PIN deve avere 6 cifre",
+                            errorMessage = text(R.string.parental_pin_length),
                         ),
                     )
                 }
@@ -169,7 +174,7 @@ class ParentalControlController(
                 updateState {
                     copy(
                         parentalPinSetupState = setupState.copy(
-                            errorMessage = "Conferma il PIN di 6 cifre",
+                            errorMessage = text(R.string.parental_pin_confirm),
                         ),
                     )
                 }
@@ -178,7 +183,7 @@ class ParentalControlController(
                 updateState {
                     copy(
                         parentalPinSetupState = setupState.copy(
-                            errorMessage = "I due PIN non coincidono",
+                            errorMessage = text(R.string.parental_pin_mismatch),
                         ),
                     )
                 }
@@ -216,7 +221,11 @@ class ParentalControlController(
                         },
                         parentalPinSetupState = null,
                         isParentalAuthInProgress = false,
-                        errorMessage = if (wasHidingAdult) errorMessage else ADULT_FILTER_ENABLED_NOTICE,
+                        errorMessage = if (wasHidingAdult) {
+                            errorMessage
+                        } else {
+                            text(R.string.message_adult_filter_enabled)
+                        },
                     )
                 }
                 setupState.completionAction?.let(::completeAction)
@@ -258,7 +267,7 @@ class ParentalControlController(
             updateState {
                 copy(
                     parentalPinEntryState = pinEntryState.copy(
-                        errorMessage = "Inserisci un PIN di 6 cifre",
+                        errorMessage = text(R.string.parental_pin_enter),
                     ),
                 )
             }
@@ -272,7 +281,7 @@ class ParentalControlController(
                 copy(
                     parentalPinEntryState = null,
                     isParentalAuthInProgress = false,
-                    errorMessage = "Configura di nuovo il parental control",
+                    errorMessage = text(R.string.parental_reconfigure),
                 )
             }
             disable(clearCredentials = true)
@@ -285,7 +294,10 @@ class ParentalControlController(
                 copy(
                     parentalPinEntryState = pinEntryState.copy(
                         pin = "",
-                        errorMessage = "Troppi tentativi. Riprova tra ${parentalLockoutLabel(remainingLockout)}",
+                        errorMessage = context.resources.getString(
+                            R.string.parental_too_many_attempts,
+                            parentalLockoutLabel(remainingLockout, context.resources),
+                        ),
                     ),
                 )
             }
@@ -301,9 +313,12 @@ class ParentalControlController(
                     parentalPinEntryState = pinEntryState.copy(
                         pin = "",
                         errorMessage = if (lockout > 0) {
-                            "PIN non corretto. Riprova tra ${parentalLockoutLabel(lockout)}"
+                            context.resources.getString(
+                                R.string.parental_wrong_pin_retry,
+                                parentalLockoutLabel(lockout, context.resources),
+                            )
                         } else {
-                            "PIN non corretto"
+                            text(R.string.parental_wrong_pin)
                         },
                     ),
                 )
@@ -396,18 +411,17 @@ class ParentalControlController(
                     biometricPromptRequest = ParentalBiometricPromptRequest(
                         requestId = requestId,
                         action = action,
-                        title = "Parental control",
-                        subtitle = when (action) {
-                            ParentalAction.OPEN_SEARCH -> "Autenticati per aprire Cerca"
-                            ParentalAction.CHANGE_PIN -> "Autenticati per cambiare il PIN"
-                            ParentalAction.DISABLE_PARENTAL_CONTROL ->
-                                "Autenticati per disattivare il parental control"
-                            ParentalAction.ENABLE_BIOMETRIC,
-                            ParentalAction.DISABLE_BIOMETRIC ->
-                                "Autenticati per aggiornare la biometria"
-                            ParentalAction.ALLOW_FILTERED_SEARCH ->
-                                "Autenticati per consentire la ricerca filtrata"
-                        },
+                        title = text(R.string.parental_title),
+                        subtitle = text(
+                            when (action) {
+                                ParentalAction.OPEN_SEARCH -> R.string.parental_auth_open_search
+                                ParentalAction.CHANGE_PIN -> R.string.parental_auth_change_pin
+                                ParentalAction.DISABLE_PARENTAL_CONTROL -> R.string.parental_auth_disable
+                                ParentalAction.ENABLE_BIOMETRIC,
+                                ParentalAction.DISABLE_BIOMETRIC -> R.string.parental_auth_biometric
+                                ParentalAction.ALLOW_FILTERED_SEARCH -> R.string.parental_auth_filtered_search
+                            },
+                        ),
                     ),
                 )
             }

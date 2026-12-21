@@ -21,11 +21,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.domain.reading.ResumeReadingItem
 import com.lorenzo.mangadownloader.domain.reading.ResumeTarget
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.ui.components.CoverImage
 
 /**
@@ -72,7 +76,7 @@ fun HomeResumeCard(
             Column(modifier = Modifier.weight(1f)) {
                 if (!compact) {
                     Text(
-                        text = "RIPRENDI",
+                        text = stringResource(R.string.home_resume_overline),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -87,7 +91,7 @@ fun HomeResumeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = item.chapterLabel,
+                    text = localizedChapterLabel(item.chapterLabel, LocalResources.current),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -97,7 +101,7 @@ fun HomeResumeCard(
                 if (idx != null && count != null && count > 0) {
                     if (compact) {
                         Text(
-                            text = "pagina ${idx + 1} di $count",
+                            text = stringResource(R.string.common_progress_page, idx + 1, count),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -111,7 +115,7 @@ fun HomeResumeCard(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "pagina ${idx + 1} di $count",
+                            text = stringResource(R.string.common_progress_page, idx + 1, count),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -120,7 +124,7 @@ fun HomeResumeCard(
             }
             Icon(
                 imageVector = Icons.Filled.PlayCircle,
-                contentDescription = "Riprendi la lettura",
+                contentDescription = stringResource(R.string.home_resume_reading),
                 modifier = Modifier.size(if (compact) 32.dp else 40.dp),
             )
         }

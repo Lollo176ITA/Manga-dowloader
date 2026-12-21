@@ -82,6 +82,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -93,10 +95,12 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.transformations
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.model.ReaderPage
 import com.lorenzo.mangadownloader.data.model.ReadingMode
 import com.lorenzo.mangadownloader.data.model.persistedTallPageGroupKey
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.ReaderChapterNavigationRow
@@ -170,6 +174,11 @@ fun ReaderScreen(
     val spreadRotation = spreadPageMode
         .takeIf { it == SpreadPageMode.ROTATE }
         ?.let { readingMode.spreadRotation }
+    val resources = LocalResources.current
+    // Il titolo salvato è in italiano: si traduce solo per mostrarlo.
+    val shownChapterTitle = remember(chapter?.title, resources) {
+        localizedChapterLabel(chapter?.title.orEmpty(), resources)
+    }
     val controlsVisible = !fullscreen || (readingMode.isPaged && pagedAtLastPage)
     val topBarVisible = controlsVisible || isLoading || chapter == null || pages.isEmpty()
     val bottomHudVisible = controlsVisible && chapter != null && !isLoading && pages.isNotEmpty()
@@ -232,7 +241,7 @@ fun ReaderScreen(
         ReaderTopFloatingBar(
             visible = topBarVisible,
             seriesTitle = seriesTitle,
-            chapterTitle = chapter?.title.orEmpty(),
+            chapterTitle = shownChapterTitle,
             onBack = onBack,
             onSaveStreamingChapter = onSaveStreamingChapter,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -321,9 +330,9 @@ private fun ReaderContent(
         chapter == null || pages.isEmpty() -> {
             EmptyState(
                 icon = Icons.Default.BrokenImage,
-                title = "Nessuna pagina disponibile",
-                description = "Potrebbe essere un problema di rete o della fonte.",
-                actionLabel = if (chapter != null) "Riprova" else null,
+                title = stringResource(R.string.reader_empty_title),
+                description = stringResource(R.string.reader_empty_description),
+                actionLabel = if (chapter != null) stringResource(R.string.common_retry) else null,
                 onAction = if (chapter != null) onRetry else null,
                 modifier = Modifier
                     .statusBarsPadding()
@@ -397,6 +406,10 @@ private fun VerticalReader(
     onCurrentPageChange: (Int) -> Unit,
     onToggleFullscreen: () -> Unit,
 ) {
+    val resources = LocalResources.current
+    val pageDescription = remember(chapter.title, resources) {
+        localizedChapterLabel(chapter.title, resources)
+    }
     val minScale = 1f
     val maxScale = 4f
     var readerScale by remember(chapterKey) { mutableFloatStateOf(minScale) }
@@ -708,7 +721,7 @@ private fun VerticalReader(
                 val continuesTallPage = currentGroup != null && currentGroup == previousGroup
                 ReaderPageImage(
                     page = page,
-                    contentDescription = chapter.title,
+                    contentDescription = pageDescription,
                     contentScale = ContentScale.FillWidth,
                     spreadRotation = spreadRotation,
                     modifier = Modifier
@@ -767,6 +780,10 @@ private fun PagedReader(
     onToggleFullscreen: () -> Unit,
     onAtLastPageChange: (Boolean) -> Unit,
 ) {
+    val resources = LocalResources.current
+    val pageDescription = remember(chapter.title, resources) {
+        localizedChapterLabel(chapter.title, resources)
+    }
     val pagerState = rememberPagerState(
         initialPage = initialPageIndex.coerceIn(0, pages.lastIndex),
         pageCount = { pages.size },
@@ -836,7 +853,7 @@ private fun PagedReader(
             ) { index ->
                 ZoomablePage(
                     page = pages[index],
-                    contentDescription = chapter.title,
+                    contentDescription = pageDescription,
                     doubleTapZoomEnabled = doubleTapZoomEnabled,
                     spreadRotation = spreadRotation,
                     onToggleFullscreen = onToggleFullscreen,
@@ -1125,11 +1142,11 @@ private fun ReaderPageImage(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Pagina non caricata",
+                                text = stringResource(R.string.reader_page_failed),
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(
-                                text = "Tocca per riprovare",
+                                text = stringResource(R.string.reader_tap_to_retry),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }

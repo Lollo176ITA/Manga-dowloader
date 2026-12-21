@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.tutorial
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppTab
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.TutorialPhase
@@ -82,7 +86,8 @@ fun TutorialOverlay(
     content: @Composable () -> Unit,
 ) {
     val phase = state.tutorialState.phase
-    val activeTarget = remember(phase) { activeInteractiveTarget(phase) }
+    val resources = LocalResources.current
+    val activeTarget = remember(phase, resources) { activeInteractiveTarget(phase, resources) }
     val isCoachmarkActive = activeTarget != null && shouldShowSpotlight(phase, state)
     val controller = rememberCoachmarkController()
 
@@ -174,13 +179,13 @@ private data class TutorialTargetContent(
     val advanceOnCompleted: TutorialPhase? = null,
 )
 
-private fun activeInteractiveTarget(phase: TutorialPhase): TutorialTargetContent? {
+private fun activeInteractiveTarget(phase: TutorialPhase, resources: Resources): TutorialTargetContent? {
     return when (phase) {
         TutorialPhase.AwaitingSearchBar -> TutorialTargetContent(
             anchor = TutorialAnchor.SEARCH_BAR,
-            title = "La ricerca",
-            description = "Qui cerchi i manga sui server supportati. Per il tutorial ho già preparato One Piece.",
-            ctaText = "Continua",
+            title = resources.getString(R.string.tutorial_search_title),
+            description = resources.getString(R.string.tutorial_search_description),
+            ctaText = resources.getString(R.string.tutorial_search_cta),
             shape = CutoutShape.RoundedRect(cornerRadius = 16.dp, padding = 8.dp),
             targetTapBehavior = TargetTapBehavior.PASS_THROUGH,
             handlesTargetTap = false,
@@ -188,27 +193,27 @@ private fun activeInteractiveTarget(phase: TutorialPhase): TutorialTargetContent
         )
         TutorialPhase.AwaitingResultTap -> TutorialTargetContent(
             anchor = TutorialAnchor.SEARCH_RESULT_FIRST,
-            title = "Apri One Piece",
-            description = "Tocca la copertina evidenziata per vedere dettagli e capitoli.",
-            ctaText = "Apri",
+            title = resources.getString(R.string.tutorial_result_title),
+            description = resources.getString(R.string.tutorial_result_description),
+            ctaText = resources.getString(R.string.tutorial_open),
             shape = CutoutShape.RoundedRect(cornerRadius = 16.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingFavorite -> TutorialTargetContent(
             anchor = TutorialAnchor.DETAIL_FAVORITE,
-            title = "Salvalo nei preferiti",
-            description = "Aggiungilo alla tua lista, così lo ritrovi subito dopo.",
-            ctaText = "Aggiungi",
+            title = resources.getString(R.string.tutorial_favorite_title),
+            description = resources.getString(R.string.tutorial_favorite_description),
+            ctaText = resources.getString(R.string.tutorial_favorite_cta),
             shape = CutoutShape.Circle(radiusPadding = 10.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingDownload -> TutorialTargetContent(
             anchor = TutorialAnchor.DETAIL_DOWNLOAD,
-            title = "Download",
-            description = "Da questo pulsante scegli se scaricare tutto o solo un range di capitoli. Il primo capitolo demo è già in preparazione.",
-            ctaText = "Ho capito",
+            title = resources.getString(R.string.tutorial_download_title),
+            description = resources.getString(R.string.tutorial_download_description),
+            ctaText = resources.getString(R.string.tutorial_download_cta),
             shape = CutoutShape.Circle(radiusPadding = 12.dp),
             targetTapBehavior = TargetTapBehavior.PASS_THROUGH,
             handlesTargetTap = false,
@@ -216,54 +221,54 @@ private fun activeInteractiveTarget(phase: TutorialPhase): TutorialTargetContent
         )
         TutorialPhase.AwaitingFavoritesTab -> TutorialTargetContent(
             anchor = TutorialAnchor.FAVORITES_TAB,
-            title = "Preferiti",
-            description = "Qui trovi i manga salvati. Tocca il tab per aprire la sezione.",
-            ctaText = "Apri Preferiti",
+            title = resources.getString(R.string.common_favorites),
+            description = resources.getString(R.string.tutorial_favorites_tab_description),
+            ctaText = resources.getString(R.string.tutorial_favorites_tab_cta),
             shape = CutoutShape.RoundedRect(cornerRadius = 18.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingLibraryTab -> TutorialTargetContent(
             anchor = TutorialAnchor.LIBRARY_TAB,
-            title = "Libreria",
-            description = "Qui trovi i manga scaricati e leggibili offline.",
-            ctaText = "Apri Libreria",
+            title = resources.getString(R.string.common_library),
+            description = resources.getString(R.string.tutorial_library_tab_description),
+            ctaText = resources.getString(R.string.tutorial_library_tab_cta),
             shape = CutoutShape.RoundedRect(cornerRadius = 18.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingSeriesTap -> TutorialTargetContent(
             anchor = TutorialAnchor.LIBRARY_SERIES_FIRST,
-            title = "Manga scaricato",
-            description = "Apri la scheda per vedere i capitoli disponibili offline.",
-            ctaText = "Apri",
+            title = resources.getString(R.string.tutorial_series_title),
+            description = resources.getString(R.string.tutorial_series_description),
+            ctaText = resources.getString(R.string.tutorial_open),
             shape = CutoutShape.RoundedRect(cornerRadius = 16.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingChapterTap -> TutorialTargetContent(
             anchor = TutorialAnchor.DOWNLOADED_CHAPTER_FIRST,
-            title = "Apri il capitolo",
-            description = "Tocca il capitolo per entrare nel Reader. Dopo una breve anteprima torno indietro io.",
-            ctaText = "Leggi",
+            title = resources.getString(R.string.tutorial_chapter_title),
+            description = resources.getString(R.string.tutorial_chapter_description),
+            ctaText = resources.getString(R.string.tutorial_chapter_cta),
             shape = CutoutShape.RoundedRect(cornerRadius = 12.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.InReader -> TutorialTargetContent(
             anchor = TutorialAnchor.READER_FULLSCREEN,
-            title = "Reader",
-            description = "Qui leggi le pagine offline. Puoi scorrere in verticale, fare pinch per zoomare e toccare lo schermo per nascondere le barre.",
-            ctaText = "Torna al tour",
+            title = resources.getString(R.string.tutorial_reader_title),
+            description = resources.getString(R.string.tutorial_reader_description),
+            ctaText = resources.getString(R.string.tutorial_reader_cta),
             shape = CutoutShape.Circle(radiusPadding = 10.dp),
             targetTapBehavior = TargetTapBehavior.BOTH,
             handlesTargetTap = true,
         )
         TutorialPhase.AwaitingOverflow -> TutorialTargetContent(
             anchor = TutorialAnchor.SETTINGS,
-            title = "Impostazioni",
-            description = "Da qui apri le impostazioni dell'app. La lingua delle fonti si sceglie direttamente nella ricerca. Il tutorial termina qui.",
-            ctaText = "Finisci",
+            title = resources.getString(R.string.common_settings),
+            description = resources.getString(R.string.tutorial_settings_description),
+            ctaText = resources.getString(R.string.tutorial_settings_cta),
             shape = CutoutShape.Circle(radiusPadding = 10.dp),
             targetTapBehavior = TargetTapBehavior.PASS_THROUGH,
             handlesTargetTap = false,
@@ -271,9 +276,9 @@ private fun activeInteractiveTarget(phase: TutorialPhase): TutorialTargetContent
         )
         TutorialPhase.FallbackShowcase -> TutorialTargetContent(
             anchor = TutorialAnchor.SEARCH_TAB,
-            title = "Tour rapido",
-            description = "La rete non è disponibile. Le sezioni principali sono Cerca, Preferiti e Libreria.",
-            ctaText = "Chiudi",
+            title = resources.getString(R.string.tutorial_fallback_title),
+            description = resources.getString(R.string.tutorial_fallback_description),
+            ctaText = resources.getString(R.string.common_close),
             shape = CutoutShape.RoundedRect(cornerRadius = 18.dp, padding = 6.dp),
             targetTapBehavior = TargetTapBehavior.PASS_THROUGH,
             handlesTargetTap = false,
@@ -392,12 +397,9 @@ private fun PreloadingTutorialDialog() {
         icon = {
             CircularProgressIndicator()
         },
-        title = { Text("Preparazione in corso") },
+        title = { Text(stringResource(R.string.tutorial_preloading_title)) },
         text = {
-            Text(
-                "Sto cercando One Piece e avviando il download del primo capitolo. " +
-                    "Bastano pochi secondi.",
-            )
+            Text(stringResource(R.string.tutorial_preloading_description))
         },
         confirmButton = { },
     )
@@ -415,21 +417,20 @@ private fun ClosingTutorialDialog(onKeep: () -> Unit, onDelete: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
             )
         },
-        title = { Text("Tutorial finito!") },
+        title = { Text(stringResource(R.string.tutorial_done_title)) },
         text = {
             Column {
                 Text(
-                    "Hai finito il tour! Se vuoi puoi tenere One Piece in libreria, " +
-                        "altrimenti lo elimino io dato che era solo un esempio.",
+                    stringResource(R.string.tutorial_done_description),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onKeep) { Text("Tieni One Piece") }
+            TextButton(onClick = onKeep) { Text(stringResource(R.string.tutorial_done_keep)) }
         },
         dismissButton = {
-            TextButton(onClick = onDelete) { Text("Elimina") }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.common_delete)) }
         },
     )
 }
@@ -446,30 +447,30 @@ private fun FallbackClosingTutorialDialog(onDismiss: () -> Unit) {
                 tint = MaterialTheme.colorScheme.primary,
             )
         },
-        title = { Text("Tutorial chiuso") },
+        title = { Text(stringResource(R.string.tutorial_closed_title)) },
         text = {
             Column {
                 Text(
-                    "Quando la rete sarà disponibile potrai cercare manga, salvarli nei preferiti e scaricare capitoli.",
+                    stringResource(R.string.tutorial_closed_description),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 ReaderHintRow(
                     icon = Icons.Default.ZoomIn,
-                    text = "Pinch per zoomare nel Reader.",
+                    text = stringResource(R.string.tutorial_hint_zoom),
                 )
                 ReaderHintRow(
                     icon = Icons.Default.SwipeVertical,
-                    text = "Scroll verticale per sfogliare le pagine.",
+                    text = stringResource(R.string.tutorial_hint_scroll),
                 )
                 ReaderHintRow(
                     icon = Icons.Default.Fullscreen,
-                    text = "Tocca lo schermo per nascondere le barre.",
+                    text = stringResource(R.string.tutorial_hint_bars),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
 }

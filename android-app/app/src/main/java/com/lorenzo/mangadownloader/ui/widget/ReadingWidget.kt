@@ -18,6 +18,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -60,6 +61,7 @@ import com.lorenzo.mangadownloader.data.store.AdultSeriesStore
 import com.lorenzo.mangadownloader.data.store.ReadingMemoryStore
 import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.domain.reading.ResumeReadingItem
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.sharedLibraryRepository
 import com.lorenzo.mangadownloader.ui.theme.AppDarkColorScheme
 import com.lorenzo.mangadownloader.ui.theme.AppLightColorScheme
@@ -178,6 +180,7 @@ private fun ReadingWidgetCard(
     cover: Bitmap?,
     schemes: WidgetColorSchemes,
 ) {
+    val resources = LocalContext.current.resources
     val height = LocalSize.current.height
     val full = height >= ReadingWidget.FULL.height
     val low = height < ReadingWidget.COMPACT.height
@@ -190,9 +193,10 @@ private fun ReadingWidgetCard(
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra(ReadingWidget.EXTRA_RESUME_READING, resume != null)
     val onContainer = GlanceTheme.colors.onPrimaryContainer
-    val title = resume?.seriesTitle ?: "Continua a leggere"
-    val chapter = resume?.chapterLabel ?: "Nessuna lettura in corso"
-    val pageLabel = resume?.widgetPageLabel()
+    val title = resume?.seriesTitle ?: resources.getString(R.string.widget_title)
+    val chapter = resume?.let { localizedChapterLabel(it.chapterLabel, resources) }
+        ?: resources.getString(R.string.widget_no_reading)
+    val pageLabel = resume?.widgetPageLabel(resources)
 
     Row(
         modifier = GlanceModifier
@@ -210,7 +214,7 @@ private fun ReadingWidgetCard(
         Column(modifier = GlanceModifier.defaultWeight()) {
             if (full) {
                 Text(
-                    text = "RIPRENDI",
+                    text = resources.getString(R.string.widget_overline),
                     style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 )
                 Spacer(modifier = GlanceModifier.height(2.dp))
@@ -260,7 +264,9 @@ private fun ReadingWidgetCard(
         Spacer(modifier = GlanceModifier.width(metrics.gap))
         Image(
             provider = ImageProvider(R.drawable.ic_widget_play),
-            contentDescription = if (resume != null) "Riprendi la lettura" else "Apri l'app",
+            contentDescription = resources.getString(
+                if (resume != null) R.string.widget_resume_reading else R.string.widget_open_app,
+            ),
             colorFilter = ColorFilter.tint(onContainer),
             modifier = GlanceModifier.size(metrics.iconSize),
         )

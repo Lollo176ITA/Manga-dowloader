@@ -120,26 +120,6 @@ fun MangaPublicationStatus.displayLabel(resources: Resources): String? = when (t
     MangaPublicationStatus.UNKNOWN -> null
 }
 
-fun readingUnitSingular(chapters: List<ChapterEntry>): String {
-    return commonReadingPrefix(chapters)?.lowercase() ?: "elemento"
-}
-
-fun readingUnitPlural(chapters: List<ChapterEntry>): String {
-    return when (commonReadingPrefix(chapters)?.lowercase()) {
-        "volume" -> "volumi"
-        "capitolo" -> "capitoli"
-        else -> "elementi"
-    }
-}
-
-private fun commonReadingPrefix(chapters: List<ChapterEntry>): String? {
-    val prefixes = chapters
-        .map { it.labelPrefix.trim() }
-        .filter(String::isNotBlank)
-        .distinctBy { it.lowercase() }
-    return prefixes.singleOrNull()
-}
-
 enum class DownloadResult {
     DOWNLOADED,
     SKIPPED_EXISTING,

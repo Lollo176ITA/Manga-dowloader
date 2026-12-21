@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import coil3.compose.AsyncImage
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
@@ -99,6 +101,7 @@ import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
 import com.lorenzo.mangadownloader.domain.reading.formatChapterDate
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.ui.library.SeriesDownloadStatus
@@ -161,7 +164,7 @@ fun SearchField(
         trailingIcon = {
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onValueChange("") }) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Pulisci")
+                    Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.app_clear))
                 }
             }
         },
@@ -283,13 +286,13 @@ fun RecentSearches(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Ricerche recenti",
+                text = stringResource(R.string.app_recent_searches),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onClear) {
-                Text("Cancella")
+                Text(stringResource(R.string.app_recent_searches_clear))
             }
         }
         queries.forEach { query ->
@@ -375,7 +378,7 @@ fun SeriesHeader(
             IconButton(onClick = downloadAll) {
                 Icon(
                     imageVector = Icons.Default.Download,
-                    contentDescription = "Scarica tutto il manga",
+                    contentDescription = stringResource(R.string.app_download_whole_manga),
                 )
             }
         }
@@ -445,7 +448,7 @@ internal fun InfoBadge(
     ) {
         Icon(
             imageVector = Icons.Default.Info,
-            contentDescription = "Informazioni su $title",
+            contentDescription = stringResource(R.string.app_info_about, title),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -483,7 +486,9 @@ fun FavoriteToggleBadge(
     ) {
         Icon(
             imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
-            contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+            contentDescription = stringResource(
+                if (isFavorite) R.string.app_favorite_remove else R.string.app_favorite_add,
+            ),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -505,9 +510,9 @@ fun FavoriteCard(
         coverModel = favorite.coverUrl,
         title = favorite.title,
         onClick = onClick,
-        onClickLabel = "Apri",
+        onClickLabel = stringResource(R.string.app_open),
         onLongClick = onLongClick,
-        onLongClickLabel = "Altre azioni",
+        onLongClickLabel = stringResource(R.string.app_more_actions),
         bottomStartBadge = notice?.let { { FavoriteNoticeBadge(notice = it) } },
         topEndBadge = onMoreActions?.let { actions ->
             {
@@ -522,7 +527,7 @@ fun FavoriteCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Altre azioni",
+                        contentDescription = stringResource(R.string.app_more_actions),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
@@ -649,12 +654,13 @@ fun ChapterRow(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
+    val readChapterLabel = stringResource(R.string.app_read_chapter)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClickLabel = "Leggi il capitolo", onClick = onClick),
+            .clickable(onClickLabel = readChapterLabel, onClick = onClick),
         color = containerColor,
     ) {
         Row(
@@ -671,7 +677,7 @@ fun ChapterRow(
             if (isRead) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Capitolo letto",
+                    contentDescription = stringResource(R.string.app_chapter_read),
                     tint = ReadGreen,
                     modifier = Modifier
                         .padding(start = 8.dp)
@@ -681,7 +687,7 @@ fun ChapterRow(
             when {
                 isDownloaded -> Icon(
                     imageVector = Icons.Default.DownloadDone,
-                    contentDescription = "Capitolo scaricato",
+                    contentDescription = stringResource(R.string.app_chapter_downloaded),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = 8.dp, end = 12.dp)
@@ -691,7 +697,7 @@ fun ChapterRow(
                 onDownload != null -> IconButton(onClick = onDownload) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Scarica il capitolo",
+                        contentDescription = stringResource(R.string.app_download_chapter),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
@@ -741,7 +747,7 @@ fun DownloadedChapterRow(
             ) {
                 if (chapter.isRead) {
                     DropdownMenuItem(
-                        text = { Text("Segna come non letto") },
+                        text = { Text(stringResource(R.string.app_mark_unread)) },
                         leadingIcon = { Icon(Icons.Default.RemoveDone, contentDescription = null) },
                         onClick = {
                             readMenuExpanded = false
@@ -750,7 +756,7 @@ fun DownloadedChapterRow(
                     )
                 } else {
                     DropdownMenuItem(
-                        text = { Text("Segna come letto") },
+                        text = { Text(stringResource(R.string.app_mark_read)) },
                         leadingIcon = { Icon(Icons.Default.Done, contentDescription = null) },
                         onClick = {
                             readMenuExpanded = false
@@ -760,7 +766,7 @@ fun DownloadedChapterRow(
                 }
                 if (onMarkReadUpTo != null) {
                     DropdownMenuItem(
-                        text = { Text("Segna come letti fino a qui") },
+                        text = { Text(stringResource(R.string.app_mark_read_up_to)) },
                         leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
                         onClick = {
                             readMenuExpanded = false
@@ -775,7 +781,7 @@ fun DownloadedChapterRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = chapter.title,
+                text = localizedChapterLabel(chapter.title, LocalResources.current),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
@@ -789,7 +795,7 @@ fun DownloadedChapterRow(
                     chapter.isReaderCompleted() -> {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Completato",
+                            contentDescription = stringResource(R.string.common_progress_completed),
                             tint = ReadGreen,
                             modifier = Modifier.size(22.dp),
                         )
@@ -797,7 +803,7 @@ fun DownloadedChapterRow(
                     chapter.hasReaderProgress() -> {
                         Icon(
                             imageVector = Icons.Default.Bookmark,
-                            contentDescription = chapter.readerProgressDescription(),
+                            contentDescription = chapter.readerProgressDescription(LocalResources.current),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
@@ -808,7 +814,7 @@ fun DownloadedChapterRow(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Elimina capitolo",
+                    contentDescription = stringResource(R.string.app_delete_chapter),
                 )
             }
         }
@@ -838,13 +844,13 @@ fun ReaderChapterNavigationRow(
                 contentDescription = null,
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Precedente")
+            Text(stringResource(R.string.app_previous))
         }
         TextButton(
             onClick = onOpenNext,
             enabled = nextChapter != null,
         ) {
-            Text("Successivo")
+            Text(stringResource(R.string.app_next))
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
@@ -874,10 +880,24 @@ fun DownloadedSeriesActionBar(
         ) {
             Text(
                 text = when {
-                    totalCount == 0 -> "Nessun capitolo disponibile"
-                    readCount == 0 -> "$totalCount capitoli scaricati"
-                    readCount >= totalCount -> "Completato · $readCount / $totalCount capitoli"
-                    else -> "$readCount / $totalCount capitoli letti"
+                    totalCount == 0 -> stringResource(R.string.app_no_chapters_available)
+                    readCount == 0 -> pluralStringResource(
+                        R.plurals.app_chapters_downloaded,
+                        totalCount,
+                        totalCount,
+                    )
+                    readCount >= totalCount -> pluralStringResource(
+                        R.plurals.app_series_completed,
+                        totalCount,
+                        readCount,
+                        totalCount,
+                    )
+                    else -> pluralStringResource(
+                        R.plurals.app_chapters_read,
+                        totalCount,
+                        readCount,
+                        totalCount,
+                    )
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -892,7 +912,7 @@ fun DownloadedSeriesActionBar(
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Inizio")
+                    Text(stringResource(R.string.app_start_from_beginning))
                 }
                 FilledTonalButton(
                     onClick = { resumeChapter?.let(onOpenChapter) },
@@ -900,7 +920,7 @@ fun DownloadedSeriesActionBar(
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Riprendi")
+                    Text(stringResource(R.string.app_resume))
                 }
             }
         }
@@ -946,7 +966,7 @@ fun SeriesActionsMenu(
         IconButton(onClick = onExpand) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = "Azioni manga",
+                contentDescription = stringResource(R.string.app_manga_actions),
             )
         }
         DropdownMenu(
@@ -954,26 +974,26 @@ fun SeriesActionsMenu(
             onDismissRequest = onDismiss,
         ) {
             DropdownMenuItem(
-                text = { Text("Info") },
+                text = { Text(stringResource(R.string.app_info)) },
                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                 onClick = onShowInfo,
             )
             if (onMarkAllRead != null) {
                 DropdownMenuItem(
-                    text = { Text("Segna tutti come letti") },
+                    text = { Text(stringResource(R.string.app_mark_all_read)) },
                     leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
                     onClick = onMarkAllRead,
                 )
             }
             if (onDeleteReadChapters != null) {
                 DropdownMenuItem(
-                    text = { Text("Elimina capitoli letti") },
+                    text = { Text(stringResource(R.string.app_delete_read_chapters)) },
                     leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
                     onClick = onDeleteReadChapters,
                 )
             }
             DropdownMenuItem(
-                text = { Text("Elimina") },
+                text = { Text(stringResource(R.string.common_delete)) },
                 leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                 onClick = onDelete,
             )
@@ -988,9 +1008,18 @@ fun SeriesDownloadSummary(
 ) {
     val supporting = when {
         status.state == WorkInfo.State.RUNNING && status.totalChapters > 0 ->
-            "${status.doneChapters} / ${status.totalChapters} capitoli"
+            pluralStringResource(
+                R.plurals.app_download_progress,
+                status.totalChapters,
+                status.doneChapters,
+                status.totalChapters,
+            )
         status.state == WorkInfo.State.ENQUEUED || status.state == WorkInfo.State.BLOCKED ->
-            if (status.requestCount > 1) "In coda (${status.requestCount})" else "In coda"
+            if (status.requestCount > 1) {
+                stringResource(R.string.app_queued_count, status.requestCount)
+            } else {
+                stringResource(R.string.app_queued)
+            }
         else -> null
     }
 
@@ -1028,7 +1057,7 @@ fun SeriesDownloadSummary(
         ) {
             Icon(
                 imageVector = Icons.Default.Stop,
-                contentDescription = "Ferma download",
+                contentDescription = stringResource(R.string.app_stop_download),
                 modifier = Modifier.size(18.dp),
             )
         }

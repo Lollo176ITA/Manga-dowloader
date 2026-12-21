@@ -33,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 
 /**
@@ -70,12 +72,12 @@ fun BackupScreen(
         ) {
             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)))
             Spacer(modifier = Modifier.size(ButtonDefaults.iconSpacingFor(height)))
-            Text("Salva un backup", style = ButtonDefaults.textStyleFor(height))
+            Text(stringResource(R.string.settings_backup_save), style = ButtonDefaults.textStyleFor(height))
         }
 
         Column {
             Text(
-                text = "Ripristina da un file",
+                text = stringResource(R.string.settings_backup_restore_from_file),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -87,8 +89,8 @@ fun BackupScreen(
             ) {
                 RestoreRow(
                     icon = Icons.AutoMirrored.Filled.CallMerge,
-                    title = "Importa e unisci",
-                    description = "Aggiunge i preferiti del file a quelli che hai già",
+                    title = stringResource(R.string.settings_backup_merge),
+                    description = stringResource(R.string.settings_backup_merge_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     titleColor = MaterialTheme.colorScheme.onSurface,
                     onClick = onImportMerge,
@@ -99,8 +101,8 @@ fun BackupScreen(
                 )
                 RestoreRow(
                     icon = Icons.Default.Restore,
-                    title = "Sostituisci tutto",
-                    description = "Cancella preferiti e impostazioni attuali e mette quelli del file",
+                    title = stringResource(R.string.settings_backup_replace_all),
+                    description = stringResource(R.string.settings_backup_replace_all_desc),
                     tint = MaterialTheme.colorScheme.error,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = onImportReplace,
@@ -125,12 +127,24 @@ private fun BackupContentsCard() {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ContentsHeading("Nel file")
-            ContentsPair("Preferiti", "Impostazioni", included = true)
-            ContentsPair("Descrizioni", "Ricerche recenti", included = true)
+            ContentsHeading(stringResource(R.string.settings_backup_in_file))
+            ContentsPair(
+                stringResource(R.string.common_favorites),
+                stringResource(R.string.settings_backup_item_settings),
+                included = true,
+            )
+            ContentsPair(
+                stringResource(R.string.settings_backup_item_descriptions),
+                stringResource(R.string.settings_backup_item_recent_searches),
+                included = true,
+            )
             Spacer(modifier = Modifier.size(4.dp))
-            ContentsHeading("Restano su questo telefono")
-            ContentsPair("Progressi di lettura", "Capitoli scaricati", included = false)
+            ContentsHeading(stringResource(R.string.settings_backup_stays_on_phone))
+            ContentsPair(
+                stringResource(R.string.settings_backup_item_progress),
+                stringResource(R.string.settings_backup_item_downloads),
+                included = false,
+            )
         }
     }
 }

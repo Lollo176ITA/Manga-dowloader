@@ -9,6 +9,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import com.lorenzo.mangadownloader.BuildConfig
 import com.lorenzo.mangadownloader.FavoriteUpdatesScheduler
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.anilist.AniListClient
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
@@ -262,6 +263,7 @@ class MangaViewModel internal constructor(
     /** PIN, biometria e accesso protetto a Cerca: vedi [ParentalControlController]. */
     val parental = ParentalControlController(
         state = _state,
+        context = application,
         lockoutStore = ParentalLockoutStore(prefs) { deviceBootInstant(application.contentResolver) },
         updateSettings = ::updateSettings,
     )
@@ -289,6 +291,7 @@ class MangaViewModel internal constructor(
     private val aniList = AniListController(
         state = _state,
         scope = viewModelScope,
+        context = application,
         aniListClient = aniListClient,
         aniListStore = aniListStore,
         aniListFavoritesSyncStore = aniListFavoritesSyncStore,
@@ -308,6 +311,7 @@ class MangaViewModel internal constructor(
     private val homeFeed = HomeFeedController(
         state = _state,
         scope = viewModelScope,
+        context = application,
         aniListClient = aniListClient,
         homeFeedCacheStore = HomeFeedCacheStore(prefs),
     )
@@ -479,7 +483,8 @@ class MangaViewModel internal constructor(
         val wasHiding = _state.value.settings.hidesAdultContent()
         updateSettings { it.copy(hideAdultContent = enabled) }
         if (enabled && !wasHiding) {
-            updateState { copy(errorMessage = ADULT_FILTER_ENABLED_NOTICE) }
+            val notice = getApplication<Application>().resources.getString(R.string.message_adult_filter_enabled)
+            updateState { copy(errorMessage = notice) }
         }
         _state.value.query.trim().takeIf { it.isNotEmpty() && _state.value.results.isNotEmpty() }
             ?.let(::runAggregatedSearch)
@@ -548,7 +553,8 @@ class MangaViewModel internal constructor(
         if (next != null) {
             reader.openChapterFromDetail(details, next)
         } else if (details.chapters.isNotEmpty()) {
-            updateState { copy(errorMessage = "Hai già letto tutti i capitoli di ${details.title}") }
+            val notice = getApplication<Application>().resources.getString(R.string.message_all_chapters_read, details.title)
+            updateState { copy(errorMessage = notice) }
         }
     }
 
@@ -669,9 +675,10 @@ class MangaViewModel internal constructor(
                     } ?: error("Stream di output nullo")
                 }.isSuccess
             }
-            updateState {
-                copy(errorMessage = if (ok) "Backup esportato" else "Esportazione del backup non riuscita")
-            }
+            val notice = getApplication<Application>().resources.getString(
+                if (ok) R.string.message_backup_exported else R.string.message_backup_export_failed,
+            )
+            updateState { copy(errorMessage = notice) }
         }
     }
 
@@ -688,7 +695,8 @@ class MangaViewModel internal constructor(
                 }.getOrNull()
             }
             if (result == null) {
-                updateState { copy(errorMessage = "File di backup non valido") }
+                val notice = getApplication<Application>().resources.getString(R.string.message_backup_invalid)
+                updateState { copy(errorMessage = notice) }
                 return@launch
             }
             mangaDescriptionCache.putAll(result.favoriteDescriptions)
@@ -731,9 +739,12 @@ class MangaViewModel internal constructor(
         }
     }
 
-    private fun restoreMessage(result: BackupRestoreResult): String = when (result.mode) {
-        BackupRestoreMode.MERGE -> "Backup unito: ${result.favoritesAdded} nuovi preferiti"
-        BackupRestoreMode.REPLACE -> "Backup ripristinato: ${result.favoritesTotal} preferiti"
+    private fun restoreMessage(result: BackupRestoreResult): String {
+        val (message, count) = when (result.mode) {
+            BackupRestoreMode.MERGE -> R.plurals.message_backup_merged to result.favoritesAdded
+            BackupRestoreMode.REPLACE -> R.plurals.message_backup_restored to result.favoritesTotal
+        }
+        return getApplication<Application>().resources.getQuantityString(message, count, count)
     }
 
     fun openStorageManager() {
@@ -1230,7 +1241,8 @@ class MangaViewModel internal constructor(
                             errorMessage = userFacingErrorMessage(
                                 resources = getApplication<Application>().resources,
                                 exc = exc,
-                                fallback = "Errore nel caricare il manga",
+                                fallback = getApplication<Application>().resources
+                                    .getString(R.string.message_manga_load_failed),
                                 sourceName = MangaSourceCatalog.displayName(binding.sourceId),
                             ),
                             errorRetrySearchResult = result,
@@ -1245,8 +1257,11 @@ class MangaViewModel internal constructor(
                 val fallbackNotice = firstFailure
                     ?.takeIf { (failed, _) -> failed.sourceId != fetched.binding.sourceId }
                     ?.let { (failed, _) ->
-                        "${MangaSourceCatalog.displayName(failed.sourceId)} non risponde: " +
-                            "aperto da ${MangaSourceCatalog.displayName(fetched.binding.sourceId)}"
+                        getApplication<Application>().resources.getString(
+                            R.string.message_source_fallback,
+                            MangaSourceCatalog.displayName(failed.sourceId),
+                            MangaSourceCatalog.displayName(fetched.binding.sourceId),
+                        )
                     }
                 cacheMangaDescription(
                     details.sourceId,
@@ -1295,7 +1310,8 @@ class MangaViewModel internal constructor(
                         errorMessage = userFacingErrorMessage(
                             resources = getApplication<Application>().resources,
                             exc = exc,
-                            fallback = "Errore nel caricare il manga",
+                            fallback = getApplication<Application>().resources
+                                .getString(R.string.message_manga_load_failed),
                             sourceName = MangaSourceCatalog.displayName(result.sourceId),
                         ),
                         errorRetrySearchResult = result,
@@ -1371,7 +1387,13 @@ class MangaViewModel internal constructor(
                             mangaUrl = result.mangaUrl,
                             coverUrl = result.coverUrl,
                             isLoading = false,
-                            errorMessage = exc.message ?: "Errore caricamento trama",
+                            errorMessage = userFacingErrorMessage(
+                                resources = getApplication<Application>().resources,
+                                exc = exc,
+                                fallback = getApplication<Application>().resources
+                                    .getString(R.string.message_description_load_failed),
+                                sourceName = MangaSourceCatalog.displayName(result.sourceId),
+                            ),
                         ),
                     )
                 }
@@ -1766,7 +1788,11 @@ class MangaViewModel internal constructor(
                 // zero risultati significa "non ce l'ha nessuno", non "la ricerca è rotta".
                 val friendly = lastFailure
                     ?.takeIf { failures == queried.size }
-                    ?.let { userFacingErrorMessage(getApplication<Application>().resources, it, "Errore di ricerca") }
+                    ?.let {
+                        val resources = getApplication<Application>().resources
+                        val fallback = resources.getString(R.string.message_search_failed)
+                        userFacingErrorMessage(resources, it, fallback)
+                    }
                 val grouped = SeriesGrouping.groupResults(interleaved, pinned + aniCandidates)
                 adultSearchKeys += adultSearchRegistryKeys(interleaved, grouped, pinned + aniCandidates)
                 // Filtro per adulti: il segnale arriva dai candidati AniList di questa stessa

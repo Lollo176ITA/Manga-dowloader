@@ -12,7 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.data.anilist.AniListScoreFormat
@@ -34,6 +36,7 @@ internal fun AppDialogsHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
 
     state.parentalPinSetupState?.let { setupState ->
         ParentalPinSetupDialog(
@@ -88,7 +91,7 @@ internal fun AppDialogsHost(
                             Intent(Intent.ACTION_VIEW, tracking.siteUrl().toUri()),
                         )
                     } catch (_: ActivityNotFoundException) {
-                        scope.launch { snackbarHostState.showSnackbar("Nessun browser disponibile") }
+                        scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.app_no_browser)) }
                     }
                 },
                 onDismiss = viewModel::dismissAniListTracker,

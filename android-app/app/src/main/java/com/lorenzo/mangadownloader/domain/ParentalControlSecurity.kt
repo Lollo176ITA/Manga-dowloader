@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.domain
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -71,9 +73,11 @@ fun parentalPinLockoutMillis(failedAttempts: Int): Long {
 }
 
 /** "30 secondi", "2 minuti": quanto manca allo sblocco, arrotondato per eccesso. Pura. */
-fun parentalLockoutLabel(remainingMillis: Long): String {
+fun parentalLockoutLabel(remainingMillis: Long, resources: Resources): String {
     val seconds = ((remainingMillis + 999) / 1000).coerceAtLeast(1)
-    if (seconds < 60) return if (seconds == 1L) "1 secondo" else "$seconds secondi"
-    val minutes = (seconds + 59) / 60
-    return if (minutes == 1L) "1 minuto" else "$minutes minuti"
+    if (seconds < 60) {
+        return resources.getQuantityString(R.plurals.parental_lockout_seconds, seconds.toInt(), seconds.toInt())
+    }
+    val minutes = ((seconds + 59) / 60).toInt()
+    return resources.getQuantityString(R.plurals.parental_lockout_minutes, minutes, minutes)
 }

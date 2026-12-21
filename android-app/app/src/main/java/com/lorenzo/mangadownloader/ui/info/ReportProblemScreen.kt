@@ -59,14 +59,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.report.FeedbackDraft
 import com.lorenzo.mangadownloader.data.report.FeedbackReporter
 import com.lorenzo.mangadownloader.data.report.ReportCategory
+import com.lorenzo.mangadownloader.data.report.ReportSubtype
 import com.lorenzo.mangadownloader.data.report.rememberFeedbackAudioRecorder
 import com.lorenzo.mangadownloader.data.report.subtypes
 import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
@@ -92,7 +95,7 @@ fun ReportProblemScreen(
     var submitting by remember { mutableStateOf(false) }
 
     var category by remember { mutableStateOf<ReportCategory?>(null) }
-    var subtype by remember { mutableStateOf<String?>(null) }
+    var subtype by remember { mutableStateOf<ReportSubtype?>(null) }
     var message by rememberSaveable { mutableStateOf("") }
     var contactEmail by rememberSaveable { mutableStateOf("") }
     var images by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -131,7 +134,7 @@ fun ReportProblemScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text(
-            text = "Raccontaci cosa non va o cosa vorresti. Più dettagli dai, prima possiamo aiutarti.",
+            text = stringResource(R.string.report_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -142,7 +145,7 @@ fun ReportProblemScreen(
                 color = MaterialTheme.colorScheme.errorContainer,
             ) {
                 Text(
-                    text = "Le segnalazioni non sono ancora configurate in questa build.",
+                    text = stringResource(R.string.report_not_configured),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(12.dp),
@@ -152,13 +155,13 @@ fun ReportProblemScreen(
 
         // 1) Tipo
         Column {
-            FormLabel("Di cosa si tratta?")
+            FormLabel(stringResource(R.string.report_category_question))
             DropdownField(
-                value = category?.label.orEmpty(),
-                placeholder = "Scegli il tipo",
-                options = ReportCategory.entries.map { it.label },
-                onSelect = { label ->
-                    val picked = ReportCategory.entries.first { it.label == label }
+                value = category?.let { stringResource(it.labelRes) }.orEmpty(),
+                placeholder = stringResource(R.string.report_category_placeholder),
+                options = ReportCategory.entries,
+                optionLabel = { stringResource(it.labelRes) },
+                onSelect = { picked ->
                     if (category != picked) {
                         category = picked
                         subtype = null
@@ -170,11 +173,12 @@ fun ReportProblemScreen(
         // 2) Sottotipo (dipende dalla categoria)
         category?.let { selectedCategory ->
             Column {
-                FormLabel("Che tipo?")
+                FormLabel(stringResource(R.string.report_subtype_prompt))
                 DropdownField(
-                    value = subtype.orEmpty(),
-                    placeholder = "Scegli…",
+                    value = subtype?.let { stringResource(it.labelRes) }.orEmpty(),
+                    placeholder = stringResource(R.string.report_subtype_placeholder),
                     options = selectedCategory.subtypes(),
+                    optionLabel = { stringResource(it.labelRes) },
                     onSelect = { subtype = it },
                 )
             }
@@ -182,21 +186,21 @@ fun ReportProblemScreen(
 
         // 3) Descrizione (compare dopo aver scelto il sottotipo)
         if (subtype != null) Column {
-            FormLabel("Descrizione")
+            FormLabel(stringResource(R.string.report_description))
             OutlinedTextField(
                 value = message,
                 onValueChange = { message = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp),
-                placeholder = { Text("Descrivi il problema o l'idea. Per i bug: cosa facevi e cosa è successo.") },
+                placeholder = { Text(stringResource(R.string.report_description_placeholder)) },
                 shape = MaterialTheme.shapes.large,
             )
         }
 
         // 4) Allegati (compaiono dopo la descrizione)
         if (canSubmit) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FormLabel("Allegati (facoltativi)")
+            FormLabel(stringResource(R.string.report_attachments))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalButton(
                     onClick = {
@@ -208,7 +212,7 @@ fun ReportProblemScreen(
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Immagini")
+                    Text(stringResource(R.string.report_images))
                 }
             }
 
@@ -244,14 +248,14 @@ fun ReportProblemScreen(
 
         // 5) Email facoltativa (dopo la descrizione)
         if (canSubmit) Column {
-            FormLabel("La tua email (facoltativa)")
+            FormLabel(stringResource(R.string.report_email_label))
             OutlinedTextField(
                 value = contactEmail,
                 onValueChange = { contactEmail = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("email@esempio.com") },
-                supportingText = { Text("Lasciala solo se vuoi essere ricontattato.") },
+                placeholder = { Text(stringResource(R.string.report_email_placeholder)) },
+                supportingText = { Text(stringResource(R.string.report_email_help)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = MaterialTheme.shapes.large,
             )
@@ -265,7 +269,7 @@ fun ReportProblemScreen(
                 if (recorder.isRecording) recorder.stop()
                 val draft = FeedbackDraft(
                     category = selectedCategory,
-                    subtype = selectedSubtype,
+                    subtype = selectedSubtype.reportText,
                     message = message,
                     contactEmail = contactEmail,
                     imageUris = images,
@@ -296,7 +300,7 @@ fun ReportProblemScreen(
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
             }
             Spacer(Modifier.width(8.dp))
-            Text(if (submitting) "Invio…" else "Invia segnalazione")
+            Text(stringResource(if (submitting) R.string.report_sending else R.string.report_send))
         }
     }
 }
@@ -315,11 +319,12 @@ private fun FormLabel(text: String) {
 /** Menù a tendina (select) read-only sullo stile del selettore server dell'app. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun DropdownField(
+private fun <T> DropdownField(
     value: String,
     placeholder: String,
-    options: List<String>,
-    onSelect: (String) -> Unit,
+    options: List<T>,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -345,7 +350,7 @@ private fun DropdownField(
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option) },
+                    text = { Text(optionLabel(option)) },
                     onClick = {
                         onSelect(option)
                         expanded = false
@@ -365,7 +370,7 @@ private fun AttachmentThumbnail(
     Box(modifier = Modifier.size(76.dp)) {
         AsyncImage(
             model = uri,
-            contentDescription = "Immagine allegata",
+            contentDescription = stringResource(R.string.report_attached_image),
             modifier = Modifier
                 .fillMaxSize()
                 .clip(MaterialTheme.shapes.medium),
@@ -381,7 +386,7 @@ private fun AttachmentThumbnail(
             IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Rimuovi immagine",
+                    contentDescription = stringResource(R.string.report_remove_image),
                     tint = androidx.compose.ui.graphics.Color.White,
                     modifier = Modifier.size(18.dp),
                 )
@@ -417,7 +422,7 @@ private fun VoiceRecorderRow(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "Registrazione… $durationLabel",
+                    text = stringResource(R.string.report_recording, durationLabel),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
@@ -425,7 +430,7 @@ private fun VoiceRecorderRow(
                 IconButton(onClick = onStop) {
                     Icon(
                         imageVector = Icons.Default.Stop,
-                        contentDescription = "Ferma registrazione",
+                        contentDescription = stringResource(R.string.report_stop_recording),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
@@ -448,14 +453,14 @@ private fun VoiceRecorderRow(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "Messaggio vocale ($durationLabel)",
+                    text = stringResource(R.string.report_voice_message, durationLabel),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onDiscard) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Elimina messaggio vocale",
+                        contentDescription = stringResource(R.string.report_delete_voice),
                     )
                 }
             }
@@ -464,7 +469,7 @@ private fun VoiceRecorderRow(
         else -> OutlinedButton(onClick = onStart) {
             Icon(Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Registra messaggio vocale")
+            Text(stringResource(R.string.report_record_voice))
         }
     }
 }

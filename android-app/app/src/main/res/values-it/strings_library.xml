@@ -1,0 +1,156 @@
+<resources>
+    <!-- Preferiti -->
+    <string name="favorites_search_placeholder">Cerca nei preferiti</string>
+    <string name="favorites_filter_all">Tutti</string>
+    <string name="favorites_sort_cd">Ordina preferiti e scaffali</string>
+    <string name="favorites_manage_shelves">Gestisci scaffali</string>
+    <string name="favorites_empty_title">Nessun preferito</string>
+    <string name="favorites_empty_description">Aggiungi un manga ai preferiti toccando la stella nella ricerca.</string>
+    <string name="favorites_empty_action">Cerca manga</string>
+    <string name="favorites_no_match_title">Nessun preferito corrisponde</string>
+    <string name="favorites_reset_filters">Azzera filtri</string>
+    <string name="favorites_unmatched_click_label">Cerca sulle fonti</string>
+    <string name="favorites_unmatched_state">Senza scan</string>
+    <string name="favorites_unmatched_header">Senza scan · %1$d</string>
+    <string name="favorites_collapse">Comprimi</string>
+    <string name="favorites_expand">Espandi</string>
+    <string name="favorites_unmatched_description">Preferiti del tuo account AniList che nessuna fonte attiva ha. Tocca un titolo per cercarlo di nuovo.</string>
+    <string name="favorites_no_shelves_summary">Su nessuno scaffale</string>
+    <string name="favorites_reading_state_manual">%1$s · scelto da te</string>
+    <string name="favorites_reading_state_auto">%1$s · automatico</string>
+    <string name="favorites_reading_state_title">Stato di lettura</string>
+    <string name="favorites_automatic">Automatico</string>
+    <string name="favorites_automatic_now">Ora: %1$s</string>
+    <string name="favorites_until_resume">Finché non riprendi a leggere</string>
+    <string name="favorites_shelf_name_label">Nome</string>
+    <string name="favorites_shelf_name_error">Scegli un nome non vuoto e non già usato</string>
+    <string name="favorites_shelves_title">Scaffali</string>
+    <string name="favorites_new_shelf">Nuovo scaffale</string>
+    <string name="favorites_create">Crea</string>
+    <string name="favorites_shelves_empty">Gli scaffali raccolgono i preferiti come vuoi tu. Un preferito può stare su più scaffali.</string>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d preferito</item>
+        <item quantity="many">%1$d preferiti</item>
+        <item quantity="other">%1$d preferiti</item>
+    </plurals>
+    <string name="favorites_rename_cd">Rinomina %1$s</string>
+    <string name="favorites_delete_cd">Elimina %1$s</string>
+    <string name="favorites_rename_shelf_title">Rinomina scaffale</string>
+    <string name="favorites_rename">Rinomina</string>
+    <string name="favorites_delete_shelf_title">Elimina scaffale</string>
+    <string name="favorites_delete_shelf_text">Eliminare \"%1$s\"? I preferiti restano, perdono solo questa etichetta.</string>
+
+    <!-- Libreria -->
+    <string name="library_search_placeholder">Cerca nella libreria</string>
+    <string name="library_empty_title">Nessun manga scaricato</string>
+    <string name="library_empty_description">Cerca un manga e scarica i capitoli per leggerli offline, anche senza connessione.</string>
+    <string name="library_empty_action">Cerca manga</string>
+    <string name="library_no_match_title">Nessun manga corrisponde</string>
+    <string name="library_clear_search">Cancella ricerca</string>
+    <string name="library_stop_downloads">Ferma download</string>
+    <string name="library_stop_dialog_title">Ferma download</string>
+    <string name="library_stop_series_text">Vuoi fermare il download di %1$s? I capitoli già scaricati restano in libreria.</string>
+    <string name="library_stop_confirm">Ferma</string>
+    <plurals name="library_stop_all_text">
+        <item quantity="one">Vuoi fermare tutti i download in corso? Riguarda %1$d serie in coda.</item>
+        <item quantity="many">Vuoi fermare tutti i download in corso? Riguarda %1$d serie in coda.</item>
+        <item quantity="other">Vuoi fermare tutti i download in corso? Riguarda %1$d serie in coda.</item>
+    </plurals>
+    <string name="library_stop_current_text">Vuoi fermare il download in corso?</string>
+    <plurals name="library_downloaded_chapters">
+        <item quantity="one">%1$d capitolo scaricato</item>
+        <item quantity="many">%1$d capitoli scaricati</item>
+        <item quantity="other">%1$d capitoli scaricati</item>
+    </plurals>
+    <string name="library_download_started">Download avviato</string>
+    <string name="library_queued">In coda</string>
+    <string name="library_delete_manga_title">Elimina manga</string>
+    <string name="library_delete_manga_text">Vuoi eliminare %1$s dalla memoria del telefono?</string>
+    <string name="library_info_downloaded">Capitoli scaricati: %1$d</string>
+    <string name="library_info_total">Capitoli totali: %1$d</string>
+    <string name="library_info_progress">Progresso: %1$s</string>
+    <string name="library_info_size">Dimensione: %1$s</string>
+    <string name="library_info_path">Percorso: %1$s</string>
+    <string name="library_info_source">Sorgente: %1$s</string>
+    <plurals name="library_read_count">
+        <item quantity="one">%1$d letto</item>
+        <item quantity="many">%1$d letti</item>
+        <item quantity="other">%1$d letti</item>
+    </plurals>
+    <string name="library_progress_completed">Completato · %1$d / %2$d</string>
+    <string name="library_progress_percent">%1$d%% letto · %2$d / %3$d</string>
+    <string name="library_reading_in_progress">Lettura in corso</string>
+    <string name="library_resume_from_page">Riprendi da pagina %1$d di %2$d</string>
+
+    <!-- Dettaglio serie -->
+    <plurals name="detail_available">
+        <item quantity="one">%1$s disponibile</item>
+        <item quantity="many">%1$s disponibili</item>
+        <item quantity="other">%1$s disponibili</item>
+    </plurals>
+    <string name="detail_go_top_cd">Vai in cima alla lista</string>
+    <string name="detail_go_last_read_cd">Vai all\'ultimo capitolo letto</string>
+    <string name="detail_go_bottom_cd">Vai in fondo alla lista</string>
+    <string name="detail_download_fab">Scarica…</string>
+    <string name="detail_source_label">Fonte</string>
+    <string name="detail_source_loading">Carico…</string>
+    <string name="detail_source_last_chapter">%1$s · ultimo: %2$s</string>
+    <string name="detail_range_title">Seleziona intervallo download</string>
+    <string name="detail_range_from">Da</string>
+    <string name="detail_range_to">A</string>
+    <plurals name="detail_range_selected">
+        <item quantity="one">%1$d capitolo selezionato</item>
+        <item quantity="many">%1$d capitoli selezionati</item>
+        <item quantity="other">%1$d capitoli selezionati</item>
+    </plurals>
+    <plurals name="detail_range_skipped">
+        <item quantity="one">%1$d già scaricato verrà saltato</item>
+        <item quantity="many">%1$d già scaricati verranno saltati</item>
+        <item quantity="other">%1$d già scaricati verranno saltati</item>
+    </plurals>
+    <string name="detail_range_summary_with_skipped">%1$s · %2$s</string>
+    <string name="detail_auto_download_title">Download automatico</string>
+    <string name="detail_auto_download_description">Scarica da solo i capitoli successivi mentre leggi.</string>
+    <string name="detail_auto_download_enable">Attiva</string>
+    <string name="detail_download_count">Scarica %1$d</string>
+    <string name="detail_already_downloaded">Già scaricati</string>
+
+    <!-- Ricerca -->
+    <string name="search_placeholder">Cerca manga</string>
+    <string name="search_failed_title">Ricerca non riuscita</string>
+    <plurals name="search_results_all">
+        <item quantity="one">%1$d risultato da tutte le fonti</item>
+        <item quantity="many">%1$d risultati da tutte le fonti</item>
+        <item quantity="other">%1$d risultati da tutte le fonti</item>
+    </plurals>
+    <plurals name="search_results_ita">
+        <item quantity="one">%1$d risultato dalle fonti in italiano</item>
+        <item quantity="many">%1$d risultati dalle fonti in italiano</item>
+        <item quantity="other">%1$d risultati dalle fonti in italiano</item>
+    </plurals>
+    <plurals name="search_results_eng">
+        <item quantity="one">%1$d risultato dalle fonti in inglese</item>
+        <item quantity="many">%1$d risultati dalle fonti in inglese</item>
+        <item quantity="other">%1$d risultati dalle fonti in inglese</item>
+    </plurals>
+    <plurals name="search_source_count">
+        <item quantity="one">%1$d fonte</item>
+        <item quantity="many">%1$d fonti</item>
+        <item quantity="other">%1$d fonti</item>
+    </plurals>
+    <string name="search_start_title">Cerca un manga</string>
+    <string name="search_start_description">Digita il titolo nella barra qui sopra per trovare manga da leggere o scaricare.</string>
+    <string name="search_no_results_title">Nessun risultato</string>
+    <string name="search_no_results_any">Nessun manga trovato per \"%1$s\" su nessuna fonte. Prova con un altro titolo.</string>
+    <string name="search_no_results_all">Nessun manga trovato per \"%1$s\" su tutte le fonti.</string>
+    <string name="search_no_results_ita">Nessun manga trovato per \"%1$s\" sulle fonti in italiano.</string>
+    <string name="search_no_results_eng">Nessun manga trovato per \"%1$s\" sulle fonti in inglese.</string>
+    <string name="search_clear">Cancella ricerca</string>
+    <string name="search_all_sources">Cerca su tutte le fonti</string>
+    <string name="search_scope_all">Tutte</string>
+    <string name="search_info_loading">Caricamento trama...</string>
+    <string name="search_info_unavailable">Trama non disponibile.</string>
+    <string name="search_locked_title">Ricerca protetta</string>
+    <string name="search_locked_description">Il controllo genitori chiede il PIN per cercare nuovi manga.</string>
+    <string name="search_unlock">Sblocca</string>
+</resources>

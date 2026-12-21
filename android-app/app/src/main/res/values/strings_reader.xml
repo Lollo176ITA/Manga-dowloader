@@ -1,0 +1,34 @@
+<resources>
+    <string name="reader_empty_title">No pages available</string>
+    <string name="reader_empty_description">It may be a network or source problem.</string>
+    <string name="reader_page_failed">Page didn\'t load</string>
+    <string name="reader_tap_to_retry">Tap to retry</string>
+    <string name="reader_title_fallback">Reader</string>
+    <string name="reader_save_chapter">Save chapter to library</string>
+    <string name="reader_previous_chapter">Previous chapter</string>
+    <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_page_scrubber">Quick page slider</string>
+    <string name="reader_close_settings">Close reader settings</string>
+    <string name="reader_settings">Reader settings</string>
+    <string name="reader_reading_mode">Reading mode</string>
+    <string name="reader_double_pages">Double pages</string>
+    <string name="reader_brightness">Reader brightness</string>
+    <string name="reader_brightness_off" formatted="false">100% (Off)</string>
+    <string name="reader_page_spacing">Space between pages</string>
+    <string name="reader_spacing_zero">None</string>
+    <string name="reader_spacing_small">Small</string>
+    <string name="reader_spacing_medium">Medium</string>
+    <string name="reader_spacing_large">Large</string>
+    <string name="reader_double_tap">Double tap</string>
+    <string name="reader_screen_on">Screen on</string>
+    <string name="reader_rotation">Rotation</string>
+    <string name="reader_series_only">This series only</string>
+    <string name="reader_back_to_page">Back to page %1$d</string>
+    <string name="reader_page_short">Page %1$d</string>
+    <string name="reader_error_open">Couldn\'t open the reader</string>
+    <string name="reader_error_open_online">Couldn\'t open the online reader</string>
+    <string name="reader_error_delete_chapter">Couldn\'t delete the chapter</string>
+    <string name="reader_error_delete_read">Couldn\'t delete the read chapters</string>
+    <string name="reader_error_delete_manga">Couldn\'t delete the manga</string>
+    <string name="reader_error_load_library">Couldn\'t load the library</string>
+</resources>

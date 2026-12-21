@@ -41,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.SourceOptionUi
 import com.lorenzo.mangadownloader.data.anilist.AniListTracking
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
@@ -49,8 +52,11 @@ import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
-import com.lorenzo.mangadownloader.data.model.readingUnitPlural
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedLabel
+import com.lorenzo.mangadownloader.domain.reading.readingUnitCountLabel
 import com.lorenzo.mangadownloader.domain.series.isRead
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackingRow
 import com.lorenzo.mangadownloader.ui.components.ChapterRow
@@ -96,6 +102,7 @@ fun DetailScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    val resources = LocalResources.current
     val chapters = details.chapters
     val chapterListItems = remember(chapters) { buildChapterListItems(chapters) }
     val hasChapters = chapters.isNotEmpty()
@@ -131,8 +138,12 @@ fun DetailScreen(
             SeriesHeader(
                 coverModel = details.coverUrl,
                 title = details.title,
-                subtitle = "${chapters.size} ${readingUnitPlural(chapters)} disponibili",
-                status = details.status.displayLabel(LocalResources.current),
+                subtitle = pluralStringResource(
+                    R.plurals.detail_available,
+                    chapters.size,
+                    readingUnitCountLabel(chapters, chapters.size, resources),
+                ),
+                status = details.status.displayLabel(resources),
                 statusColor = when (details.status) {
                     MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
                     MangaPublicationStatus.COMPLETED -> ReadGreen
@@ -221,11 +232,13 @@ fun DetailScreen(
                     } else {
                         Icons.Default.KeyboardDoubleArrowDown
                     },
-                    contentDescription = when {
-                        isAtJumpTarget -> "Vai in cima alla lista"
-                        jumpTarget.isLastRead -> "Vai all'ultimo capitolo letto"
-                        else -> "Vai in fondo alla lista"
-                    },
+                    contentDescription = stringResource(
+                        when {
+                            isAtJumpTarget -> R.string.detail_go_top_cd
+                            jumpTarget.isLastRead -> R.string.detail_go_last_read_cd
+                            else -> R.string.detail_go_bottom_cd
+                        },
+                    ),
                 )
             }
 
@@ -236,7 +249,7 @@ fun DetailScreen(
             ExtendedFloatingActionButton(
                 onClick = startSelectRange,
                 icon = { Icon(Icons.Default.Download, contentDescription = null) },
-                text = { Text("Scarica…") },
+                text = { Text(stringResource(R.string.detail_download_fab)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp)
@@ -320,6 +333,7 @@ private fun SourceSelector(
     onSwitchSource: (SourceOptionUi) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { open ->
@@ -336,7 +350,7 @@ private fun SourceSelector(
                 .fillMaxWidth(),
             readOnly = true,
             singleLine = true,
-            label = { Text("Fonte") },
+            label = { Text(stringResource(R.string.detail_source_label)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             shape = MaterialTheme.shapes.large,
         )
@@ -351,11 +365,18 @@ private fun SourceSelector(
                             )
                             Text(
                                 text = when {
-                                    option.isLoading -> "Carico…"
-                                    option.hasError -> "Non raggiungibile"
-                                    option.chapterCount != null ->
-                                        "${option.chapterCount} capitoli" +
-                                            (option.lastChapterLabel?.let { " · ultimo: $it" } ?: "")
+                                    option.isLoading -> stringResource(R.string.detail_source_loading)
+                                    option.hasError -> stringResource(R.string.common_source_unreachable)
+                                    option.chapterCount != null -> {
+                                        val count = chapterCountLabel(option.chapterCount, resources)
+                                        option.lastChapterLabel?.let {
+                                            stringResource(
+                                                R.string.detail_source_last_chapter,
+                                                count,
+                                                localizedChapterLabel(it, resources),
+                                            )
+                                        } ?: count
+                                    }
                                     else -> ""
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -496,9 +517,10 @@ private fun DownloadRangeDialog(
     onSelectEnd: (ChapterEntry) -> Unit,
     onConfirm: (ChapterEntry) -> Unit,
 ) {
+    val resources = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Seleziona intervallo download") },
+        title = { Text(stringResource(R.string.detail_range_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -507,14 +529,14 @@ private fun DownloadRangeDialog(
                     onExpandedChange = { if (it) onOpenStartMenu() else onDismissStartMenu() },
                 ) {
                     OutlinedTextField(
-                        value = startChapter.displayLabel(),
+                        value = startChapter.localizedLabel(resources),
                         onValueChange = {},
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Da") },
+                        label = { Text(stringResource(R.string.detail_range_from)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = startMenuExpanded)
                         },
@@ -526,7 +548,7 @@ private fun DownloadRangeDialog(
                     ) {
                         startOptions.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.displayLabel()) },
+                                text = { Text(candidate.localizedLabel(resources)) },
                                 onClick = { onSelectStart(candidate) },
                                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                             )
@@ -538,14 +560,14 @@ private fun DownloadRangeDialog(
                     onExpandedChange = { if (it) onOpenEndMenu() else onDismissEndMenu() },
                 ) {
                     OutlinedTextField(
-                        value = endChapter.displayLabel(),
+                        value = endChapter.localizedLabel(resources),
                         onValueChange = {},
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("A") },
+                        label = { Text(stringResource(R.string.detail_range_to)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = endMenuExpanded)
                         },
@@ -557,7 +579,7 @@ private fun DownloadRangeDialog(
                     ) {
                         endOptions.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.displayLabel()) },
+                                text = { Text(candidate.localizedLabel(resources)) },
                                 onClick = { onSelectEnd(candidate) },
                                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                             )
@@ -566,13 +588,23 @@ private fun DownloadRangeDialog(
                 }
                 // Riepilogo live: quanti capitoli si scaricheranno davvero (i già presenti
                 // vengono saltati dal worker), così la conferma non è più un "Avvia" alla cieca.
-                val skipNote = if (alreadyDownloadedCount > 0) {
-                    " · $alreadyDownloadedCount già scaricati verranno saltati"
+                val selectedText =
+                    pluralStringResource(R.plurals.detail_range_selected, selectedCount, selectedCount)
+                val summaryText = if (alreadyDownloadedCount > 0) {
+                    stringResource(
+                        R.string.detail_range_summary_with_skipped,
+                        selectedText,
+                        pluralStringResource(
+                            R.plurals.detail_range_skipped,
+                            alreadyDownloadedCount,
+                            alreadyDownloadedCount,
+                        ),
+                    )
                 } else {
-                    ""
+                    selectedText
                 }
                 Text(
-                    text = "$selectedCount capitoli selezionati$skipNote",
+                    text = summaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -593,18 +625,18 @@ private fun DownloadRangeDialog(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Download automatico",
+                                    text = stringResource(R.string.detail_auto_download_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                                 Text(
-                                    text = "Scarica da solo i capitoli successivi mentre leggi.",
+                                    text = stringResource(R.string.detail_auto_download_description),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                             TextButton(onClick = onEnableAutoDownload) {
-                                Text("Attiva")
+                                Text(stringResource(R.string.detail_auto_download_enable))
                             }
                         }
                     }
@@ -617,12 +649,18 @@ private fun DownloadRangeDialog(
                 onClick = { onConfirm(endChapter) },
                 enabled = toDownload > 0,
             ) {
-                Text(if (toDownload > 0) "Scarica $toDownload" else "Già scaricati")
+                Text(
+                    if (toDownload > 0) {
+                        stringResource(R.string.detail_download_count, toDownload)
+                    } else {
+                        stringResource(R.string.detail_already_downloaded)
+                    },
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )

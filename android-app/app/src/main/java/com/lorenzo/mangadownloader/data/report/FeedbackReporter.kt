@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.lorenzo.mangadownloader.BuildConfig
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.network.SharedHttpClient
 import com.lorenzo.mangadownloader.data.store.SettingsStore
 import com.lorenzo.mangadownloader.data.store.unreadableJsonKeys
@@ -25,36 +27,58 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Categoria di una segnalazione. [trelloLabel] è l'etichetta che il relay applica alla card
- * (deve essere una di quelle accettate da `report-relay`: bug, feature, altro, crash).
+ * Categoria di una segnalazione. [labelRes] è il testo mostrato; [reportName] è quello che
+ * finisce sulla card e resta in italiano qualunque sia la lingua dell'app. [trelloLabel] è
+ * l'etichetta che il relay applica alla card (deve essere una di quelle accettate da
+ * `report-relay`: bug, feature, altro, crash).
  */
-enum class ReportCategory(val label: String, val trelloLabel: String) {
-    BUG("Bug", "bug"),
-    FEATURE("Funzionalità", "feature"),
-    OTHER("Altro", "altro"),
+enum class ReportCategory(
+    @param:StringRes val labelRes: Int,
+    val reportName: String,
+    val trelloLabel: String,
+) {
+    BUG(R.string.report_category_bug, "Bug", "bug"),
+    FEATURE(R.string.report_category_feature, "Funzionalità", "feature"),
+    OTHER(R.string.report_category_other, "Altro", "altro"),
+}
+
+/** Sottotipo di una segnalazione: come sopra, [reportText] è il testo inviato, sempre in italiano. */
+enum class ReportSubtype(@param:StringRes val labelRes: Int, val reportText: String) {
+    CRASH(R.string.report_subtype_crash, "L'app si chiude / crash"),
+    DOWNLOAD(R.string.report_subtype_download, "Download"),
+    READER_PAGES(R.string.report_subtype_reader_pages, "Lettore / pagine"),
+    SEARCH_SOURCE(R.string.report_subtype_search_source, "Ricerca o fonte manga"),
+    INTERFACE(R.string.report_subtype_interface, "Interfaccia"),
+    NEW_SOURCE(R.string.report_subtype_new_source, "Nuova fonte manga"),
+    READER(R.string.report_subtype_reader, "Lettore"),
+    LIBRARY(R.string.report_subtype_library, "Libreria / organizzazione"),
+    NOTIFICATIONS(R.string.report_subtype_notifications, "Notifiche / aggiornamenti"),
+    QUESTION(R.string.report_subtype_question, "Domanda"),
+    FEEDBACK(R.string.report_subtype_feedback, "Feedback generale"),
+    OTHER(R.string.report_subtype_other, "Altro"),
 }
 
 /** Sottotipi proposti per categoria: l'utente ne sceglie uno per orientare il triage. */
-fun ReportCategory.subtypes(): List<String> = when (this) {
+fun ReportCategory.subtypes(): List<ReportSubtype> = when (this) {
     ReportCategory.BUG -> listOf(
-        "L'app si chiude / crash",
-        "Download",
-        "Lettore / pagine",
-        "Ricerca o fonte manga",
-        "Interfaccia",
-        "Altro",
+        ReportSubtype.CRASH,
+        ReportSubtype.DOWNLOAD,
+        ReportSubtype.READER_PAGES,
+        ReportSubtype.SEARCH_SOURCE,
+        ReportSubtype.INTERFACE,
+        ReportSubtype.OTHER,
     )
     ReportCategory.FEATURE -> listOf(
-        "Nuova fonte manga",
-        "Lettore",
-        "Libreria / organizzazione",
-        "Notifiche / aggiornamenti",
-        "Altro",
+        ReportSubtype.NEW_SOURCE,
+        ReportSubtype.READER,
+        ReportSubtype.LIBRARY,
+        ReportSubtype.NOTIFICATIONS,
+        ReportSubtype.OTHER,
     )
     ReportCategory.OTHER -> listOf(
-        "Domanda",
-        "Feedback generale",
-        "Altro",
+        ReportSubtype.QUESTION,
+        ReportSubtype.FEEDBACK,
+        ReportSubtype.OTHER,
     )
 }
 
@@ -96,11 +120,11 @@ object FeedbackReporter {
     suspend fun sendReport(context: Context, draft: FeedbackDraft): Boolean {
         if (!isConfigured()) return false
         val subtypeSuffix = if (draft.subtype.isNotBlank()) " · ${draft.subtype}" else ""
-        val title = "[${draft.category.label}$subtypeSuffix] MangApp ${BuildConfig.VERSION_NAME}"
+        val title = "[${draft.category.reportName}$subtypeSuffix] MangApp ${BuildConfig.VERSION_NAME}"
         val body = buildString {
             append(draft.message.trim())
             append("\n\n—\n")
-            append("Tipo: ${draft.category.label}$subtypeSuffix")
+            append("Tipo: ${draft.category.reportName}$subtypeSuffix")
             append("\nVersione: MangApp ${BuildConfig.VERSION_NAME}")
             append("\nDispositivo: ${deviceLine()}")
             append("\nContatto: ${draft.contactEmail.trim().ifBlank { "non fornito" }}")

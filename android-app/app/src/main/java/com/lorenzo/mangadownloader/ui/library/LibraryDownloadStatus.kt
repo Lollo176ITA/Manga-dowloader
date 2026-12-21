@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.library
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.work.WorkInfo
 import com.lorenzo.mangadownloader.DownloadWorker
@@ -223,12 +224,19 @@ fun DownloadedSeries.readProgressPercent(): Int {
     return ((readChapterCount() * 100f) / totalChapterCount.toFloat()).toInt()
 }
 
-fun DownloadedSeries.readProgressLabel(): String {
+fun DownloadedSeries.readProgressLabel(resources: Resources): String {
     val readCount = readChapterCount()
     return when {
-        totalChapterCount <= 0 -> "$readCount letti"
-        readCount >= totalChapterCount -> "Completato · $readCount / $totalChapterCount"
-        else -> "${readProgressPercent()}% letto · $readCount / $totalChapterCount"
+        totalChapterCount <= 0 ->
+            resources.getQuantityString(R.plurals.library_read_count, readCount, readCount)
+        readCount >= totalChapterCount ->
+            resources.getString(R.string.library_progress_completed, readCount, totalChapterCount)
+        else -> resources.getString(
+            R.string.library_progress_percent,
+            readProgressPercent(),
+            readCount,
+            totalChapterCount,
+        )
     }
 }
 
@@ -236,13 +244,13 @@ fun DownloadedChapter.hasReaderProgress(): Boolean {
     return readerPageIndex != null
 }
 
-fun DownloadedChapter.readerProgressDescription(): String {
-    val pageIndex = readerPageIndex ?: return "Lettura in corso"
+fun DownloadedChapter.readerProgressDescription(resources: Resources): String {
+    val pageIndex = readerPageIndex
     val pageCount = readerPageCount
-    return if (pageCount != null && pageCount > 0) {
-        "Riprendi da pagina ${pageIndex + 1} di $pageCount"
+    return if (pageIndex != null && pageCount != null && pageCount > 0) {
+        resources.getString(R.string.library_resume_from_page, pageIndex + 1, pageCount)
     } else {
-        "Lettura in corso"
+        resources.getString(R.string.library_reading_in_progress)
     }
 }
 

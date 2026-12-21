@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.library
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.domain.appLocale
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
 import com.lorenzo.mangadownloader.ui.components.CoverImage
 import com.lorenzo.mangadownloader.ui.components.DeleteReadChaptersDialog
@@ -33,7 +39,6 @@ import com.lorenzo.mangadownloader.ui.components.SeriesDownloadSummary
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 import com.lorenzo.mangadownloader.ui.theme.ReadGreen
 import java.io.File
-import java.util.Locale
 
 @Composable
 fun LibrarySeriesCard(
@@ -51,6 +56,7 @@ fun LibrarySeriesCard(
     var showInfoDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showDeleteReadDialog by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
     // Capitoli letti eliminabili: se zero, la voce di menu non compare.
     val readChapters = remember(series) { series?.readDownloadedChapters().orEmpty() }
 
@@ -88,16 +94,20 @@ fun LibrarySeriesCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = when {
-                        series != null -> "${series.chapters.size} capitoli scaricati"
-                        downloadStatus?.totalChapters?.let { it > 0 } == true -> "Download avviato"
-                        else -> "In coda"
+                        series != null -> pluralStringResource(
+                            R.plurals.library_downloaded_chapters,
+                            series.chapters.size,
+                            series.chapters.size,
+                        )
+                        downloadStatus?.totalChapters?.let { it > 0 } == true -> stringResource(R.string.library_download_started)
+                        else -> stringResource(R.string.library_queued)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 series?.let {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = it.readProgressLabel(),
+                        text = it.readProgressLabel(resources),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isFullyRead) ReadGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -154,11 +164,11 @@ fun LibrarySeriesCard(
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
             title = { Text(series.title) },
-            text = { Text(buildSeriesInfoText(series)) },
+            text = { Text(buildSeriesInfoText(series, resources)) },
             shape = MaterialTheme.shapes.extraLarge,
             confirmButton = {
                 TextButton(onClick = { showInfoDialog = false }) {
-                    Text("Chiudi")
+                    Text(stringResource(R.string.common_close))
                 }
             },
         )
@@ -166,9 +176,9 @@ fun LibrarySeriesCard(
 
     if (showDeleteDialog && series != null) {
         ConfirmationDialog(
-            title = "Elimina manga",
-            text = "Vuoi eliminare ${series.title} dalla memoria del telefono?",
-            confirmLabel = "Elimina",
+            title = stringResource(R.string.library_delete_manga_title),
+            text = stringResource(R.string.library_delete_manga_text, series.title),
+            confirmLabel = stringResource(R.string.common_delete),
             onDismiss = { showDeleteDialog = false },
             onConfirm = {
                 showDeleteDialog = false
@@ -192,23 +202,23 @@ fun LibrarySeriesCard(
     }
 }
 
-private fun buildSeriesInfoText(series: DownloadedSeries): String {
+private fun buildSeriesInfoText(series: DownloadedSeries, resources: Resources): String {
     val totalSizeBytes = series.directory.walkTopDown()
         .filter(File::isFile)
         .sumOf(File::length)
     return buildString {
-        appendLine("Capitoli scaricati: ${series.chapters.size}")
-        appendLine("Capitoli totali: ${series.totalChapterCount}")
-        appendLine("Progresso: ${series.readProgressLabel()}")
-        appendLine("Dimensione: ${formatBytes(totalSizeBytes)}")
-        appendLine("Percorso: ${series.directory.absolutePath}")
+        appendLine(resources.getString(R.string.library_info_downloaded, series.chapters.size))
+        appendLine(resources.getString(R.string.library_info_total, series.totalChapterCount))
+        appendLine(resources.getString(R.string.library_info_progress, series.readProgressLabel(resources)))
+        appendLine(resources.getString(R.string.library_info_size, formatBytes(totalSizeBytes, resources)))
+        appendLine(resources.getString(R.string.library_info_path, series.directory.absolutePath))
         series.mangaUrl?.takeIf(String::isNotBlank)?.let { url ->
-            appendLine("Sorgente: $url")
+            appendLine(resources.getString(R.string.library_info_source, url))
         }
     }.trim()
 }
 
-internal fun formatBytes(bytes: Long): String {
+internal fun formatBytes(bytes: Long, resources: Resources): String {
     if (bytes < 1024) return "$bytes B"
     val units = listOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
@@ -217,5 +227,5 @@ internal fun formatBytes(bytes: Long): String {
         value /= 1024.0
         unitIndex += 1
     }
-    return String.format(Locale.getDefault(), "%.1f %s", value, units[unitIndex])
+    return String.format(resources.appLocale(), "%.1f %s", value, units[unitIndex])
 }

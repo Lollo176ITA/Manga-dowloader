@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.TutorialPhase
 import com.lorenzo.mangadownloader.app.hidesAdultContent
@@ -67,6 +69,7 @@ import com.lorenzo.mangadownloader.domain.reading.canReopenStreaming
 import com.lorenzo.mangadownloader.domain.reading.computeHomeResume
 import com.lorenzo.mangadownloader.domain.reading.currentReadingStreak
 import com.lorenzo.mangadownloader.domain.reading.lastDiaryDays
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.CardDensity
 import com.lorenzo.mangadownloader.ui.components.LocalCardDensity
@@ -111,6 +114,7 @@ fun HomeScreen(
     onSetBlockHidden: (HomeBlock, Boolean) -> Unit,
 ) {
     val settings = state.settings
+    val resources = LocalResources.current
     // Densità globale delle card (impostazione stile tema): guida anche le varianti
     // compatte/estese dei blocchi Riprendi e Statistiche.
     val density = LocalCardDensity.current
@@ -215,7 +219,7 @@ fun HomeScreen(
                 // Modalità modifica: solo la lista dei blocchi come card, niente contenuti.
                 item(key = "edit-hint") {
                     Text(
-                        text = "Sposta i blocchi con le frecce, tocca l'occhio per nasconderli.",
+                        text = stringResource(R.string.home_edit_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -273,18 +277,18 @@ fun HomeScreen(
 
                         HomeBlock.FAVORITE_UPDATES -> item(key = "b-updates") {
                             HomeSection(
-                                title = "Novità dai preferiti",
-                                trailingActionLabel = "Vedi tutte",
+                                title = stringResource(R.string.home_updates_title),
+                                trailingActionLabel = stringResource(R.string.home_updates_see_all),
                                 onTrailingAction = onOpenAllUpdates,
                             ) {
                                 HomeCarousel(recentUpdates) { event ->
                                     MangaRowCard(
                                         coverModel = event.coverUrl,
                                         title = event.title,
-                                        subtitle = event.chapterLabel,
+                                        subtitle = localizedChapterLabel(event.chapterLabel, resources),
                                         onClick = { onOpenUpdate(event) },
                                         inCarousel = true,
-                                        cardStateDescription = "Non letto".takeIf { !event.seen },
+                                        cardStateDescription = stringResource(R.string.home_unread).takeIf { !event.seen },
                                         trailing = { if (!event.seen) UnseenDot() },
                                     )
                                 }
@@ -293,7 +297,7 @@ fun HomeScreen(
 
                         HomeBlock.DISCOVER -> {
                             item(key = "b-discover-header") {
-                                HomeSectionTitle(title = "Scopri")
+                                HomeSectionTitle(title = stringResource(R.string.home_discover_title))
                             }
                             item(key = "b-discover-genres") {
                                 HomeGenreRow(onOpenGenre = onOpenGenre)
@@ -301,9 +305,27 @@ fun HomeScreen(
                             val sectionsError = discovery.sectionsError
                             when {
                                 hasDiscoverSections -> {
-                                    discoverySection("Tendenze", discovery.trending, onPickDiscover, onShowDiscoverInfo)
-                                    discoverySection("Più votati", discovery.topRated, onPickDiscover, onShowDiscoverInfo)
-                                    discoverySection("Novità", discovery.newest, onPickDiscover, onShowDiscoverInfo)
+                                    discoverySection(
+                                        key = "trending",
+                                        title = resources.getString(R.string.home_discover_trending),
+                                        items = discovery.trending,
+                                        onPick = onPickDiscover,
+                                        onShowInfo = onShowDiscoverInfo,
+                                    )
+                                    discoverySection(
+                                        key = "top-rated",
+                                        title = resources.getString(R.string.home_discover_top_rated),
+                                        items = discovery.topRated,
+                                        onPick = onPickDiscover,
+                                        onShowInfo = onShowDiscoverInfo,
+                                    )
+                                    discoverySection(
+                                        key = "newest",
+                                        title = resources.getString(R.string.home_discover_newest),
+                                        items = discovery.newest,
+                                        onPick = onPickDiscover,
+                                        onShowInfo = onShowDiscoverInfo,
+                                    )
                                 }
                                 discovery.isLoadingSections -> item(key = "b-discover-loading") { HomeDiscoverLoading() }
                                 sectionsError != null -> item(key = "b-discover-error") {
@@ -314,7 +336,7 @@ fun HomeScreen(
 
                         HomeBlock.RECOMMENDED -> {
                             item(key = "b-recommended-header") {
-                                HomeSectionTitle(title = "Consigliati per te")
+                                HomeSectionTitle(title = stringResource(R.string.home_recommended_title))
                             }
                             when {
                                 recommendations.items.isNotEmpty() -> item(key = "b-recommended-row") {
@@ -340,8 +362,8 @@ fun HomeScreen(
 
                         HomeBlock.STATS -> item(key = "b-stats") {
                             HomeSection(
-                                title = "Statistiche",
-                                trailingActionLabel = "Vedi tutto",
+                                title = stringResource(R.string.home_stats_title),
+                                trailingActionLabel = stringResource(R.string.home_see_everything),
                                 onTrailingAction = onOpenStats,
                             ) {
                                 when (density) {
@@ -378,16 +400,16 @@ fun HomeScreen(
 
                         HomeBlock.HISTORY -> item(key = "b-history") {
                             HomeSection(
-                                title = "Letti di recente",
-                                trailingActionLabel = "Vedi tutto",
+                                title = stringResource(R.string.home_history_title),
+                                trailingActionLabel = stringResource(R.string.home_see_everything),
                                 onTrailingAction = onOpenHistory,
                             ) {
                                 HomeCarousel(readingHistory) { entry ->
                                     MangaRowCard(
                                         coverModel = entry.series?.coverFile,
                                         title = entry.memory.seriesTitle,
-                                        subtitle = entry.memory.chapterLabel,
-                                        caption = entry.memory.progressLabel(LocalResources.current),
+                                        subtitle = localizedChapterLabel(entry.memory.chapterLabel, resources),
+                                        caption = entry.memory.progressLabel(resources),
                                         onClick = when {
                                             entry.chapter != null -> {
                                                 { onResume(entry.chapter) }
@@ -399,7 +421,7 @@ fun HomeScreen(
                                             }
                                             else -> null
                                         },
-                                        onClickLabel = "Riapri il capitolo",
+                                        onClickLabel = stringResource(R.string.home_reopen_chapter),
                                         inCarousel = true,
                                     )
                                 }
@@ -459,21 +481,24 @@ private fun HomeBlockEditRow(
                     },
                 )
                 Text(
-                    text = if (hidden) "Nascosto" else block.editDescription(),
+                    text = if (hidden) stringResource(R.string.home_block_hidden) else block.editDescription(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = { onMove(block, true) }, enabled = index > 0) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Sposta su: ${block.displayName()}")
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.home_block_move_up, block.displayName()))
             }
             IconButton(onClick = { onMove(block, false) }, enabled = index < lastIndex) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Sposta giù: ${block.displayName()}")
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.home_block_move_down, block.displayName()))
             }
             IconButton(onClick = { onSetHidden(block, !hidden) }) {
                 Icon(
                     imageVector = if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (hidden) "Mostra: ${block.displayName()}" else "Nascondi: ${block.displayName()}",
+                    contentDescription = stringResource(
+                        if (hidden) R.string.home_block_show else R.string.home_block_hide,
+                        block.displayName(),
+                    ),
                 )
             }
         }
@@ -500,21 +525,21 @@ private fun HomeEmptyState(onSearchFirst: () -> Unit, modifier: Modifier = Modif
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "La tua Home si riempie mentre leggi",
+            text = stringResource(R.string.home_empty_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Qui troverai il capitolo da riprendere, le novità dei preferiti e i suggerimenti.",
+            text = stringResource(R.string.home_empty_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(20.dp))
         Button(onClick = onSearchFirst, shape = MaterialTheme.shapes.large) {
-            Text("Cerca il primo manga")
+            Text(stringResource(R.string.home_empty_search_first))
         }
     }
 }
@@ -544,7 +569,7 @@ private fun HomeDiscoverError(message: String, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onRetry) { Text("Riprova") }
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -555,36 +580,36 @@ private fun HomeStatsGrid(stats: HomeStats, streak: Int, modifier: Modifier = Mo
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
                 value = formatStatNumber(stats.chaptersRead, LocalResources.current),
-                label = "Capitoli letti",
+                label = stringResource(R.string.home_stats_chapters_read),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
                 value = formatStatNumber(stats.pagesRead, LocalResources.current),
-                label = "Pagine lette",
+                label = stringResource(R.string.home_stats_pages_read),
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
                 value = formatStatNumber(stats.seriesReadCount, LocalResources.current),
-                label = "Serie lette",
+                label = stringResource(R.string.home_stats_series_read),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
                 value = formatStatNumber(stats.seriesCount, LocalResources.current),
-                label = "Serie in libreria",
+                label = stringResource(R.string.home_stats_series_in_library),
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
                 value = formatStatNumber(streak, LocalResources.current),
-                label = if (streak == 1) "Giorno di fila" else "Giorni di fila",
+                label = pluralStringResource(R.plurals.home_stats_streak_days, streak),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
                 value = formatStatNumber(stats.favoritesCount, LocalResources.current),
-                label = "Preferiti",
+                label = stringResource(R.string.common_favorites),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -609,9 +634,9 @@ private fun HomeStatsCompactRow(stats: HomeStats, streak: Int, modifier: Modifie
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CompactStat(formatStatNumber(stats.chaptersRead, LocalResources.current), "Capitoli", Modifier.weight(1f))
-            CompactStat(formatStatNumber(stats.pagesRead, LocalResources.current), "Pagine", Modifier.weight(1f))
-            CompactStat(formatStatNumber(streak, LocalResources.current), "Di fila", Modifier.weight(1f))
+            CompactStat(formatStatNumber(stats.chaptersRead, LocalResources.current), stringResource(R.string.home_stats_chapters), Modifier.weight(1f))
+            CompactStat(formatStatNumber(stats.pagesRead, LocalResources.current), stringResource(R.string.home_stats_pages), Modifier.weight(1f))
+            CompactStat(formatStatNumber(streak, LocalResources.current), stringResource(R.string.home_stats_streak_short), Modifier.weight(1f))
         }
     }
 }
@@ -660,24 +685,30 @@ private fun StatTile(
     }
 }
 
-private fun HomeBlock.displayName(): String = when (this) {
-    HomeBlock.RESUME -> "Continua a leggere"
-    HomeBlock.FAVORITE_UPDATES -> "Novità dai preferiti"
-    HomeBlock.DISCOVER -> "Scopri"
-    HomeBlock.RECOMMENDED -> "Consigliati per te"
-    HomeBlock.STATS -> "Statistiche"
-    HomeBlock.HISTORY -> "Letti di recente"
-}
+@Composable
+private fun HomeBlock.displayName(): String = stringResource(
+    when (this) {
+        HomeBlock.RESUME -> R.string.home_block_resume
+        HomeBlock.FAVORITE_UPDATES -> R.string.home_updates_title
+        HomeBlock.DISCOVER -> R.string.home_discover_title
+        HomeBlock.RECOMMENDED -> R.string.home_recommended_title
+        HomeBlock.STATS -> R.string.home_stats_title
+        HomeBlock.HISTORY -> R.string.home_history_title
+    },
+)
 
 /** Sottotitolo del blocco nella modalità modifica. */
-private fun HomeBlock.editDescription(): String = when (this) {
-    HomeBlock.RESUME -> "Il capitolo da riprendere"
-    HomeBlock.FAVORITE_UPDATES -> "Nuovi capitoli usciti"
-    HomeBlock.DISCOVER -> "Tendenze da AniList"
-    HomeBlock.RECOMMENDED -> "In base a preferiti e letture"
-    HomeBlock.STATS -> "I tuoi numeri di lettura"
-    HomeBlock.HISTORY -> "Gli ultimi capitoli letti"
-}
+@Composable
+private fun HomeBlock.editDescription(): String = stringResource(
+    when (this) {
+        HomeBlock.RESUME -> R.string.home_block_resume_description
+        HomeBlock.FAVORITE_UPDATES -> R.string.home_block_updates_description
+        HomeBlock.DISCOVER -> R.string.home_block_discover_description
+        HomeBlock.RECOMMENDED -> R.string.home_block_recommended_description
+        HomeBlock.STATS -> R.string.home_block_stats_description
+        HomeBlock.HISTORY -> R.string.home_block_history_description
+    },
+)
 
 /** Carosello "Esplora per genere": card compatte, colori container ciclici, icona per genere. */
 @Composable
@@ -701,7 +732,10 @@ private fun GenreCard(genre: DiscoverGenre, index: Int, onClick: () -> Unit) {
         else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
     Card(
-        modifier = Modifier.clickable(onClick = onClick, onClickLabel = "Esplora ${stringResource(genre.labelRes)}"),
+        modifier = Modifier.clickable(
+            onClick = onClick,
+            onClickLabel = stringResource(R.string.home_explore_genre, stringResource(genre.labelRes)),
+        ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {

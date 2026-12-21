@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import com.lorenzo.mangadownloader.DownloadWorker
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppTab
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
@@ -45,6 +47,7 @@ internal fun AppTabsPager(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val visibleTabs = state.visibleTabs()
     HorizontalPager(
         state = pagerState,
@@ -140,8 +143,8 @@ internal fun AppTabsPager(
                     viewModel.toggleFavorite(favorite)
                     scope.launch {
                         val result = snackbarHostState.showAutoDismissSnackbar(
-                            message = "Rimosso dai preferiti: ${favorite.title}",
-                            actionLabel = "Annulla",
+                            message = resources.getString(R.string.app_favorite_removed, favorite.title),
+                            actionLabel = resources.getString(R.string.app_undo),
                         )
                         if (result == SnackbarResult.ActionPerformed) {
                             viewModel.toggleFavorite(favorite)

@@ -24,8 +24,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 
 /**
@@ -67,27 +69,27 @@ fun HomeOnboardingCard(
                     )
                 }
                 Text(
-                    text = "Per iniziare",
+                    text = stringResource(R.string.home_onboarding_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Chiudi il tutorial")
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_onboarding_close))
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Ti mostriamo in un minuto come cercare, salvare e leggere i tuoi manga.",
+                text = stringResource(R.string.home_onboarding_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onStart, shape = MaterialTheme.shapes.large) {
-                    Text("Inizia il tutorial")
+                    Text(stringResource(R.string.home_onboarding_start))
                 }
-                TextButton(onClick = onDismiss) { Text("Non ora") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_onboarding_not_now)) }
             }
         }
     }

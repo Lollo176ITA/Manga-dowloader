@@ -7,8 +7,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
 import com.lorenzo.mangadownloader.BuildConfig
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.data.anilist.AniListAuth
@@ -25,6 +27,7 @@ internal fun SettingsRoute(
     notifications: NotificationPermissions,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     SettingsScreen(
         category = state.settingsCategory,
@@ -48,7 +51,7 @@ internal fun SettingsRoute(
             scope.launch {
                 if (!AniListAuth.isConfigured()) {
                     snackbarHostState.showSnackbar(
-                        "Collegamento AniList non configurato in questa build",
+                        resources.getString(R.string.settings_anilist_not_configured),
                     )
                     return@launch
                 }
@@ -57,7 +60,7 @@ internal fun SettingsRoute(
                         Intent(Intent.ACTION_VIEW, viewModel.beginAniListLogin().toUri()),
                     )
                 } catch (_: ActivityNotFoundException) {
-                    snackbarHostState.showSnackbar("Nessun browser disponibile")
+                    snackbarHostState.showSnackbar(resources.getString(R.string.settings_no_browser))
                 }
             }
         },

@@ -6,6 +6,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalResources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.Screen
@@ -57,6 +59,7 @@ internal fun AppScreenHost(
     goToSearchTab: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val selectedManga = state.selected
     val selectedSeries = state.selectedDownloadedSeries
 
@@ -104,7 +107,9 @@ internal fun AppScreenHost(
                         streaming.chapter,
                     )
                     scope.launch {
-                        snackbarHostState.showSnackbar("Capitolo aggiunto ai download")
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.app_chapter_added_to_downloads),
+                        )
                     }
                     Unit
                 }
@@ -216,13 +221,13 @@ internal fun AppScreenHost(
                     scope.launch {
                         if (ok) {
                             viewModel.closeFeedback()
-                            snackbarHostState.showSnackbar("Segnalazione inviata. Grazie!")
+                            snackbarHostState.showSnackbar(resources.getString(R.string.report_sent))
                         } else {
                             snackbarHostState.showSnackbar(
                                 if (!FeedbackReporter.isConfigured()) {
-                                    "Segnalazioni non configurate in questa build"
+                                    resources.getString(R.string.report_not_configured_short)
                                 } else {
-                                    "Invio non riuscito. Controlla la connessione e riprova."
+                                    resources.getString(R.string.report_send_failed)
                                 },
                             )
                         }

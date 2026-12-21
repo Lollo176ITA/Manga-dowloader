@@ -1,12 +1,21 @@
 package com.lorenzo.mangadownloader.domain
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Parsing del changelog per la schermata "Novità" (formato prodotto dall'agente changelog-writer). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ChangelogContentTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private val sample = """
         # Changelog
@@ -73,8 +82,8 @@ class ChangelogContentTest {
 
     @Test
     fun formatsIsoDateInItalian() {
-        assertEquals("10 giugno 2026", formatChangelogDate("2026-06-10"))
+        assertEquals("10 giugno 2026", formatChangelogDate("2026-06-10", resources))
         // Data non valida → torna la stringa originale, senza crash.
-        assertEquals("non-una-data", formatChangelogDate("non-una-data"))
+        assertEquals("non-una-data", formatChangelogDate("non-una-data", resources))
     }
 }

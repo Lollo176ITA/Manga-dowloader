@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.network.HttpStatusException
 import com.lorenzo.mangadownloader.data.sources.InsufficientStorageException
@@ -11,9 +13,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Un capitolo che fallisce non deve impedire agli altri della serie di scaricarsi. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DownloadChaptersTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private fun chapter(number: Int) = ChapterEntry(
         numberText = number.toString(),
@@ -81,7 +90,7 @@ class DownloadChaptersTest {
 
         assertEquals(
             "2 capitoli su 5 non scaricati: 2, 4",
-            chapterFailuresMessage(failures, chapters),
+            chapterFailuresMessage(failures, chapters, resources),
         )
     }
 
@@ -91,7 +100,7 @@ class DownloadChaptersTest {
 
         assertEquals(
             "4 capitoli su 5 non scaricati: 1, 2, 3…",
-            chapterFailuresMessage(failures, chapters),
+            chapterFailuresMessage(failures, chapters, resources),
         )
     }
 
@@ -99,6 +108,9 @@ class DownloadChaptersTest {
     fun failureSummary_whenNothingWasDownloaded_isTheOriginalError() {
         val failures = chapters.map { ChapterFailure(it, IOException("HTTP 403 su example.com")) }
 
-        assertEquals("HTTP 403 su example.com", chapterFailuresMessage(failures, chapters))
+        assertEquals(
+            "Il sito sta bloccando le richieste: riprova tra poco.",
+            chapterFailuresMessage(failures, chapters, resources),
+        )
     }
 }

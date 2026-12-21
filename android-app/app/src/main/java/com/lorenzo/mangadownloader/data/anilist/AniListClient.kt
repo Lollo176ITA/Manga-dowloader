@@ -1,7 +1,10 @@
 package com.lorenzo.mangadownloader.data.anilist
 
 import com.lorenzo.mangadownloader.BuildConfig
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
+import com.lorenzo.mangadownloader.data.model.UserFacingIOException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.sources.firstNonBlankTrimmed
 import com.lorenzo.mangadownloader.domain.isAdultGenre
@@ -106,7 +109,8 @@ enum class AniListSort(val apiValue: String) {
  * PRECEDENTE: senza questa distinzione la risposta tardiva di una sessione scaduta scollega
  * un account appena ricollegato, e l'unico rimedio per l'utente è riavviare l'app.
  */
-class AniListAuthException(message: String, val token: String? = null) : IOException(message)
+class AniListAuthException(message: String, val token: String? = null) :
+    UserFacingIOException(message, UserMessage(R.string.message_anilist_session_expired))
 
 /**
  * Client minimale per l'API GraphQL di AniList. Le sezioni della schermata Scopri usano la sola
@@ -293,7 +297,10 @@ class AniListClient(
                 throw AniListAuthException("Sessione AniList scaduta", token)
             }
             if (response.code == 429) {
-                throw IOException("AniList sta limitando le richieste, riprova tra poco")
+                throw UserFacingIOException(
+                    "AniList sta limitando le richieste, riprova tra poco",
+                    UserMessage(R.string.message_anilist_rate_limited),
+                )
             }
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} da AniList")

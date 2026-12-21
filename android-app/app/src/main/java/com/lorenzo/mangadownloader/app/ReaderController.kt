@@ -8,6 +8,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.lorenzo.mangadownloader.DownloadWorker
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
@@ -330,7 +331,11 @@ class ReaderController(
                 updateState {
                     copy(
                         isLoadingReader = false,
-                        errorMessage = userFacingErrorMessage(context.resources, exc, "Impossibile aprire il reader"),
+                        errorMessage = userFacingErrorMessage(
+                            resources = context.resources,
+                            exc = exc,
+                            fallback = context.resources.getString(R.string.reader_error_open),
+                        ),
                     )
                 }
             }
@@ -524,7 +529,7 @@ class ReaderController(
                         errorMessage = userFacingErrorMessage(
                             resources = context.resources,
                             exc = exc,
-                            fallback = "Impossibile aprire il reader online",
+                            fallback = context.resources.getString(R.string.reader_error_open_online),
                             sourceName = MangaSourceCatalog.displayName(streamingChapter.sourceId),
                         ),
                     )
@@ -882,7 +887,7 @@ class ReaderController(
 
     fun deleteDownloadedChapter(chapter: DownloadedChapter) {
         val series = state.value.selectedDownloadedSeries ?: return
-        mutateLibrary(fallbackErrorMessage = "Errore eliminazione capitolo") {
+        mutateLibrary(fallbackErrorMessage = context.resources.getString(R.string.reader_error_delete_chapter)) {
             libraryRepository.deleteChapters(series, listOf(chapter))
         }
     }
@@ -899,7 +904,7 @@ class ReaderController(
         val readChapters = series.chapters.filter { it.isRead }
         if (readChapters.isEmpty()) return
 
-        mutateLibrary(fallbackErrorMessage = "Errore eliminazione capitoli letti") {
+        mutateLibrary(fallbackErrorMessage = context.resources.getString(R.string.reader_error_delete_read)) {
             libraryRepository.deleteChapters(series, readChapters)
         }
     }
@@ -914,7 +919,7 @@ class ReaderController(
         }
         if (targets.isEmpty()) return
 
-        mutateLibrary(fallbackErrorMessage = "Errore eliminazione capitoli letti") {
+        mutateLibrary(fallbackErrorMessage = context.resources.getString(R.string.reader_error_delete_read)) {
             targets.forEach { (series, chapters) -> libraryRepository.deleteChapters(series, chapters) }
         }
     }
@@ -923,7 +928,7 @@ class ReaderController(
         val targetSeries = series ?: return
 
         mutateLibrary(
-            fallbackErrorMessage = "Errore eliminazione manga",
+            fallbackErrorMessage = context.resources.getString(R.string.reader_error_delete_manga),
             clearReader = true,
         ) {
             libraryRepository.deleteSeries(targetSeries)
@@ -957,7 +962,7 @@ class ReaderController(
                 updateState {
                     copy(
                         isLoadingLibrary = false,
-                        errorMessage = exc.message ?: fallbackErrorMessage,
+                        errorMessage = localErrorMessage(context.resources, exc, fallbackErrorMessage),
                     )
                 }
             }
@@ -1310,7 +1315,11 @@ class ReaderController(
                 updateState {
                     copy(
                         isLoadingLibrary = false,
-                        errorMessage = exc.message ?: "Errore caricamento libreria",
+                        errorMessage = localErrorMessage(
+                            resources = context.resources,
+                            exc = exc,
+                            fallback = context.resources.getString(R.string.reader_error_load_library),
+                        ),
                     )
                 }
             }

@@ -50,12 +50,22 @@ fun userFacingErrorMessage(
 }
 
 /**
+ * Come [userFacingErrorMessage] per le operazioni sui file del telefono (eliminare, leggere la
+ * libreria): lì un IOException non è un problema di rete e non va raccontato come tale.
+ */
+fun localErrorMessage(resources: Resources, exc: Throwable, fallback: String): String =
+    (exc as? HasUserMessage)?.userMessage?.resolve(resources) ?: fallback
+
+/**
  * Messaggio di manutenzione: quello di `sources.json` è scritto in italiano, quindi vale solo
  * per chi usa l'app in italiano; gli altri ne leggono uno generico.
  */
 fun maintenanceLabel(remoteMessage: String?, resources: Resources): String =
+    readableRemoteMessage(remoteMessage, resources) ?: resources.getString(R.string.error_maintenance)
+
+/** Il testo di `sources.json` se chi legge usa l'app in italiano, altrimenti `null`. */
+fun readableRemoteMessage(remoteMessage: String?, resources: Resources): String? =
     remoteMessage
         ?.takeIf { it.isNotBlank() && resources.appLocale().language == Locale.ITALIAN.language }
-        ?: resources.getString(R.string.error_maintenance)
 
 private val HTTP_STATUS_REGEX = Regex("""HTTP (\d{3})""")

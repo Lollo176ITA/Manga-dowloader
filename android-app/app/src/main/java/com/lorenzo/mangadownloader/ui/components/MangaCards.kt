@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 
 /**
  * Le **card manga condivise** dell'app: un poster ([MangaPosterCard]) e una riga con
@@ -43,10 +45,10 @@ import androidx.compose.ui.unit.dp
  * fornita via [LocalCardDensity] alla radice dell'app: niente parametri-taglia da infilare
  * in ogni call site.
  */
-enum class CardDensity(val label: String) {
-    COMPACT("Compatta"),
-    NORMAL("Normale"),
-    LARGE("Grande"),
+enum class CardDensity(@param:StringRes val labelRes: Int) {
+    COMPACT(R.string.enum_card_density_compact),
+    NORMAL(R.string.enum_card_density_normal),
+    LARGE(R.string.enum_card_density_large),
 }
 
 /** Densità corrente delle card, fornita in MainActivity dalle impostazioni. */

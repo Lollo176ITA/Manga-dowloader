@@ -1,6 +1,8 @@
 package com.lorenzo.mangadownloader.ui.reader
 
 import android.graphics.BitmapFactory
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.ReaderPage
 import com.lorenzo.mangadownloader.data.model.persistedTallPageGroupKey
 import java.io.File
@@ -18,15 +20,15 @@ import java.io.File
  */
 
 /** Come trattare una pagina doppia nel reader. */
-enum class SpreadPageMode(val menuLabel: String, val shortLabel: String) {
+enum class SpreadPageMode(@param:StringRes val shortLabelRes: Int) {
     /** Comportamento storico: la pagina resta intera e viene rimpicciolita per starci. */
-    FIT("Adatta allo schermo", "Adatta"),
+    FIT(R.string.enum_spread_mode_fit),
 
     /** La pagina diventa due mezze pagine, nell'ordine di lettura giusto. */
-    SPLIT("Dividi in due", "Dividi"),
+    SPLIT(R.string.enum_spread_mode_split),
 
     /** La pagina resta intera ma ruotata di 90°: si legge girando il telefono. */
-    ROTATE("Ruota di lato", "Ruota"),
+    ROTATE(R.string.enum_spread_mode_rotate),
 }
 
 /** Quale metà di una pagina doppia rappresenta una pagina del reader. */

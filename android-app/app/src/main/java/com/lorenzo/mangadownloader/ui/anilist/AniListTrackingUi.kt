@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -103,7 +104,7 @@ fun AniListTrackingRow(
         } else {
             Text(
                 text = buildString {
-                    append(tracking.status?.label ?: "Sulla tua lista")
+                    append(tracking.status?.let { stringResource(it.labelRes) } ?: "Sulla tua lista")
                     append(" · ")
                     append(tracking.progress)
                     append("/")
@@ -280,7 +281,7 @@ fun AniListTrackerDialog(
                     onExpandedChange = { statusMenuExpanded = it },
                 ) {
                     OutlinedTextField(
-                        value = status.label,
+                        value = stringResource(status.labelRes),
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
@@ -298,7 +299,7 @@ fun AniListTrackerDialog(
                     ) {
                         AniListListStatus.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option.label) },
+                                text = { Text(stringResource(option.labelRes)) },
                                 onClick = {
                                     status = option
                                     statusMenuExpanded = false

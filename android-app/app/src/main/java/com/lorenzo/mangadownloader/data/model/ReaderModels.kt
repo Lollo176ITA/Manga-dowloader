@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.model
 
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.ReaderPagePosition
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCacheKey
@@ -15,10 +17,10 @@ import java.io.File
  * - [PAGED]: una pagina per volta, si sfoglia da sinistra a destra (occidentale).
  * - [PAGED_RTL]: come [PAGED] ma da destra a sinistra, il senso di lettura dei manga.
  */
-enum class ReadingMode(val menuLabel: String, val shortLabel: String) {
-    VERTICAL("Scroll verticale", "Verticale"),
-    PAGED("A pagine", "Pagine"),
-    PAGED_RTL("A pagine (da destra)", "Manga");
+enum class ReadingMode(@param:StringRes val shortLabelRes: Int) {
+    VERTICAL(R.string.enum_reading_mode_vertical),
+    PAGED(R.string.enum_reading_mode_paged),
+    PAGED_RTL(R.string.enum_reading_mode_paged_rtl);
 
     /** Vero per entrambe le modalità a pagine (occidentale e manga). */
     val isPaged: Boolean get() = this == PAGED || this == PAGED_RTL

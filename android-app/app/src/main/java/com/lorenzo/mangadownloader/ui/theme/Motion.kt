@@ -2,6 +2,7 @@ package com.lorenzo.mangadownloader.ui.theme
 
 import android.content.Context
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -12,15 +13,16 @@ import coil3.request.ImageResult
 import coil3.transition.CrossfadeTransition
 import coil3.transition.Transition
 import coil3.transition.TransitionTarget
+import com.lorenzo.mangadownloader.R
 
 /**
  * Quanto si muove l'interfaccia (impostazione stile tema). "Rimuovi animazioni" di Android
  * vale sempre: questi livelli possono solo togliere, mai rimettere.
  */
-enum class AnimationLevel(val label: String) {
-    FULL("Complete"),
-    REDUCED("Ridotte"),
-    NONE("Nessuna"),
+enum class AnimationLevel(@param:StringRes val labelRes: Int) {
+    FULL(R.string.enum_animation_level_full),
+    REDUCED(R.string.enum_animation_level_reduced),
+    NONE(R.string.enum_animation_level_none),
 }
 
 /** Livello corrente, fornito in MainActivity dalle impostazioni. */

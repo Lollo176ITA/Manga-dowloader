@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -535,7 +536,7 @@ fun FavoriteCard(
             val state = readingState ?: FavoriteReadingState.TO_READ
             Icon(
                 imageVector = state.icon(),
-                contentDescription = state.label,
+                contentDescription = stringResource(state.labelRes),
                 tint = state.iconTint(),
                 modifier = Modifier.size(16.dp),
             )

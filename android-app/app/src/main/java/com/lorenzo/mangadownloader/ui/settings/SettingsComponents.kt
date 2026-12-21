@@ -354,7 +354,7 @@ fun <T> SettingsCardScope.choiceItem(
     title: String,
     options: List<T>,
     selected: T,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     icon: ((T) -> ImageVector)? = null,
     footer: String? = null,

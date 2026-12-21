@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -700,12 +701,12 @@ private fun GenreCard(genre: DiscoverGenre, index: Int, onClick: () -> Unit) {
         else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
     Card(
-        modifier = Modifier.clickable(onClick = onClick, onClickLabel = "Esplora ${genre.label}"),
+        modifier = Modifier.clickable(onClick = onClick, onClickLabel = "Esplora ${stringResource(genre.labelRes)}"),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Text(
-            text = genre.label,
+            text = stringResource(genre.labelRes),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

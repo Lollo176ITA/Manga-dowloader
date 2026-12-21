@@ -33,8 +33,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppSettings
 import com.lorenzo.mangadownloader.app.DEFAULT_READER_PAGE_SPACING_DP
 import com.lorenzo.mangadownloader.app.SettingsCategory
@@ -140,7 +142,7 @@ fun SettingsScreen(
                     title = "Tema",
                     options = listOf(ThemeMode.AUTO, ThemeMode.LIGHT, ThemeMode.DARK),
                     selected = settings.themeMode,
-                    label = { it.label },
+                    label = { stringResource(it.labelRes) },
                     icon = { mode ->
                         when (mode) {
                             ThemeMode.AUTO -> Icons.Default.BrightnessAuto
@@ -163,14 +165,14 @@ fun SettingsScreen(
                     title = "Dimensione delle card",
                     options = CardDensity.entries,
                     selected = settings.cardDensity,
-                    label = { it.label },
+                    label = { stringResource(it.labelRes) },
                     onSelect = onSelectCardDensity,
                 )
                 choiceItem(
                     title = "Animazioni",
                     options = AnimationLevel.entries,
                     selected = settings.animationLevel,
-                    label = { it.label },
+                    label = { stringResource(it.labelRes) },
                     onSelect = onSelectAnimationLevel,
                     footer = when (settings.animationLevel) {
                         AnimationLevel.FULL -> "Se su Android hai attivato \"Rimuovi animazioni\", vale quella."
@@ -191,7 +193,7 @@ fun SettingsScreen(
                     title = "Modalità di lettura",
                     options = ReadingMode.entries,
                     selected = settings.readingMode,
-                    label = { it.shortLabel },
+                    label = { stringResource(it.shortLabelRes) },
                     onSelect = onSelectReadingMode,
                     footer = "Vale per i nuovi manga. Nel lettore la cambi per la singola serie.",
                 )
@@ -201,7 +203,7 @@ fun SettingsScreen(
                     title = "Pagine doppie",
                     options = SpreadPageMode.entries,
                     selected = settings.spreadPageMode,
-                    label = { it.shortLabel },
+                    label = { stringResource(it.shortLabelRes) },
                     onSelect = onSelectSpreadPageMode,
                     footer = when (settings.spreadPageMode) {
                         SpreadPageMode.FIT ->
@@ -483,7 +485,7 @@ private fun SettingsRoot(
                 results.map { result ->
                     SettingsEntry(
                         title = result.title,
-                        summary = result.category.title,
+                        summary = stringResource(result.category.titleRes),
                         icon = result.category.icon,
                         onClick = {
                             query = ""
@@ -496,9 +498,10 @@ private fun SettingsRoot(
         return
     }
 
+    val resources = LocalResources.current
     val entry = { category: SettingsCategory, summary: String ->
         SettingsEntry(
-            title = category.title,
+            title = resources.getString(category.titleRes),
             summary = summary,
             icon = category.icon,
             onClick = { onOpenCategory(category, null) },
@@ -515,7 +518,7 @@ private fun SettingsRoot(
             ),
             entry(
                 SettingsCategory.READING,
-                "${settings.readingMode.shortLabel} · pagine doppie ${settings.spreadPageMode.summaryLabel}",
+                "${stringResource(settings.readingMode.shortLabelRes)} · pagine doppie ${settings.spreadPageMode.summaryLabel}",
             ),
             entry(
                 SettingsCategory.DOWNLOADS,
@@ -528,7 +531,7 @@ private fun SettingsRoot(
         listOf(
             // Le notizie prima dei numeri: se una fonte è ferma, la riga dice quale.
             SettingsEntry(
-                title = SettingsCategory.SOURCES.title,
+                title = stringResource(SettingsCategory.SOURCES.titleRes),
                 summary = when (sourceIssues.size) {
                     0 -> "$activeSources attive su $totalSources"
                     1 -> sourceIssues.single().let { (name, maintenance) ->
@@ -608,11 +611,11 @@ private val PageSpacingLabels = mapOf(
     16 to "Tanto",
 )
 
-private val ThemeMode.label: String
+private val ThemeMode.labelRes: Int
     get() = when (this) {
-        ThemeMode.AUTO -> "Auto"
-        ThemeMode.LIGHT -> "Chiaro"
-        ThemeMode.DARK -> "Scuro"
+        ThemeMode.AUTO -> R.string.enum_theme_auto
+        ThemeMode.LIGHT -> R.string.enum_theme_light
+        ThemeMode.DARK -> R.string.enum_theme_dark
     }
 
 private val ThemeMode.summaryLabel: String

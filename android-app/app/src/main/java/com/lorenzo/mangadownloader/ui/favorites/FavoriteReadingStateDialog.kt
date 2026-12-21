@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ internal fun FavoriteReadingStateDialog(
                 )
                 ReadingStateOption(
                     label = "Automatico",
-                    description = "Ora: ${autoState.label}",
+                    description = "Ora: ${stringResource(autoState.labelRes)}",
                     icon = Icons.Default.AutoMode,
                     iconTint = MaterialTheme.colorScheme.primary,
                     selected = manualState == null,
@@ -74,7 +75,7 @@ internal fun FavoriteReadingStateDialog(
                 )
                 FavoriteReadingState.entries.forEach { state ->
                     ReadingStateOption(
-                        label = state.label,
+                        label = stringResource(state.labelRes),
                         description = state.manualHint(),
                         icon = state.icon(),
                         iconTint = state.iconTint(),

@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.domain.series
 
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
@@ -20,25 +22,25 @@ import java.math.BigDecimal
  * per stato di lettura. Speculare alla parte pura di [FavoriteUpdatesStore]. Le funzioni sono
  * top-level così sono testabili su JVM e riusabili sia dalla UI sia dal ViewModel.
  */
-enum class FavoriteSort(val menuLabel: String) {
-    DATE_ADDED("Aggiunta di recente"),
-    TITLE_ASC("Titolo (A-Z)"),
-    PUBLICATION_STATUS("Stato"),
-    LAST_UPDATE("Ultimo capitolo"),
+enum class FavoriteSort(@param:StringRes val labelRes: Int) {
+    DATE_ADDED(R.string.enum_favorite_sort_date_added),
+    TITLE_ASC(R.string.enum_favorite_sort_title_asc),
+    PUBLICATION_STATUS(R.string.enum_favorite_sort_publication_status),
+    LAST_UPDATE(R.string.enum_favorite_sort_last_update),
 }
 
 /**
  * Stato di lettura di un preferito: gli stati di AniList (senza "In rilettura"), nell'ordine
  * delle chip dei Preferiti. In automatico ([favoriteReadingInfoByKey]) escono solo
  * [IN_PROGRESS], [TO_READ] e [COMPLETED]; [PAUSED] e [DROPPED] li sceglie l'utente
- * ([FavoriteReadingOverrides]). [shortLabel] è la variante compatta delle chip.
+ * ([FavoriteReadingOverrides]). [shortLabelRes] è la variante compatta delle chip.
  */
-enum class FavoriteReadingState(val label: String, val shortLabel: String) {
-    IN_PROGRESS("In lettura", "In lettura"),
-    TO_READ("Da leggere", "Da leggere"),
-    PAUSED("In pausa", "In pausa"),
-    COMPLETED("Completato", "Letti"),
-    DROPPED("Abbandonato", "Abbandonati"),
+enum class FavoriteReadingState(@param:StringRes val labelRes: Int, @param:StringRes val shortLabelRes: Int) {
+    IN_PROGRESS(R.string.enum_favorite_state_in_progress, R.string.enum_favorite_state_in_progress_short),
+    TO_READ(R.string.enum_favorite_state_to_read, R.string.enum_favorite_state_to_read_short),
+    PAUSED(R.string.enum_favorite_state_paused, R.string.enum_favorite_state_paused_short),
+    COMPLETED(R.string.enum_favorite_state_completed, R.string.enum_favorite_state_completed_short),
+    DROPPED(R.string.enum_favorite_state_dropped, R.string.enum_favorite_state_dropped_short),
 }
 
 /** Stato automatico di un preferito e la sua ultima lettura nota (0 = mai letto). */

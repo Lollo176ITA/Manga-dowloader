@@ -1,7 +1,9 @@
 package com.lorenzo.mangadownloader.data.anilist
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.store.readJson
 import com.lorenzo.mangadownloader.data.store.writeJson
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
@@ -17,13 +19,13 @@ import kotlinx.serialization.Serializable
  */
 
 /** Stato di un'entry nella lista AniList ([MediaListStatus] dell'API, stessi nomi). */
-enum class AniListListStatus(val label: String) {
-    CURRENT("In lettura"),
-    PLANNING("Da leggere"),
-    COMPLETED("Completato"),
-    PAUSED("In pausa"),
-    DROPPED("Abbandonato"),
-    REPEATING("In rilettura"),
+enum class AniListListStatus(@param:StringRes val labelRes: Int) {
+    CURRENT(R.string.enum_anilist_status_current),
+    PLANNING(R.string.enum_anilist_status_planning),
+    COMPLETED(R.string.enum_anilist_status_completed),
+    PAUSED(R.string.enum_anilist_status_paused),
+    DROPPED(R.string.enum_anilist_status_dropped),
+    REPEATING(R.string.enum_anilist_status_repeating),
 }
 
 /** Mappa il testo grezzo dell'API su [AniListListStatus]; `null` se assente o ignoto. */

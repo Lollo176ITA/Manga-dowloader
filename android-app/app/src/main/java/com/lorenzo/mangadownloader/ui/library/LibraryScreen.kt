@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
@@ -232,7 +233,7 @@ private fun LibrarySortPicker(
                     index = index,
                     count = LibrarySort.entries.size,
                 ),
-                label = { Text(sort.label, maxLines = 1) },
+                label = { Text(stringResource(sort.labelRes), maxLines = 1) },
             )
         }
     }

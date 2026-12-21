@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.anilist.UnmatchedAniListFavorite
@@ -182,7 +183,7 @@ fun FavoritesScreen(
                             },
                             label = {
                                 Text(
-                                    "${readingState.shortLabel} · ${readingStateCounts[readingState] ?: 0}",
+                                    "${stringResource(readingState.shortLabelRes)} · ${readingStateCounts[readingState] ?: 0}",
                                     maxLines = 1,
                                 )
                             },
@@ -218,7 +219,7 @@ fun FavoritesScreen(
                     ) {
                         FavoriteSort.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option.menuLabel) },
+                                text = { Text(stringResource(option.labelRes)) },
                                 trailingIcon = if (option == sort) {
                                     { Icon(Icons.Default.Check, contentDescription = null) }
                                 } else {
@@ -432,5 +433,6 @@ private fun manualReadingState(
     return override.state.takeIf { it == shownByKey[favorite.canonicalKey()] }
 }
 
+@Composable
 private fun readingStateSummary(shown: FavoriteReadingState, manual: FavoriteReadingState?): String =
-    if (manual != null) "${shown.label} · scelto da te" else "${shown.label} · automatico"
+    if (manual != null) "${stringResource(shown.labelRes)} · scelto da te" else "${stringResource(shown.labelRes)} · automatico"

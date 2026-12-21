@@ -22,4 +22,5 @@
     <string name="error_chapter_corrupted">Capitolo scaricato corrotto o illeggibile</string>
     <string name="error_chapter_empty">Nessuna pagina trovata nel capitolo scaricato</string>
     <string name="error_storage_unavailable">Cartella download dell\'app non disponibile</string>
+    <string name="error_storage_full">Spazio insufficiente sul dispositivo: libera spazio e riprova.</string>
 </resources>

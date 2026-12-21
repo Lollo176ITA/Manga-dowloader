@@ -700,13 +700,8 @@ internal fun chapterFailuresMessage(
     )
 }
 
-/** Il disco pieno non è un errore del sito: ha il suo testo. */
 private fun downloadErrorMessage(resources: Resources, exc: Exception, sourceName: String?): String =
-    if (exc is InsufficientStorageException) {
-        resources.getString(R.string.download_error_storage_full)
-    } else {
-        userFacingErrorMessage(resources, exc, resources.getString(R.string.error_unknown), sourceName)
-    }
+    userFacingErrorMessage(resources, exc, resources.getString(R.string.error_unknown), sourceName)
 
 private const val MAX_NAMED_FAILURES = 3
 

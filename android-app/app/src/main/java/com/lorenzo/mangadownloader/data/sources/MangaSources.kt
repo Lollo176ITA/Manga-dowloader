@@ -10,6 +10,7 @@ import com.lorenzo.mangadownloader.data.library.SeriesMetadataJson
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.DownloadPlan
 import com.lorenzo.mangadownloader.data.model.DownloadResult
+import com.lorenzo.mangadownloader.data.model.HasUserMessage
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.model.UserFacingStateException
@@ -124,7 +125,9 @@ enum class SearchScope(val language: MangaSourceLanguage?) {
  * [java.io.IOException]: il `DownloadWorker` ritenta gli `IOException` (blip di rete), ma
  * un disco pieno deve fermarsi subito con un messaggio per l'utente, non ciclare in retry.
  */
-class InsufficientStorageException(message: String) : RuntimeException(message)
+class InsufficientStorageException(message: String) : RuntimeException(message), HasUserMessage {
+    override val userMessage = UserMessage(R.string.error_storage_full)
+}
 
 object MangaSourceIds {
     const val MANGAPILL = "mangapill"

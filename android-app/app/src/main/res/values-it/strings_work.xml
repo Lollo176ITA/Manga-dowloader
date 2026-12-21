@@ -15,7 +15,6 @@
     <string name="download_complete_tap">Download completato: %1$s — tocca per leggere</string>
     <string name="download_done">Completato</string>
     <string name="download_stopped">Fermato</string>
-    <string name="download_error_storage_full">Spazio insufficiente sul dispositivo: libera spazio e riprova.</string>
     <string name="download_unknown_error">errore sconosciuto</string>
     <string name="download_failed_reason">Download non riuscito: %1$s</string>
     <string name="download_failed_series_reason">Download di %1$s non riuscito: %2$s</string>

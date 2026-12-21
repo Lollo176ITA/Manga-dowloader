@@ -22,4 +22,5 @@
     <string name="error_chapter_corrupted">The downloaded chapter is corrupted or unreadable</string>
     <string name="error_chapter_empty">No pages found in the downloaded chapter</string>
     <string name="error_storage_unavailable">The app\'s download folder isn\'t available</string>
+    <string name="error_storage_full">Not enough space on your device: free up some space and try again.</string>
 </resources>

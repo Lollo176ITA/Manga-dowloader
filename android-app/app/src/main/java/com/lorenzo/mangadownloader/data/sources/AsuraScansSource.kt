@@ -1,11 +1,14 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.domain.reading.chapterDateFromIso
@@ -230,7 +233,7 @@ class AsuraScansSource(
                 )
             }
             if (entries.isEmpty()) {
-                throw IllegalStateException("Nessun capitolo trovato per la serie")
+                throw UserFacingStateException("Nessun capitolo trovato per la serie", UserMessage(R.string.error_no_chapters))
             }
             return entries.values.sortedBy { it.numberValue }
         }
@@ -240,7 +243,7 @@ class AsuraScansSource(
                 ?: throw IllegalStateException("Risposta capitolo Asura Scans non valida")
             val locked = data["is_locked"]?.jsonPrimitive?.booleanOrNull ?: false
             if (locked) {
-                throw IllegalStateException("Capitolo bloccato: richiede Asura+ (premium)")
+                throw UserFacingStateException("Capitolo bloccato: richiede Asura+ (premium)", UserMessage(R.string.error_chapter_locked))
             }
             val pages = data["chapter"]
                 ?.jsonObject
@@ -249,7 +252,7 @@ class AsuraScansSource(
                 .orEmpty()
                 .mapNotNull { it.jsonObject["url"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank) }
             if (pages.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return pages
         }

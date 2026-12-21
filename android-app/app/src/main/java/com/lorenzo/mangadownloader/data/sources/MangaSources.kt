@@ -1,6 +1,7 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.library.SeriesMetadata
@@ -11,6 +12,8 @@ import com.lorenzo.mangadownloader.data.model.DownloadPlan
 import com.lorenzo.mangadownloader.data.model.DownloadResult
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.data.network.SharedHttpClient
@@ -389,21 +392,21 @@ abstract class BaseMangaSource(
 
         val startIndex = details.chapters.indexOfFirst { sameUrl(it.url, normalizedFirstUrl) }
         if (startIndex < 0) {
-            throw IllegalStateException("Capitolo iniziale non trovato nella pagina manga")
+            throw UserFacingStateException("Capitolo iniziale non trovato nella pagina manga", UserMessage(R.string.error_first_chapter_missing))
         }
         val endIndex = normalizedLastUrl?.let { targetUrl ->
             details.chapters.indexOfFirst { sameUrl(it.url, targetUrl) }
         } ?: details.chapters.lastIndex
         if (endIndex < 0) {
-            throw IllegalStateException("Capitolo finale non trovato nella pagina manga")
+            throw UserFacingStateException("Capitolo finale non trovato nella pagina manga", UserMessage(R.string.error_last_chapter_missing))
         }
         if (endIndex < startIndex) {
-            throw IllegalStateException("Il capitolo finale deve essere successivo o uguale a quello iniziale")
+            throw UserFacingStateException("Il capitolo finale deve essere successivo o uguale a quello iniziale", UserMessage(R.string.error_chapter_order))
         }
 
         val selected = details.chapters.subList(startIndex, endIndex + 1)
         if (selected.isEmpty()) {
-            throw IllegalStateException("Nessun capitolo trovato nell'intervallo selezionato")
+            throw UserFacingStateException("Nessun capitolo trovato nell'intervallo selezionato", UserMessage(R.string.error_empty_range))
         }
 
         val outputDir = File(

@@ -1,0 +1,67 @@
+<resources>
+    <string name="common_locale_tag">it</string>
+
+    <string name="common_cancel">Annulla</string>
+    <string name="common_close">Chiudi</string>
+    <string name="common_retry">Riprova</string>
+    <string name="common_delete">Elimina</string>
+    <string name="common_back">Indietro</string>
+    <string name="common_save">Salva</string>
+    <string name="common_settings">Impostazioni</string>
+    <string name="common_favorites">Preferiti</string>
+    <string name="common_library">Libreria</string>
+    <string name="common_search">Cerca</string>
+
+    <string name="common_chapter_word">Capitolo</string>
+    <plurals name="common_chapter_count">
+        <item quantity="one">%1$s capitolo</item>
+        <item quantity="many">%1$s capitoli</item>
+        <item quantity="other">%1$s capitoli</item>
+    </plurals>
+    <plurals name="common_volume_count">
+        <item quantity="one">%1$s volume</item>
+        <item quantity="many">%1$s volumi</item>
+        <item quantity="other">%1$s volumi</item>
+    </plurals>
+    <plurals name="common_item_count">
+        <item quantity="one">%1$s elemento</item>
+        <item quantity="many">%1$s elementi</item>
+        <item quantity="other">%1$s elementi</item>
+    </plurals>
+    <plurals name="common_page_count">
+        <item quantity="one">%1$s pagina</item>
+        <item quantity="many">%1$s pagine</item>
+        <item quantity="other">%1$s pagine</item>
+    </plurals>
+
+    <string name="common_status_ongoing">In corso</string>
+    <string name="common_status_completed">Terminato</string>
+    <string name="common_status_dropped">Abbandonato</string>
+
+    <string name="common_progress_completed">Completato</string>
+    <string name="common_progress_page">pagina %1$d di %2$d</string>
+    <string name="common_progress_reading">In corso</string>
+
+    <string name="common_today">Oggi</string>
+    <string name="common_yesterday">Ieri</string>
+    <plurals name="common_days_ago">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="many">%1$d giorni fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <string-array name="common_short_months">
+        <item>gen</item><item>feb</item><item>mar</item><item>apr</item><item>mag</item><item>giu</item>
+        <item>lug</item><item>ago</item><item>set</item><item>ott</item><item>nov</item><item>dic</item>
+    </string-array>
+
+    <string name="common_greeting_morning">Buongiorno</string>
+    <string name="common_greeting_afternoon">Buon pomeriggio</string>
+    <string name="common_greeting_evening">Buonasera</string>
+
+    <string name="common_source_unreachable">Non raggiungibile</string>
+    <string name="common_source_unreachable_minutes">Non raggiungibile: ultima risposta %1$d min fa</string>
+    <string name="common_source_unreachable_hours">Non raggiungibile: ultima risposta %1$d h fa</string>
+    <string name="common_source_unreachable_days">Non raggiungibile: ultima risposta %1$d g fa</string>
+    <string name="common_favorite_unreachable">Nessuna fonte raggiungibile</string>
+    <string name="common_favorite_switched">Ora da %1$s</string>
+</resources>

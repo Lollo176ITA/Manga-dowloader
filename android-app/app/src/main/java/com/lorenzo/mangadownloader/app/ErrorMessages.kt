@@ -1,15 +1,21 @@
 package com.lorenzo.mangadownloader.app
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.data.model.HasUserMessage
+import com.lorenzo.mangadownloader.data.sources.SourceMaintenanceException
+import com.lorenzo.mangadownloader.domain.appLocale
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.Locale
 import javax.net.ssl.SSLException
 
 /**
- * Traduce le eccezioni di rete/parsing in messaggi in italiano comprensibili da chi usa
- * l'app: prima in snackbar arrivavano testi grezzi tipo "HTTP 503 su https://…" (vedi
- * [MangaNetworkClient]). Il dettaglio tecnico resta nell'eccezione per i log; qui si
- * decide solo cosa mostrare. [fallback] copre le eccezioni senza messaggio.
+ * Traduce le eccezioni in messaggi comprensibili da chi usa l'app, nella sua lingua: prima in
+ * snackbar arrivavano testi grezzi tipo "HTTP 503 su https://…" (vedi [MangaNetworkClient]). Il
+ * dettaglio tecnico resta nell'eccezione per i log; qui si decide solo cosa mostrare.
+ * [fallback] copre le eccezioni che non sanno dire niente all'utente (vedi [HasUserMessage]).
  *
  * [sourceName] è il nome della fonte che ha fallito, quando il chiamante lo conosce. Con otto
  * fonti registrate, "il sito ha un problema" non dice all'utente *quale* sito né perché la
@@ -17,27 +23,39 @@ import javax.net.ssl.SSLException
  * per reggere entrambi i soggetti senza storpiature.
  */
 fun userFacingErrorMessage(
+    resources: Resources,
     exc: Throwable,
     fallback: String,
     sourceName: String? = null,
 ): String {
-    val site = sourceName ?: "Il sito"
+    val site = sourceName ?: resources.getString(R.string.error_the_site)
     val httpStatus = exc.message
         ?.let { HTTP_STATUS_REGEX.find(it) }
         ?.groupValues
         ?.getOrNull(1)
         ?.toIntOrNull()
     return when {
-        exc is UnknownHostException -> "$site non è raggiungibile: controlla la connessione."
-        exc is SocketTimeoutException -> "$site non risponde: riprova tra poco."
-        exc is SSLException -> "$site ha rifiutato la connessione: riprova."
-        httpStatus != null && httpStatus >= 500 -> "$site ha un problema: riprova tra poco."
-        httpStatus == 404 -> "$site non ha più questo contenuto."
-        httpStatus == 403 || httpStatus == 429 -> "$site sta bloccando le richieste: riprova tra poco."
-        httpStatus != null -> "$site ha risposto con un errore (HTTP $httpStatus): riprova."
-        exc is IOException -> "Problema di rete: controlla la connessione e riprova."
-        else -> exc.message?.takeIf { it.isNotBlank() } ?: fallback
+        exc is HasUserMessage -> exc.userMessage.resolve(resources)
+        exc is SourceMaintenanceException -> maintenanceLabel(exc.message, resources)
+        exc is UnknownHostException -> resources.getString(R.string.error_unreachable, site)
+        exc is SocketTimeoutException -> resources.getString(R.string.error_timeout, site)
+        exc is SSLException -> resources.getString(R.string.error_ssl, site)
+        httpStatus != null && httpStatus >= 500 -> resources.getString(R.string.error_server, site)
+        httpStatus == 404 -> resources.getString(R.string.error_not_found, site)
+        httpStatus == 403 || httpStatus == 429 -> resources.getString(R.string.error_blocked, site)
+        httpStatus != null -> resources.getString(R.string.error_http, site, httpStatus)
+        exc is IOException -> resources.getString(R.string.error_network)
+        else -> fallback
     }
 }
+
+/**
+ * Messaggio di manutenzione: quello di `sources.json` è scritto in italiano, quindi vale solo
+ * per chi usa l'app in italiano; gli altri ne leggono uno generico.
+ */
+fun maintenanceLabel(remoteMessage: String?, resources: Resources): String =
+    remoteMessage
+        ?.takeIf { it.isNotBlank() && resources.appLocale().language == Locale.ITALIAN.language }
+        ?: resources.getString(R.string.error_maintenance)
 
 private val HTTP_STATUS_REGEX = Regex("""HTTP (\d{3})""")

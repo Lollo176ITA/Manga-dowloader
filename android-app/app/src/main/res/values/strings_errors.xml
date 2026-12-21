@@ -1,0 +1,25 @@
+<resources>
+    <string name="error_the_site">The site</string>
+    <string name="error_unreachable">%1$s can\'t be reached: check your connection.</string>
+    <string name="error_timeout">%1$s isn\'t responding: try again shortly.</string>
+    <string name="error_ssl">%1$s refused the connection: try again.</string>
+    <string name="error_server">%1$s is having a problem: try again shortly.</string>
+    <string name="error_not_found">%1$s no longer has this content.</string>
+    <string name="error_blocked">%1$s is blocking requests: try again shortly.</string>
+    <string name="error_http">%1$s returned an error (HTTP %2$d): try again.</string>
+    <string name="error_network">Network problem: check your connection and try again.</string>
+    <string name="error_unknown">Unknown error</string>
+    <string name="error_maintenance">This source is under maintenance.</string>
+    <string name="error_challenge">%1$s requires an anti-bot check that the app couldn\'t pass. Try again shortly.</string>
+    <string name="error_no_chapters">No chapters found on the manga page</string>
+    <string name="error_no_images">No images found for this chapter</string>
+    <string name="error_chapter_gone">This chapter is no longer available on the manga page</string>
+    <string name="error_chapter_locked">Chapter locked: requires Asura+ (premium)</string>
+    <string name="error_first_chapter_missing">First chapter not found on the manga page</string>
+    <string name="error_last_chapter_missing">Last chapter not found on the manga page</string>
+    <string name="error_chapter_order">The last chapter must be the same as or after the first one</string>
+    <string name="error_empty_range">No chapters found in the selected range</string>
+    <string name="error_chapter_corrupted">The downloaded chapter is corrupted or unreadable</string>
+    <string name="error_chapter_empty">No pages found in the downloaded chapter</string>
+    <string name="error_storage_unavailable">The app\'s download folder isn\'t available</string>
+</resources>

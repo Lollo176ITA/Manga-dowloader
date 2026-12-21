@@ -1,11 +1,14 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import java.util.Locale
 import org.jsoup.Jsoup
@@ -198,7 +201,7 @@ class TcbScansSource(
             val urls = document.select("img.fixed-ratio-content")
                 .mapNotNull { img -> firstNonBlankTrimmed(img.absUrl("src"), img.attr("src")) }
             if (urls.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return urls
         }
@@ -228,7 +231,7 @@ class TcbScansSource(
                 )
             }
             if (entries.isEmpty()) {
-                throw IllegalStateException("Nessun capitolo trovato sulla pagina manga")
+                throw UserFacingStateException("Nessun capitolo trovato sulla pagina manga", UserMessage(R.string.error_no_chapters))
             }
             return entries.values.sortedBy { it.numberValue }
         }

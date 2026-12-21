@@ -1,11 +1,11 @@
 package com.lorenzo.mangadownloader.data.store
 
 import android.content.SharedPreferences
+import android.content.res.Resources
 import com.lorenzo.mangadownloader.data.model.identityKey
+import com.lorenzo.mangadownloader.domain.dayLabel
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /**
@@ -70,9 +70,6 @@ data class FavoriteUpdateDay(
     val events: List<FavoriteUpdateEvent>,
 )
 
-private val DAY_FORMATTER: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN)
-
 /**
  * Raggruppa gli eventi per giorno (più recente per primo, e ordinati per data decrescente
  * dentro ogni giorno), etichettando "Oggi"/"Ieri"/data estesa. Pura: [zoneId] e [nowMillis]
@@ -80,24 +77,19 @@ private val DAY_FORMATTER: DateTimeFormatter =
  */
 fun groupEventsByDay(
     events: List<FavoriteUpdateEvent>,
+    resources: Resources,
     zoneId: ZoneId = ZoneId.systemDefault(),
     nowMillis: Long = System.currentTimeMillis(),
 ): List<FavoriteUpdateDay> {
     if (events.isEmpty()) return emptyList()
     val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-    val yesterday = today.minusDays(1)
     return events
         .sortedByDescending { it.timestampMillis }
         .groupBy { Instant.ofEpochMilli(it.timestampMillis).atZone(zoneId).toLocalDate() }
         .toList()
         .sortedByDescending { (date, _) -> date }
         .map { (date, dayEvents) ->
-            val label = when (date) {
-                today -> "Oggi"
-                yesterday -> "Ieri"
-                else -> date.format(DAY_FORMATTER)
-            }
-            FavoriteUpdateDay(dayLabel = label, events = dayEvents)
+            FavoriteUpdateDay(dayLabel = dayLabel(date, today, resources), events = dayEvents)
         }
 }
 

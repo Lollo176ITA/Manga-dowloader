@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.store
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
@@ -11,12 +13,19 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Logica pura delle notifiche sui preferiti: mappatura stato, decisione "nuovo capitolo",
  * skip dei conclusi ed estrazione dello stato dall'HTML. Tutto testabile su JVM (niente Android/rete).
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FavoriteUpdatesLogicTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun mangaStatus_mapsItalianAndEnglish() {
@@ -41,10 +50,10 @@ class FavoriteUpdatesLogicTest {
 
     @Test
     fun statusDisplayLabel_italianLabelsOrNull() {
-        assertEquals("In corso", MangaPublicationStatus.ONGOING.displayLabel())
-        assertEquals("Terminato", MangaPublicationStatus.COMPLETED.displayLabel())
-        assertEquals("Abbandonato", MangaPublicationStatus.DROPPED.displayLabel())
-        assertNull(MangaPublicationStatus.UNKNOWN.displayLabel())
+        assertEquals("In corso", MangaPublicationStatus.ONGOING.displayLabel(resources))
+        assertEquals("Terminato", MangaPublicationStatus.COMPLETED.displayLabel(resources))
+        assertEquals("Abbandonato", MangaPublicationStatus.DROPPED.displayLabel(resources))
+        assertNull(MangaPublicationStatus.UNKNOWN.displayLabel(resources))
     }
 
     @Test

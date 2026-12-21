@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Dati del widget (stesse regole della Home) e rendering reale delle RemoteViews. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "it-w411dp-h891dp-xxhdpi")
 class ReadingWidgetTest {
 
     private lateinit var context: Context

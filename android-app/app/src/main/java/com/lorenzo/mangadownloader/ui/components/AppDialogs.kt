@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -359,7 +360,7 @@ fun FavoriteActionsDialog(
             Column {
                 notice?.let {
                     Text(
-                        text = it.label,
+                        text = it.label(LocalResources.current),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when (it.kind) {
                             FavoriteNoticeKind.UNREACHABLE -> MaterialTheme.colorScheme.error

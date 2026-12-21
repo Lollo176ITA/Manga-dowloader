@@ -1,10 +1,13 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.domain.reading.chapterDateFromIso
@@ -237,7 +240,7 @@ class HastaTeamSource(
                 .mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotBlank) }
                 .map(::absolutize)
             if (pages.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return pages
         }

@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -97,6 +98,7 @@ import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
 import com.lorenzo.mangadownloader.domain.reading.formatChapterDate
+import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.ui.library.SeriesDownloadStatus
 import com.lorenzo.mangadownloader.ui.library.hasReaderProgress
@@ -569,7 +571,7 @@ fun FavoriteNoticeBadge(
     ) {
         Icon(
             imageVector = notice.icon(),
-            contentDescription = notice.label,
+            contentDescription = notice.label(LocalResources.current),
             tint = content,
             modifier = Modifier.size(14.dp),
         )
@@ -611,8 +613,9 @@ fun FavoriteReadingState.iconTint(): Color = when (this) {
  */
 @Composable
 private fun ChapterDateLabel(publishedAtMillis: Long?) {
+    val resources = LocalResources.current
     val label = publishedAtMillis?.let { millis ->
-        remember(millis) { formatChapterDate(millis, System.currentTimeMillis()) }
+        remember(millis, resources) { formatChapterDate(millis, System.currentTimeMillis(), resources) }
     } ?: return
     Text(
         text = label,
@@ -658,7 +661,7 @@ fun ChapterRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = chapter.displayShortLabel(),
+                text = chapter.localizedShortLabel(LocalResources.current),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,

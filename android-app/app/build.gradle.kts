@@ -136,6 +136,12 @@ android {
         buildConfigField("String", "REPORT_RELAY_URL", "\"$reportRelayUrl\"")
     }
 
+    androidResources {
+        // Solo le lingue dell'app: senza, su un telefono in spagnolo i testi delle librerie
+        // sarebbero in spagnolo in mezzo a un'app in inglese.
+        localeFilters += listOf("en", "it")
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {

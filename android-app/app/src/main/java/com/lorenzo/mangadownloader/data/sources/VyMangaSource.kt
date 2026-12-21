@@ -1,12 +1,15 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.hidesAdultContent
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.data.store.SettingsStore
@@ -90,7 +93,7 @@ class VyMangaSource(
         // I token sono monouso: prendine uno fresco dalla pagina manga al momento del download.
         val mangaHtml = fetchString(liveUrl(ref.mangaUrl))
         val tokenUrl = extractChapterToken(mangaHtml, ref.chapterId)
-            ?: throw IllegalStateException("Capitolo non più disponibile nella pagina manga")
+            ?: throw UserFacingStateException("Capitolo non più disponibile nella pagina manga", UserMessage(R.string.error_chapter_gone))
         // OkHttp segue i redirect del cloaker fino alla pagina reader.
         val pages = parseReaderImageUrls(fetchString(tokenUrl))
         // Il reader serve le pagine ridimensionate a 700 px (=w700): sempre l'originale (=s0).
@@ -255,7 +258,7 @@ class VyMangaSource(
                 if (ordered.isNotEmpty()) break
             }
             if (ordered.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return ordered.toList()
         }
@@ -335,7 +338,7 @@ class VyMangaSource(
                 )
             }
             if (entries.isEmpty()) {
-                throw IllegalStateException("Nessun capitolo trovato sulla pagina manga")
+                throw UserFacingStateException("Nessun capitolo trovato sulla pagina manga", UserMessage(R.string.error_no_chapters))
             }
             return entries.values.sortedBy { it.numberValue }
         }

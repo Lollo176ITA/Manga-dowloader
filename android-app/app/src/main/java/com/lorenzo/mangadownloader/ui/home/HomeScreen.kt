@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +57,7 @@ import com.lorenzo.mangadownloader.domain.home.HomeBlock
 import com.lorenzo.mangadownloader.domain.home.HomeStats
 import com.lorenzo.mangadownloader.domain.home.computeHomeStats
 import com.lorenzo.mangadownloader.domain.home.computeReadingHistory
-import com.lorenzo.mangadownloader.domain.home.formatStatNumber
+import com.lorenzo.mangadownloader.domain.formatStatNumber
 import com.lorenzo.mangadownloader.domain.home.progressLabel
 import com.lorenzo.mangadownloader.domain.home.reconcileHomeBlocks
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
@@ -385,7 +386,7 @@ fun HomeScreen(
                                         coverModel = entry.series?.coverFile,
                                         title = entry.memory.seriesTitle,
                                         subtitle = entry.memory.chapterLabel,
-                                        caption = entry.memory.progressLabel(),
+                                        caption = entry.memory.progressLabel(LocalResources.current),
                                         onClick = when {
                                             entry.chapter != null -> {
                                                 { onResume(entry.chapter) }
@@ -552,36 +553,36 @@ private fun HomeStatsGrid(stats: HomeStats, streak: Int, modifier: Modifier = Mo
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
-                value = formatStatNumber(stats.chaptersRead),
+                value = formatStatNumber(stats.chaptersRead, LocalResources.current),
                 label = "Capitoli letti",
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                value = formatStatNumber(stats.pagesRead),
+                value = formatStatNumber(stats.pagesRead, LocalResources.current),
                 label = "Pagine lette",
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
-                value = formatStatNumber(stats.seriesReadCount),
+                value = formatStatNumber(stats.seriesReadCount, LocalResources.current),
                 label = "Serie lette",
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                value = formatStatNumber(stats.seriesCount),
+                value = formatStatNumber(stats.seriesCount, LocalResources.current),
                 label = "Serie in libreria",
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(
-                value = formatStatNumber(streak),
+                value = formatStatNumber(streak, LocalResources.current),
                 label = if (streak == 1) "Giorno di fila" else "Giorni di fila",
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                value = formatStatNumber(stats.favoritesCount),
+                value = formatStatNumber(stats.favoritesCount, LocalResources.current),
                 label = "Preferiti",
                 modifier = Modifier.weight(1f),
             )
@@ -607,9 +608,9 @@ private fun HomeStatsCompactRow(stats: HomeStats, streak: Int, modifier: Modifie
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CompactStat(formatStatNumber(stats.chaptersRead), "Capitoli", Modifier.weight(1f))
-            CompactStat(formatStatNumber(stats.pagesRead), "Pagine", Modifier.weight(1f))
-            CompactStat(formatStatNumber(streak), "Di fila", Modifier.weight(1f))
+            CompactStat(formatStatNumber(stats.chaptersRead, LocalResources.current), "Capitoli", Modifier.weight(1f))
+            CompactStat(formatStatNumber(stats.pagesRead, LocalResources.current), "Pagine", Modifier.weight(1f))
+            CompactStat(formatStatNumber(streak, LocalResources.current), "Di fila", Modifier.weight(1f))
         }
     }
 }

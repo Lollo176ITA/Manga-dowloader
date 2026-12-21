@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.network
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.app.userFacingErrorMessage
 import com.lorenzo.mangadownloader.data.sources.isSourceOutage
 import java.io.IOException
@@ -8,8 +10,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HttpStatusExceptionTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun clientErrors_areNotWorthRetrying() {
@@ -45,8 +54,8 @@ class HttpStatusExceptionTest {
         assertTrue(isSourceOutage(outage))
         assertFalse(isSourceOutage(http(404)))
         assertEquals(
-            userFacingErrorMessage(IOException("HTTP 522 su https://vymanga.com/search"), "boh"),
-            userFacingErrorMessage(outage, "boh"),
+            userFacingErrorMessage(resources, IOException("HTTP 522 su https://vymanga.com/search"), "boh"),
+            userFacingErrorMessage(resources, outage, "boh"),
         )
     }
 

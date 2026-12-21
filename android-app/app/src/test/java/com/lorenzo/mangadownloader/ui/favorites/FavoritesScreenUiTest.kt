@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Preferiti: riga degli scaffali (solo se esistono, filtra la griglia) e gruppo "Senza scan". */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "it-w411dp-h891dp-xxhdpi")
 class FavoritesScreenUiTest {
 
     @get:Rule
@@ -123,7 +123,7 @@ class FavoritesScreenUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    @Config(qualifiers = "it-w891dp-h411dp-xxhdpi")
     fun readingStateDialog_lastOptionReachableInLandscape() {
         val chosen = mutableListOf<FavoriteReadingState?>()
         render(FavoriteShelves(), onSetReadingState = { _, state -> chosen += state })

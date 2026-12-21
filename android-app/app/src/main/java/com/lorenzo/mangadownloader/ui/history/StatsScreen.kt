@@ -25,29 +25,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.domain.appLocale
+import com.lorenzo.mangadownloader.domain.formatStatNumber
 import com.lorenzo.mangadownloader.domain.home.computeHomeStats
-import com.lorenzo.mangadownloader.domain.home.formatStatNumber
 import com.lorenzo.mangadownloader.domain.home.topReadSeries
+import com.lorenzo.mangadownloader.domain.longLabel
 import com.lorenzo.mangadownloader.domain.reading.ReadingDayStats
 import com.lorenzo.mangadownloader.domain.reading.bestReadingDay
+import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
 import com.lorenzo.mangadownloader.domain.reading.currentReadingStreak
 import com.lorenzo.mangadownloader.domain.reading.diaryDayOf
 import com.lorenzo.mangadownloader.domain.reading.diaryTotalsBetween
 import com.lorenzo.mangadownloader.domain.reading.lastDiaryDays
 import com.lorenzo.mangadownloader.domain.reading.longestReadingStreak
+import com.lorenzo.mangadownloader.domain.reading.pageCountLabel
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.MangaRowCard
 import com.lorenzo.mangadownloader.ui.components.icon
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * Pagina Statistiche (dal "Vedi tutto" del blocco Home): il quadro completo delle letture.
@@ -60,6 +66,7 @@ fun StatsScreen(
     padding: PaddingValues,
     onOpenSeries: (DownloadedSeries) -> Unit,
 ) {
+    val resources = LocalResources.current
     val today = remember { LocalDate.now() }
     val memory = state.readingMemory
     val diary = state.readingDiary
@@ -77,8 +84,8 @@ fun StatsScreen(
     if (stats.isEmpty() && diary.isEmpty()) {
         EmptyState(
             icon = Icons.Filled.BarChart,
-            title = "Ancora nessun numero",
-            description = "Leggi qualche capitolo e qui troverai statistiche, andamento e record.",
+            title = stringResource(R.string.stats_empty_title),
+            description = stringResource(R.string.stats_empty_description),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -96,25 +103,25 @@ fun StatsScreen(
         item(key = "summary") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatsTile(formatStatNumber(stats.chaptersRead), "Capitoli letti", Modifier.weight(1f))
-                    StatsTile(formatStatNumber(stats.pagesRead), "Pagine lette", Modifier.weight(1f))
+                    StatsTile(formatStatNumber(stats.chaptersRead, resources), stringResource(R.string.stats_chapters_read), Modifier.weight(1f))
+                    StatsTile(formatStatNumber(stats.pagesRead, resources), stringResource(R.string.stats_pages_read), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatsTile(formatStatNumber(stats.seriesReadCount), "Serie lette", Modifier.weight(1f))
-                    StatsTile(formatStatNumber(stats.seriesCount), "Serie in libreria", Modifier.weight(1f))
+                    StatsTile(formatStatNumber(stats.seriesReadCount, resources), stringResource(R.string.stats_series_read), Modifier.weight(1f))
+                    StatsTile(formatStatNumber(stats.seriesCount, resources), stringResource(R.string.stats_series_in_library), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatsTile(
-                        value = formatStatNumber(streak),
-                        label = if (streak == 1) "Giorno di fila" else "Giorni di fila",
+                        value = formatStatNumber(streak, resources),
+                        label = pluralStringResource(R.plurals.stats_streak_days, streak),
                         modifier = Modifier.weight(1f),
                     )
-                    StatsTile(formatStatNumber(stats.favoritesCount), "Preferiti", Modifier.weight(1f))
+                    StatsTile(formatStatNumber(stats.favoritesCount, resources), stringResource(R.string.common_favorites), Modifier.weight(1f))
                 }
             }
         }
 
-        item(key = "week-header") { StatsSectionTitle("Questa settimana") }
+        item(key = "week-header") { StatsSectionTitle(stringResource(R.string.stats_this_week)) }
         item(key = "week") {
             StatsCard {
                 Row(
@@ -122,12 +129,12 @@ fun StatsScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     PeriodSummary(
-                        label = "Ultimi 7 giorni",
+                        label = stringResource(R.string.stats_last_7_days),
                         stats = week,
                         modifier = Modifier.weight(1f),
                     )
                     PeriodSummary(
-                        label = "Questo mese",
+                        label = stringResource(R.string.stats_this_month),
                         stats = month,
                         modifier = Modifier.weight(1f),
                     )
@@ -138,29 +145,29 @@ fun StatsScreen(
         }
 
         if (bestDay != null || longestStreak > 0) {
-            item(key = "records-header") { StatsSectionTitle("Record personali") }
+            item(key = "records-header") { StatsSectionTitle(stringResource(R.string.stats_records)) }
             item(key = "records") {
                 StatsCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         bestDay?.let { (day, dayStats) ->
                             RecordRow(
-                                label = "Giornata migliore",
-                                value = "${chapterCountLabel(dayStats.chaptersRead)} · ${day.italianDate()}",
+                                label = stringResource(R.string.stats_best_day),
+                                value = "${chapterCountLabel(dayStats.chaptersRead, resources)} · ${day.longLabel(resources)}",
                             )
                         }
                         if (longestStreak > 0) {
                             RecordRow(
-                                label = "Streak più lungo",
-                                value = if (longestStreak == 1) "1 giorno" else "$longestStreak giorni",
+                                label = stringResource(R.string.stats_longest_streak),
+                                value = pluralStringResource(R.plurals.stats_day_count, longestStreak, longestStreak),
                             )
                         }
                         diary.maxByOrNull { it.value.pagesRead }
                             ?.takeIf { it.value.pagesRead > 0 }
                             ?.let { (dayKey, dayStats) ->
                                 RecordRow(
-                                    label = "Più pagine in un giorno",
-                                    value = "${formatStatNumber(dayStats.pagesRead)} pagine" +
-                                        (diaryDayOf(dayKey)?.let { " · ${it.italianDate()}" } ?: ""),
+                                    label = stringResource(R.string.stats_most_pages_in_a_day),
+                                    value = pageCountLabel(dayStats.pagesRead, resources) +
+                                        (diaryDayOf(dayKey)?.let { " · ${it.longLabel(resources)}" } ?: ""),
                                 )
                             }
                     }
@@ -169,7 +176,7 @@ fun StatsScreen(
         }
 
         if (topSeries.isNotEmpty()) {
-            item(key = "top-header") { StatsSectionTitle("Serie più lette") }
+            item(key = "top-header") { StatsSectionTitle(stringResource(R.string.stats_top_series)) }
             item(key = "top") {
                 // Le righe sono già card ([MangaRowCard]): niente contenitore [StatsCard] esterno.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,9 +184,9 @@ fun StatsScreen(
                         MangaRowCard(
                             coverModel = entry.series?.coverFile,
                             title = entry.title,
-                            subtitle = chapterCountLabel(entry.chaptersRead),
+                            subtitle = chapterCountLabel(entry.chaptersRead, resources),
                             onClick = entry.series?.let { series -> { onOpenSeries(series) } },
-                            onClickLabel = "Apri la serie",
+                            onClickLabel = stringResource(R.string.stats_open_series),
                             leading = {
                                 Text(
                                     text = "${index + 1}",
@@ -197,12 +204,6 @@ fun StatsScreen(
 
     }
 }
-
-private fun chapterCountLabel(count: Int): String =
-    if (count == 1) "1 capitolo" else "${formatStatNumber(count)} capitoli"
-
-private fun LocalDate.italianDate(): String =
-    format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN))
 
 @Composable
 private fun StatsSectionTitle(title: String) {
@@ -255,6 +256,7 @@ private fun StatsTile(value: String, label: String, modifier: Modifier = Modifie
 
 @Composable
 private fun PeriodSummary(label: String, stats: ReadingDayStats, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -262,12 +264,12 @@ private fun PeriodSummary(label: String, stats: ReadingDayStats, modifier: Modif
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = chapterCountLabel(stats.chaptersRead),
+            text = chapterCountLabel(stats.chaptersRead, resources),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = "${formatStatNumber(stats.pagesRead)} pagine",
+            text = pageCountLabel(stats.pagesRead, resources),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -281,6 +283,7 @@ fun WeekBarChart(
     modifier: Modifier = Modifier,
     barMaxHeight: Int = 64,
 ) {
+    val locale = LocalResources.current.appLocale()
     val maxChapters = days.maxOfOrNull { it.second.chaptersRead } ?: 0
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -321,7 +324,7 @@ fun WeekBarChart(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ITALIAN),
+                    text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

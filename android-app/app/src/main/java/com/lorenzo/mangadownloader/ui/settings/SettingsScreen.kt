@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.app.AppSettings
@@ -109,8 +110,9 @@ fun SettingsScreen(
     // Fonti ferme (manutenzione da `sources.json`) o che non rispondono: servono sia al
     // riepilogo in radice sia all'avviso per riga. L'ora si legge una volta per composizione:
     // serve solo a dire "da quanto", non è un orologio.
-    val unreachable = remember(sourceHealth) {
-        sourceUnreachableLabels(sourceHealth, System.currentTimeMillis())
+    val resources = LocalResources.current
+    val unreachable = remember(sourceHealth, resources) {
+        sourceUnreachableLabels(sourceHealth, System.currentTimeMillis(), resources)
     }
     val maintenance = remember { RemoteSourceConfig.current.maintenance }
     val sourceWarning = { id: String ->

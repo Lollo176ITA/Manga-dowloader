@@ -4,8 +4,12 @@ import android.content.Context
 import android.os.Environment
 import android.os.StatFs
 import androidx.core.content.edit
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.DownloadPlan
+import com.lorenzo.mangadownloader.data.model.UserFacingIOException
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +117,7 @@ object DownloadStorage {
 
     fun libraryRoot(context: Context): File {
         val root = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: throw IllegalStateException("Cartella download dell'app non disponibile")
+            ?: throw UserFacingStateException("Cartella download dell'app non disponibile", UserMessage(R.string.error_storage_unavailable))
         return File(root, LIBRARY_FOLDER_NAME).apply { mkdirs() }
     }
 
@@ -799,12 +803,19 @@ class LibraryRepository(
         } catch (e: IOException) {
             // Un .cbz corrotto/troncato non deve lasciare residui su disco.
             tempDir.deleteRecursively()
-            throw IOException("Capitolo scaricato corrotto o illeggibile", e)
+            throw UserFacingIOException(
+                "Capitolo scaricato corrotto o illeggibile",
+                UserMessage(R.string.error_chapter_corrupted),
+                e,
+            )
         }
 
         if (extracted.isEmpty()) {
             tempDir.deleteRecursively()
-            throw IOException("Nessuna pagina trovata nel capitolo scaricato")
+            throw UserFacingIOException(
+                "Nessuna pagina trovata nel capitolo scaricato",
+                UserMessage(R.string.error_chapter_empty),
+            )
         }
         if (!tempDir.renameTo(cacheDir)) {
             tempDir.deleteRecursively()

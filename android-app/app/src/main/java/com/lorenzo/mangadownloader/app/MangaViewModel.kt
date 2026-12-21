@@ -1228,6 +1228,7 @@ class MangaViewModel internal constructor(
                         copy(
                             isLoadingDetails = false,
                             errorMessage = userFacingErrorMessage(
+                                resources = getApplication<Application>().resources,
                                 exc = exc,
                                 fallback = "Errore nel caricare il manga",
                                 sourceName = MangaSourceCatalog.displayName(binding.sourceId),
@@ -1292,6 +1293,7 @@ class MangaViewModel internal constructor(
                     copy(
                         isLoadingDetails = false,
                         errorMessage = userFacingErrorMessage(
+                            resources = getApplication<Application>().resources,
                             exc = exc,
                             fallback = "Errore nel caricare il manga",
                             sourceName = MangaSourceCatalog.displayName(result.sourceId),
@@ -1764,7 +1766,7 @@ class MangaViewModel internal constructor(
                 // zero risultati significa "non ce l'ha nessuno", non "la ricerca è rotta".
                 val friendly = lastFailure
                     ?.takeIf { failures == queried.size }
-                    ?.let { userFacingErrorMessage(it, "Errore di ricerca") }
+                    ?.let { userFacingErrorMessage(getApplication<Application>().resources, it, "Errore di ricerca") }
                 val grouped = SeriesGrouping.groupResults(interleaved, pinned + aniCandidates)
                 adultSearchKeys += adultSearchRegistryKeys(interleaved, grouped, pinned + aniCandidates)
                 // Filtro per adulti: il segnale arriva dai candidati AniList di questa stessa

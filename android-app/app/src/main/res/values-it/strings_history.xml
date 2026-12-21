@@ -1,0 +1,42 @@
+<resources>
+    <string name="history_empty_title">Nessuna lettura registrata</string>
+    <string name="history_empty_description">Qui troverai i capitoli che leggi, giorno per giorno.</string>
+    <string name="history_read_streaming">%1$s · letto in streaming</string>
+    <string name="history_not_downloaded">%1$s · non più scaricato</string>
+    <string name="history_reopen_chapter">Riapri il capitolo</string>
+
+    <string name="stats_empty_title">Ancora nessun numero</string>
+    <string name="stats_empty_description">Leggi qualche capitolo e qui troverai statistiche, andamento e record.</string>
+    <string name="stats_chapters_read">Capitoli letti</string>
+    <string name="stats_pages_read">Pagine lette</string>
+    <string name="stats_series_read">Serie lette</string>
+    <string name="stats_series_in_library">Serie in libreria</string>
+    <plurals name="stats_streak_days">
+        <item quantity="one">Giorno di fila</item>
+        <item quantity="many">Giorni di fila</item>
+        <item quantity="other">Giorni di fila</item>
+    </plurals>
+    <string name="stats_this_week">Questa settimana</string>
+    <string name="stats_last_7_days">Ultimi 7 giorni</string>
+    <string name="stats_this_month">Questo mese</string>
+    <string name="stats_records">Record personali</string>
+    <string name="stats_best_day">Giornata migliore</string>
+    <string name="stats_longest_streak">Streak più lungo</string>
+    <plurals name="stats_day_count">
+        <item quantity="one">%1$d giorno</item>
+        <item quantity="many">%1$d giorni</item>
+        <item quantity="other">%1$d giorni</item>
+    </plurals>
+    <string name="stats_most_pages_in_a_day">Più pagine in un giorno</string>
+    <string name="stats_top_series">Serie più lette</string>
+    <string name="stats_open_series">Apri la serie</string>
+
+    <string name="updates_off_title">Controllo spento</string>
+    <string name="updates_off_description">Per sapere quando esce un nuovo capitolo dei preferiti, attiva le notifiche dei preferiti.</string>
+    <string name="updates_turn_on">Attiva</string>
+    <string name="updates_empty_title">Nessun aggiornamento</string>
+    <string name="updates_empty_description">Quando esce un nuovo capitolo di un preferito comparirà qui.</string>
+    <string name="updates_go_to_favorites">Vai ai preferiti</string>
+    <string name="updates_new_chapter">Nuovo: %1$s</string>
+    <string name="updates_unread">Non letto</string>
+</resources>

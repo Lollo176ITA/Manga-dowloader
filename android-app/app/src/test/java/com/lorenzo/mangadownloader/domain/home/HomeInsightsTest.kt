@@ -1,8 +1,11 @@
 package com.lorenzo.mangadownloader.domain.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
+import com.lorenzo.mangadownloader.domain.formatStatNumber
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.seedReadingMemory
 import java.io.File
@@ -11,9 +14,16 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Calcoli puri dei blocchi Home nuovi: statistiche, cronologia, da finire. Niente Android/rete. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HomeInsightsTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private fun chapter(
         number: String,
@@ -164,7 +174,7 @@ class HomeInsightsTest {
         assertEquals("A", history.first().memory.seriesTitle)
         assertEquals("Capitolo 1", history.first().memory.chapterLabel)
         assertEquals(null, history.first().chapter)
-        assertEquals("Completato", history.first().memory.progressLabel())
+        assertEquals("Completato", history.first().memory.progressLabel(resources))
     }
 
     @Test
@@ -178,7 +188,7 @@ class HomeInsightsTest {
             )),
         )
         val history = computeReadingHistory(stale, lib)
-        assertEquals("pagina 7 di 10", history.first().memory.progressLabel())
+        assertEquals("pagina 7 di 10", history.first().memory.progressLabel(resources))
         assertEquals(2_000L, history.first().memory.lastReadAtMillis)
     }
 
@@ -188,15 +198,15 @@ class HomeInsightsTest {
     fun dayLabel_todayYesterdayAndDate() {
         val zone = ZoneId.of("Europe/Rome")
         val now = 1_770_000_000_000L // un istante fisso
-        assertEquals("Oggi", historyDayLabel(now - 60_000L, now, zone))
-        assertEquals("Ieri", historyDayLabel(now - 24L * 60 * 60 * 1000, now, zone))
-        val old = historyDayLabel(now - 10L * 24 * 60 * 60 * 1000, now, zone)
+        assertEquals("Oggi", historyDayLabel(now - 60_000L, now, resources, zone))
+        assertEquals("Ieri", historyDayLabel(now - 24L * 60 * 60 * 1000, now, resources, zone))
+        val old = historyDayLabel(now - 10L * 24 * 60 * 60 * 1000, now, resources, zone)
         assertTrue(old != "Oggi" && old != "Ieri" && old.isNotBlank())
     }
 
     @Test
     fun formatStatNumber_usesItalianGrouping() {
-        assertEquals("4.820", formatStatNumber(4820))
-        assertEquals("12", formatStatNumber(12))
+        assertEquals("4.820", formatStatNumber(4820, resources))
+        assertEquals("12", formatStatNumber(12, resources))
     }
 }

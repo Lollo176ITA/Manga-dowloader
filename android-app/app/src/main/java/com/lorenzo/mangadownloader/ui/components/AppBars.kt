@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,7 +99,7 @@ fun AppTopBar(
             AppTab.HOME -> if (homeEditMode) {
                 "Modifica Home"
             } else {
-                homeGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                stringResource(homeGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)))
             }
             AppTab.SEARCH -> "Cerca"
             AppTab.FAVORITES -> "Preferiti"

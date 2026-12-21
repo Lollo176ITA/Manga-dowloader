@@ -1,5 +1,8 @@
 package com.lorenzo.mangadownloader.domain.home
 
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
+
 /**
  * Blocchi CONTENUTO della Home, riordinabili e nascondibili dall'utente. Saluto, card
  * onboarding ed empty state sono "chrome" e NON fanno parte di questo enum.
@@ -55,8 +58,9 @@ fun moveHomeBlockInOrder(
 }
 
 /** Saluto leggero in base all'ora (0-23). 5-12 mattina, 13-18 pomeriggio, altrimenti sera. */
-fun homeGreeting(hourOfDay: Int): String = when (hourOfDay) {
-    in 5..12 -> "Buongiorno"
-    in 13..18 -> "Buon pomeriggio"
-    else -> "Buonasera"
+@StringRes
+fun homeGreeting(hourOfDay: Int): Int = when (hourOfDay) {
+    in 5..12 -> R.string.common_greeting_morning
+    in 13..18 -> R.string.common_greeting_afternoon
+    else -> R.string.common_greeting_evening
 }

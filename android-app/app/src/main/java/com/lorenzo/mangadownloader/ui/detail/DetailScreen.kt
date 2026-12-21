@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.app.SourceOptionUi
 import com.lorenzo.mangadownloader.data.anilist.AniListTracking
@@ -131,7 +132,7 @@ fun DetailScreen(
                 coverModel = details.coverUrl,
                 title = details.title,
                 subtitle = "${chapters.size} ${readingUnitPlural(chapters)} disponibili",
-                status = details.status.displayLabel(),
+                status = details.status.displayLabel(LocalResources.current),
                 statusColor = when (details.status) {
                     MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
                     MangaPublicationStatus.COMPLETED -> ReadGreen

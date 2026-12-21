@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.domain.reading
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -11,8 +13,8 @@ import java.util.Locale
  * formattazione per la UI. Tutto puro e testabile — nessuna rete, nessun Android.
  *
  * I nomi dei mesi sono **nostri** e non presi dal [Locale]: il testo mostrato non deve
- * cambiare con la lingua del telefono (l'app è in italiano) né con la versione dei dati CLDR
- * della JVM, che tra un aggiornamento e l'altro ha già cambiato le abbreviazioni italiane.
+ * cambiare con la versione dei dati CLDR della JVM, che tra un aggiornamento e l'altro ha già
+ * cambiato le abbreviazioni italiane.
  *
  * Non tutte le fonti pubblicano la data: Mangapill e TCB Scans non la espongono affatto, e per
  * loro [ChapterEntry.publishedAtMillis] resta `null` — la UI in quel caso non mostra nulla.
@@ -20,11 +22,6 @@ import java.util.Locale
 private val ITALIAN_MONTHS = listOf(
     "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
     "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-)
-
-private val ITALIAN_SHORT_MONTHS = listOf(
-    "gen", "feb", "mar", "apr", "mag", "giu",
-    "lug", "ago", "set", "ott", "nov", "dic",
 )
 
 private val ENGLISH_MONTHS = listOf(
@@ -112,15 +109,19 @@ fun chapterDateFromEnglishDate(raw: String?, zone: ZoneId = ZoneId.systemDefault
 fun formatChapterDate(
     publishedAtMillis: Long,
     nowMillis: Long,
+    resources: Resources,
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
     val published = Instant.ofEpochMilli(publishedAtMillis).atZone(zone).toLocalDate()
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
     val days = ChronoUnit.DAYS.between(published, today)
     return when {
-        days <= 0L -> "Oggi"
-        days == 1L -> "Ieri"
-        days < 7L -> "$days giorni fa"
-        else -> "${published.dayOfMonth} ${ITALIAN_SHORT_MONTHS[published.monthValue - 1]} ${published.year}"
+        days <= 0L -> resources.getString(R.string.common_today)
+        days == 1L -> resources.getString(R.string.common_yesterday)
+        days < 7L -> resources.getQuantityString(R.plurals.common_days_ago, days.toInt(), days.toInt())
+        else -> {
+            val month = resources.getStringArray(R.array.common_short_months)[published.monthValue - 1]
+            "${published.dayOfMonth} $month ${published.year}"
+        }
     }
 }

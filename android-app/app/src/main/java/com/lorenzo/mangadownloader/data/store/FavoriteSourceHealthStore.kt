@@ -1,6 +1,8 @@
 package com.lorenzo.mangadownloader.data.store
 
 import android.content.SharedPreferences
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import kotlinx.serialization.Serializable
 
@@ -54,11 +56,16 @@ fun recordSourceFailure(current: FavoriteSourceHealth?): FavoriteSourceHealth {
 /** Tipo di avviso mostrato sulla card di un preferito. */
 enum class FavoriteNoticeKind { SOURCE_SWITCHED, UNREACHABLE }
 
-/** Avviso pronto per la UI (testo già in italiano), oppure `null` se non c'è niente da dire. */
+/** Avviso per la UI; [sourceName] è la fonte nuova quando [kind] è un cambio fonte. */
 data class FavoriteSourceNotice(
     val kind: FavoriteNoticeKind,
-    val label: String,
-)
+    val sourceName: String = "",
+) {
+    fun label(resources: Resources): String = when (kind) {
+        FavoriteNoticeKind.UNREACHABLE -> resources.getString(R.string.common_favorite_unreachable)
+        FavoriteNoticeKind.SOURCE_SWITCHED -> resources.getString(R.string.common_favorite_switched, sourceName)
+    }
+}
 
 /**
  * Traduce la salute in avviso: l'irraggiungibilità ha la precedenza sul cambio fonte (se non
@@ -67,17 +74,14 @@ data class FavoriteSourceNotice(
 fun favoriteSourceNotice(health: FavoriteSourceHealth?): FavoriteSourceNotice? {
     if (health == null) return null
     if (health.consecutiveFailures >= UNREACHABLE_FAILURE_THRESHOLD) {
-        return FavoriteSourceNotice(
-            kind = FavoriteNoticeKind.UNREACHABLE,
-            label = "Nessuna fonte raggiungibile",
-        )
+        return FavoriteSourceNotice(kind = FavoriteNoticeKind.UNREACHABLE)
     }
     val switched = health.switchedToSourceId ?: return null
     return FavoriteSourceNotice(
         kind = FavoriteNoticeKind.SOURCE_SWITCHED,
         // Nome per esteso, non la sigla: l'etichetta è una frase ("Ora da VyManga"), e
         // "Ora da VY" non direbbe niente a chi legge.
-        label = "Ora da ${MangaSourceCatalog.displayName(switched)}",
+        sourceName = MangaSourceCatalog.displayName(switched),
     )
 }
 

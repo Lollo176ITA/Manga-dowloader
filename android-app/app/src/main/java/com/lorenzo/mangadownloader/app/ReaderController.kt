@@ -330,7 +330,7 @@ class ReaderController(
                 updateState {
                     copy(
                         isLoadingReader = false,
-                        errorMessage = userFacingErrorMessage(exc, "Impossibile aprire il reader"),
+                        errorMessage = userFacingErrorMessage(context.resources, exc, "Impossibile aprire il reader"),
                     )
                 }
             }
@@ -522,6 +522,7 @@ class ReaderController(
                     copy(
                         isLoadingReader = false,
                         errorMessage = userFacingErrorMessage(
+                            resources = context.resources,
                             exc = exc,
                             fallback = "Impossibile aprire il reader online",
                             sourceName = MangaSourceCatalog.displayName(streamingChapter.sourceId),

@@ -11,6 +11,7 @@
 - "Leggi" nel menu di un preferito apre subito il capitolo successivo all'ultimo che hai letto, scaricato o in streaming. Prima scaricava sempre i primi tre capitoli. Senza connessione apre il prossimo capitolo già scaricato.
 - La pagina Aggiornamenti avvisa quando il controllo dei nuovi capitoli è spento e permette di attivarlo da lì.
 - Il controllo dei nuovi capitoli è più affidabile con molti preferiti: un sito che non risponde non rallenta più tutti gli altri, e si parte dai preferiti che aspettano da più tempo.
+- L'app si avvia più rapidamente.
 
 ### Corretto
 

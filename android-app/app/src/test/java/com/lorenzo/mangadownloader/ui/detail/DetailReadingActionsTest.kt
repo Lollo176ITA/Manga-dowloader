@@ -3,6 +3,7 @@ package com.lorenzo.mangadownloader.ui.detail
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -12,6 +13,7 @@ import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
 import com.lorenzo.mangadownloader.domain.series.DetailResume
 import com.lorenzo.mangadownloader.testing.saveScreenshot
+import com.lorenzo.mangadownloader.ui.components.SynopsisAction
 import com.lorenzo.mangadownloader.ui.theme.MangaDownloaderTheme
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -33,21 +35,27 @@ class DetailReadingActionsTest {
     private var opened: ChapterEntry? = null
     private val marked = mutableListOf<Pair<List<String>, Boolean>>()
 
-    private fun show(resume: DetailResume?, readIds: Set<String> = emptySet()) {
+    private fun manga(description: String?) = MangaDetails(
+        sourceId = MangaSourceIds.MANGAPILL,
+        title = "Berserk",
+        coverUrl = null,
+        mangaUrl = "https://mangapill.com/manga/1",
+        chapters = chapters,
+        description = description,
+    )
+
+    private fun show(
+        resume: DetailResume?,
+        readIds: Set<String> = emptySet(),
+        downloadedKeys: Set<String> = emptySet(),
+    ) {
         composeRule.setContent {
             MangaDownloaderTheme {
                 DetailScreen(
-                    details = MangaDetails(
-                        sourceId = MangaSourceIds.MANGAPILL,
-                        title = "Berserk",
-                        coverUrl = null,
-                        mangaUrl = "https://mangapill.com/manga/1",
-                        chapters = chapters,
-                        description = "Gatsu, il Guerriero Nero, cerca vendetta. ".repeat(12),
-                    ),
+                    details = manga(description = "Gatsu, il Guerriero Nero, cerca vendetta."),
                     isLoading = false,
                     padding = PaddingValues(),
-                    downloadedChapterKeys = emptySet(),
+                    downloadedChapterKeys = downloadedKeys,
                     readChapterIds = readIds,
                     autoDownloadEnabled = false,
                     showSourceSelector = false,
@@ -69,27 +77,44 @@ class DetailReadingActionsTest {
     }
 
     @Test
-    fun resumeButton_saysWhereAndOpensThatChapter() {
+    fun coverAction_saysWhereAndOpensThatChapter() {
         show(DetailResume(chapters[2], pageIndex = 4, pageCount = 20))
-        composeRule.onNodeWithText("Capitolo 3 · pagina 5 di 20", useUnmergedTree = true).assertExists()
         saveScreenshot(composeRule, "detail-resume")
-        composeRule.onNodeWithText("Continua a leggere", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithContentDescription("Continua a leggere: Capitolo 3 · pagina 5 di 20").performClick()
         assertEquals("3", opened?.numberText)
     }
 
     @Test
-    fun caughtUp_hasNoResumeButton() {
+    fun caughtUp_hasNoCoverAction() {
         show(resume = null)
-        composeRule.onNodeWithText("Continua a leggere").assertDoesNotExist()
-        composeRule.onNodeWithText("Inizia a leggere").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("a leggere", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun synopsis_expandsAndCollapses() {
-        show(resume = null)
-        composeRule.onNodeWithText("Mostra tutto").performClick()
-        composeRule.onNodeWithText("Mostra meno").performClick()
-        composeRule.onNodeWithText("Mostra tutto").assertExists()
+    fun synopsis_opensFromTheInfoIconAndCloses() {
+        composeRule.setContent {
+            MangaDownloaderTheme { SynopsisAction(manga(description = "Gatsu cerca <br>vendetta.")) }
+        }
+        composeRule.onNodeWithContentDescription("Trama").performClick()
+        composeRule.onNodeWithText("Gatsu cerca \nvendetta.").assertExists()
+        composeRule.onNodeWithText("Chiudi").performClick()
+        composeRule.onNodeWithText("Gatsu cerca \nvendetta.").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutSynopsis_hasNoInfoIcon() {
+        composeRule.setContent { MangaDownloaderTheme { SynopsisAction(manga(description = " ")) } }
+        composeRule.onNodeWithContentDescription("Trama").assertDoesNotExist()
+    }
+
+    @Test
+    fun downloadedRow_isAsTallAsTheOthers() {
+        show(resume = null, downloadedKeys = setOf(DownloadStorage.stableChapterId(chapters[0])))
+        saveScreenshot(composeRule, "detail-downloaded-row")
+        val (downloaded, other) = listOf("Capitolo 1", "Capitolo 2").map {
+            composeRule.onNodeWithText(it).fetchSemanticsNode().size.height
+        }
+        assertEquals(other, downloaded)
     }
 
     @Test

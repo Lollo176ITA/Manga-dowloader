@@ -7,19 +7,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -40,14 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.SourceOptionUi
@@ -58,7 +53,6 @@ import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
-import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedLabel
@@ -68,6 +62,7 @@ import com.lorenzo.mangadownloader.domain.series.DetailResume
 import com.lorenzo.mangadownloader.domain.series.isRead
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackingRow
 import com.lorenzo.mangadownloader.ui.components.ChapterRow
+import com.lorenzo.mangadownloader.ui.components.CoverAction
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.SeriesHeader
 import com.lorenzo.mangadownloader.ui.components.icon
@@ -101,7 +96,7 @@ fun DetailScreen(
      * qui non sappiamo (né vogliamo sapere) cosa c'è su disco.
      */
     onReadChapter: (MangaDetails, ChapterEntry) -> Unit,
-    /** Capitolo del pulsante "Continua a leggere"; `null` se si è in pari o non si sa ancora. */
+    /** Capitolo di "Continua a leggere", sulla copertina; `null` se si è in pari o non si sa ancora. */
     resume: DetailResume?,
     onSetChaptersRead: (MangaDetails, List<ChapterEntry>, Boolean) -> Unit,
     onEnableAutoDownload: () -> Unit,
@@ -146,7 +141,7 @@ fun DetailScreen(
             .fillMaxSize()
             .padding(padding),
     ) {
-        // Intestazione e capitoli scorrono insieme: con trama e pulsanti, fissa in alto
+        // Intestazione e capitoli scorrono insieme: fissa in alto
         // lascerebbe alla lista metà schermo.
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -171,6 +166,9 @@ fun DetailScreen(
                             MangaPublicationStatus.DROPPED -> MaterialTheme.colorScheme.error
                             MangaPublicationStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        coverAction = resume?.let { target ->
+                            resumeCoverAction(target) { onReadChapter(details, target.chapter) }
+                        },
                         belowStatus = if (showSourceSelector) {
                             {
                                 SourceSelector(
@@ -184,10 +182,6 @@ fun DetailScreen(
                             null
                         },
                     )
-                    resume?.let { target ->
-                        ResumeButton(target) { onReadChapter(details, target.chapter) }
-                    }
-                    remember(details.description) { plainSynopsis(details.description) }?.let { Synopsis(it) }
                     if (showAniListTracking) {
                         AniListTrackingRow(
                             tracking = aniListTracking,
@@ -351,74 +345,33 @@ fun DetailScreen(
 /** Righe della lista prima dei capitoli: l'intestazione della serie. */
 private const val DETAIL_HEADER_ITEMS = 1
 
-/** Azione principale della scheda: riparte dal punto in cui si era rimasti. */
+/** Continua a leggere, sulla copertina: in vista senza togliere righe all'elenco dei capitoli. */
 @Composable
-private fun ResumeButton(target: DetailResume, onClick: () -> Unit) {
-    val label = target.chapter.localizedShortLabel(LocalResources.current)
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .heightIn(min = 56.dp),
-        shape = MaterialTheme.shapes.large,
-    ) {
-        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
-        Column(modifier = Modifier.padding(start = 12.dp)) {
-            Text(
-                text = stringResource(
-                    if (target.isStart) R.string.detail_start_reading else R.string.detail_continue_reading,
-                ),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            val page = target.pageIndex
-            val count = target.pageCount
-            Text(
-                text = if (page != null && count != null && count > 0) {
-                    stringResource(
-                        R.string.detail_resume_position,
-                        label,
-                        stringResource(R.string.common_progress_page, (page + 1).coerceAtMost(count), count),
-                    )
-                } else {
-                    label
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
-}
-
-/** Trama: tre righe, un tocco la apre tutta. */
-@Composable
-private fun Synopsis(text: String) {
-    var expanded by rememberSaveable(text) { mutableStateOf(false) }
-    var overflows by remember(text) { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (expanded) Int.MAX_VALUE else SYNOPSIS_COLLAPSED_LINES,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+private fun resumeCoverAction(target: DetailResume, onClick: () -> Unit): CoverAction {
+    val chapter = target.chapter
+    val label = chapter.localizedShortLabel(LocalResources.current)
+    val page = target.pageIndex
+    val count = target.pageCount
+    val position = if (page != null && count != null && count > 0) {
+        stringResource(
+            R.string.detail_resume_position,
+            label,
+            stringResource(R.string.common_progress_page, (page + 1).coerceAtMost(count), count),
         )
-        if (overflows) {
-            TextButton(
-                onClick = { expanded = !expanded },
-                contentPadding = PaddingValues(vertical = 8.dp),
-            ) {
-                Text(stringResource(if (expanded) R.string.detail_synopsis_less else R.string.detail_synopsis_more))
-            }
-        }
+    } else {
+        label
     }
+    val action = stringResource(if (target.isStart) R.string.detail_start_reading else R.string.detail_continue_reading)
+    val isVolume = chapter.labelPrefix.trim().equals("volume", ignoreCase = true)
+    return CoverAction(
+        label = stringResource(
+            if (isVolume) R.string.detail_cover_volume else R.string.detail_cover_chapter,
+            chapter.displayNumber(),
+        ),
+        description = "$action: $position",
+        onClick = onClick,
+    )
 }
-
-private const val SYNOPSIS_COLLAPSED_LINES = 3
 
 /**
  * Selettore della fonte attiva, nell'header a destra della cover sotto lo stato.

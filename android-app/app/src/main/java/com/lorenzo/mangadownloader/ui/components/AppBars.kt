@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -32,6 +33,11 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -43,15 +49,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppTab
+import com.lorenzo.mangadownloader.app.MangaInfoDialogState
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.Screen
 import com.lorenzo.mangadownloader.app.currentScreen
+import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.containsAny
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.home.DiscoverGenre
 import com.lorenzo.mangadownloader.domain.home.homeGreeting
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
 import com.lorenzo.mangadownloader.ui.theme.FavoriteYellow
 import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
@@ -151,6 +160,10 @@ fun AppTopBar(
             }
         },
         actions = {
+            if (screen == Screen.Detail && selectedManga != null) {
+                SynopsisAction(selectedManga)
+            }
+
             if (selectedManga != null) {
                 // La domanda è "questa SERIE è tra i preferiti?", non "questa copia su questa
                 // fonte lo è": altrimenti la stella risulterebbe vuota aprendo da un altro
@@ -224,6 +237,32 @@ fun AppTopBar(
 
         },
     )
+}
+
+/** "i" della scheda: apre la trama. Non compare se la fonte non ne ha una. */
+@Composable
+internal fun SynopsisAction(manga: MangaDetails) {
+    val hasSynopsis = remember(manga.description) { plainSynopsis(manga.description) != null }
+    if (!hasSynopsis) return
+    var open by rememberSaveable(manga.mangaUrl) { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(
+            imageVector = Icons.Outlined.Info,
+            contentDescription = stringResource(R.string.detail_synopsis_cd),
+        )
+    }
+    if (open) {
+        MangaInfoDialog(
+            info = MangaInfoDialogState(
+                sourceId = manga.sourceId,
+                title = manga.title,
+                mangaUrl = manga.mangaUrl,
+                coverUrl = manga.coverUrl,
+                description = manga.description,
+            ),
+            onDismiss = { open = false },
+        )
+    }
 }
 
 @Composable

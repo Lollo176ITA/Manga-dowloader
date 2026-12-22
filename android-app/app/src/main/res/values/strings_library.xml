@@ -90,8 +90,9 @@
     <string name="detail_continue_reading">Continue reading</string>
     <string name="detail_start_reading">Start reading</string>
     <string name="detail_resume_position">%1$s · %2$s</string>
-    <string name="detail_synopsis_more">Show more</string>
-    <string name="detail_synopsis_less">Show less</string>
+    <string name="detail_cover_chapter">Ch. %1$s</string>
+    <string name="detail_cover_volume">Vol. %1$s</string>
+    <string name="detail_synopsis_cd">Synopsis</string>
     <string name="detail_source_label">Source</string>
     <string name="detail_source_loading">Loading…</string>
     <string name="detail_source_last_chapter">%1$s · latest: %2$s</string>

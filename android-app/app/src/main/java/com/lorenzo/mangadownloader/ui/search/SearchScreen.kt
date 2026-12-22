@@ -2,32 +2,27 @@ package com.lorenzo.mangadownloader.ui.search
 
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -37,17 +32,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
-import com.lorenzo.mangadownloader.app.MangaInfoDialogState
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.sources.MangaSourceLanguage
 import com.lorenzo.mangadownloader.data.sources.SearchScope
-import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.series.GroupedSearchResult
-import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
+import com.lorenzo.mangadownloader.ui.components.MangaInfoDialog
 import com.lorenzo.mangadownloader.ui.components.RecentSearches
 import com.lorenzo.mangadownloader.ui.components.ResultCard
 import com.lorenzo.mangadownloader.ui.components.SearchField
@@ -285,46 +278,6 @@ private fun SearchScopeChips(
             )
         }
     }
-}
-
-@Composable
-private fun MangaInfoDialog(
-    info: MangaInfoDialogState,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(info.title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                when {
-                    info.isLoading -> {
-                        AppLoadingIndicator(modifier = Modifier.padding(vertical = 16.dp))
-                        Text(stringResource(R.string.search_info_loading))
-                    }
-                    !info.errorMessage.isNullOrBlank() -> {
-                        Text(info.errorMessage)
-                    }
-                    info.description.isNullOrBlank() -> {
-                        Text(stringResource(R.string.search_info_unavailable))
-                    }
-                    else -> {
-                        Text(remember(info.description) { plainSynopsis(info.description) }.orEmpty())
-                    }
-                }
-            }
-        },
-        shape = MaterialTheme.shapes.extraLarge,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_close))
-            }
-        },
-    )
 }
 
 /** Al posto della ricerca, sotto controllo parentale e prima del PIN. */

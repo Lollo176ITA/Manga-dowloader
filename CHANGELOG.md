@@ -8,7 +8,7 @@
 
 ### Aggiunto
 
-- La scheda del manga ha il pulsante "Continua a leggere", che riparte dal capitolo e dalla pagina a cui eri arrivato, e mostra la trama.
+- Nella scheda del manga la copertina indica il capitolo da cui riprendere: toccala per continuare dalla pagina a cui eri arrivato. La "i" in alto apre la trama.
 - Tieni premuto un capitolo nella scheda per segnarlo come letto o non letto, o per segnare come letti tutti quelli fino a lì, anche senza scaricarli.
 - Finito l'ultimo capitolo scaricato, "Successivo" continua online.
 - L'app è disponibile anche in inglese. Segue la lingua del telefono; da Android 13 puoi sceglierla in Impostazioni > Aspetto > Lingua.
@@ -29,6 +29,7 @@
 - "Precedente" e "Successivo" non spariscono più se un download finisce mentre leggi online.
 - La modalità di lettura scelta per un manga resta la stessa tra capitoli scaricati e online.
 - Le trame non mostrano più pezzi di codice.
+- Nella scheda del manga i capitoli scaricati hanno righe alte come gli altri.
 - Il backup automatico di Android non si blocca più quando hai capitoli scaricati: salva preferiti, impostazioni e progressi, senza i file dei capitoli.
 - Download automatico e pulizia intelligente funzionano anche aprendo il capitolo da "Riprendi", dal widget, dalla cronologia o dalla scheda del manga.
 - Scaricare la stessa serie da due fonti diverse non confonde più la fonte della serie. Le serie già interessate si sistemano da sole.

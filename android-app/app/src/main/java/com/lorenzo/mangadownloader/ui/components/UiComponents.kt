@@ -5,7 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +18,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -41,12 +44,14 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
@@ -83,23 +88,29 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.work.WorkInfo
 import coil3.compose.AsyncImage
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.FavoriteManga
+import com.lorenzo.mangadownloader.app.MangaInfoDialogState
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.reading.formatChapterDate
 import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
@@ -331,6 +342,8 @@ fun SeriesHeader(
     // Slot opzionale renderizzato nella colonna a destra della cover, sotto lo stato
     // (es. il selettore fonte nella schermata dettaglio).
     belowStatus: (@Composable () -> Unit)? = null,
+    // Azione sulla copertina (es. "Continua a leggere"): non toglie spazio alla lista sotto.
+    coverAction: CoverAction? = null,
 ) {
     Row(
         modifier = Modifier
@@ -338,14 +351,22 @@ fun SeriesHeader(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(
-            model = coverModel,
-            title = title,
+        Box(
             modifier = Modifier
                 .width(104.dp)
                 .height(156.dp)
-                .clip(MaterialTheme.shapes.extraLarge),
-        )
+                .clip(MaterialTheme.shapes.extraLarge)
+                .then(
+                    coverAction?.let { action ->
+                        Modifier
+                            .clickable(role = Role.Button, onClick = action.onClick)
+                            .semantics { contentDescription = action.description }
+                    } ?: Modifier,
+                ),
+        ) {
+            CoverImage(model = coverModel, title = title, modifier = Modifier.fillMaxSize())
+            coverAction?.let { CoverActionStrip(it.label, Modifier.align(Alignment.BottomCenter)) }
+        }
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -382,6 +403,38 @@ fun SeriesHeader(
                 )
             }
         }
+    }
+}
+
+/** Azione della copertina in [SeriesHeader]: [label] è la striscia, [description] la legge TalkBack. */
+data class CoverAction(val label: String, val description: String, val onClick: () -> Unit)
+
+@Composable
+private fun CoverActionStrip(label: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelLarge
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Default.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(18.dp),
+        )
+        // La copertina è stretta: coi testi grandi o i numeri lunghi si rimpicciolisce, non si taglia.
+        Text(
+            text = label,
+            style = style,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+        )
     }
 }
 
@@ -706,12 +759,13 @@ fun ChapterRow(
                 )
             }
             when {
+                // Stesso ingombro del pulsante di download: a fine download la riga non si accorcia.
                 isDownloaded -> Icon(
                     imageVector = Icons.Default.DownloadDone,
                     contentDescription = stringResource(R.string.app_chapter_downloaded),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .padding(start = 8.dp, end = 12.dp)
+                        .minimumInteractiveComponentSize()
                         .size(22.dp),
                 )
 
@@ -1090,4 +1144,45 @@ fun SeriesDownloadSummary(
             )
         }
     }
+}
+
+/** Finestra con la trama: dalla "i" delle card di ricerca e della barra della scheda. */
+@Composable
+internal fun MangaInfoDialog(
+    info: MangaInfoDialogState,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(info.title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                when {
+                    info.isLoading -> {
+                        AppLoadingIndicator(modifier = Modifier.padding(vertical = 16.dp))
+                        Text(stringResource(R.string.search_info_loading))
+                    }
+                    !info.errorMessage.isNullOrBlank() -> {
+                        Text(info.errorMessage)
+                    }
+                    info.description.isNullOrBlank() -> {
+                        Text(stringResource(R.string.search_info_unavailable))
+                    }
+                    else -> {
+                        Text(remember(info.description) { plainSynopsis(info.description) }.orEmpty())
+                    }
+                }
+            }
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
+            }
+        },
+    )
 }

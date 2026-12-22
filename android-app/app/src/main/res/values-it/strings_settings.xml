@@ -191,4 +191,10 @@
     <string name="settings_backup_replace_title">Sostituisci dati</string>
     <string name="settings_backup_replace_text">I preferiti e le impostazioni attuali verranno rimpiazzati con quelli del backup. Continuare?</string>
     <string name="settings_backup_replace_confirm">Sostituisci</string>
+    <string name="settings_crash_reports">Invia segnalazioni dei crash</string>
+    <string name="settings_crash_reports_desc">Se l\'app si chiude all\'improvviso, invia l\'errore, la versione dell\'app e il modello del telefono</string>
+    <string name="settings_privacy_policy">Informativa privacy</string>
+    <string name="settings_privacy_policy_desc">Quali dati escono dal telefono e dove vanno</string>
+    <string name="settings_keywords_crash_reports">errore diagnostica consenso dati</string>
+    <string name="settings_keywords_privacy_policy">dati consenso</string>
 </resources>

@@ -86,6 +86,8 @@ internal fun SettingsRoute(
         onToggleParentalBiometric = viewModel.parental::setBiometricEnabled,
         onToggleParentalFilteredSearch = viewModel.parental::setAllowFilteredSearch,
         onToggleHideAdultContent = viewModel::setHideAdultContent,
+        onToggleCrashReports = viewModel::setCrashReportsEnabled,
+        onOpenPrivacyPolicy = rememberPrivacyPolicyOpener(snackbarHostState),
         onToggleLabs = viewModel::setLabsEnabled,
         onToggleDownloadDevUpdates = viewModel::setDownloadDevUpdates,
         onToggleAllowLandscapeRotation = viewModel::setAllowLandscapeRotation,

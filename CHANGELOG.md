@@ -9,6 +9,7 @@
 ### Aggiunto
 
 - L'app è disponibile anche in inglese. Segue la lingua del telefono; da Android 13 puoi sceglierla in Impostazioni > Aspetto > Lingua.
+- L'app chiede il permesso prima di inviare la segnalazione di un crash. Puoi cambiare idea in Impostazioni > Privacy e controllo genitori, dove trovi anche l'informativa privacy.
 
 ### Migliorato
 

@@ -133,7 +133,7 @@ object FeedbackReporter {
         return send(context, title, body, draft.category.trelloLabel, draft.imageUris, draft.audioFile)
     }
 
-    /** Invia l'ultimo crash come segnalazione (dal dialog crash). */
+    /** Invia l'ultimo crash come segnalazione. Va chiamata solo col consenso dell'utente. */
     suspend fun sendCrashReport(context: Context, report: String): Boolean {
         if (!isConfigured()) return false
         val title = "[Crash] MangApp ${BuildConfig.VERSION_NAME}"

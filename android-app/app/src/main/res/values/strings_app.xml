@@ -166,4 +166,9 @@
     <string name="changelog_title">What\'s new</string>
     <string name="changelog_empty_title">Nothing new to show</string>
     <string name="changelog_empty_description">What\'s new in future versions will show up here.</string>
+    <string name="app_crash_consent_title">Send crash reports?</string>
+    <string name="app_crash_consent_text">MangApp closed unexpectedly. You can send the error, the app version and your phone model to the developer automatically, this time and in the future. Reports may include manga titles or file names. You can change this in Settings &gt; Privacy and parental controls.</string>
+    <string name="app_crash_consent_send">Send</string>
+    <string name="app_crash_consent_decline">No thanks</string>
+    <string name="app_privacy_policy_anchor">english</string>
 </resources>

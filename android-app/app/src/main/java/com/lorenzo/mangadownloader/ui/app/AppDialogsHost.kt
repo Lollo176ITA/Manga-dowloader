@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
+import com.lorenzo.mangadownloader.BuildConfig
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
@@ -23,6 +24,7 @@ import com.lorenzo.mangadownloader.data.report.FeedbackReporter
 import com.lorenzo.mangadownloader.ui.anilist.AniListMatchDialog
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackerDialog
 import com.lorenzo.mangadownloader.ui.components.AvailableUpdateDialog
+import com.lorenzo.mangadownloader.ui.components.CrashReportConsentDialog
 import com.lorenzo.mangadownloader.ui.components.ParentalPinEntryDialog
 import com.lorenzo.mangadownloader.ui.components.ParentalPinSetupDialog
 import kotlinx.coroutines.launch
@@ -100,24 +102,54 @@ internal fun AppDialogsHost(
 }
 
 /**
- * Crash del run precedente: la segnalazione parte da sola in background, senza disturbare
- * l'utente con stack trace incomprensibili (scelta deliberata). Se l'invio fallisce il report
- * resta su disco e si ritenta al prossimo avvio.
+ * Crash del run precedente. Parte solo col consenso dell'utente: finché [reportsEnabled] è `null`
+ * si chiede una volta sola, e la risposta vale anche per i crash successivi. Chiudere il dialog
+ * senza rispondere rimanda la domanda al prossimo avvio. Se l'invio fallisce il report resta su
+ * disco e si ritenta al prossimo avvio.
  */
 @Composable
-internal fun PendingCrashReportEffect(appContext: Context) {
-    var lastCrashReport by remember { mutableStateOf(CrashReporter.readLastCrash(appContext)) }
-    LaunchedEffect(lastCrashReport) {
-        val report = lastCrashReport ?: return@LaunchedEffect
-        if (!FeedbackReporter.isConfigured()) {
-            CrashReporter.clearLastCrash(appContext)
-            lastCrashReport = null
-            return@LaunchedEffect
+internal fun PendingCrashReportEffect(
+    appContext: Context,
+    reportsEnabled: Boolean?,
+    onAnswer: (Boolean) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+    isConfigured: Boolean = FeedbackReporter.isConfigured(),
+    send: suspend (String) -> Boolean = { FeedbackReporter.sendCrashReport(appContext, it) },
+) {
+    var pendingReport by remember { mutableStateOf(CrashReporter.readLastCrash(appContext)) }
+    val report = pendingReport ?: return
+
+    if (isConfigured && reportsEnabled == null) {
+        CrashReportConsentDialog(
+            onAccept = { onAnswer(true) },
+            onDecline = { onAnswer(false) },
+            onDismiss = { pendingReport = null },
+            onOpenPrivacyPolicy = onOpenPrivacyPolicy,
+        )
+        return
+    }
+    LaunchedEffect(report, reportsEnabled) {
+        val canSend = isConfigured && reportsEnabled == true
+        if (!canSend || send(report)) CrashReporter.clearLastCrash(appContext)
+        pendingReport = null
+    }
+}
+
+/** Apre l'informativa privacy del repository, nella sezione della lingua dell'app. */
+@Composable
+internal fun rememberPrivacyPolicyOpener(snackbarHostState: SnackbarHostState): () -> Unit {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    return remember(context, resources, scope, snackbarHostState) {
+        {
+            val url = "https://github.com/${BuildConfig.UPDATE_REPO_OWNER}/${BuildConfig.UPDATE_REPO_NAME}" +
+                "/blob/main/PRIVACY.md#${resources.getString(R.string.app_privacy_policy_anchor)}"
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: ActivityNotFoundException) {
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.app_no_browser)) }
+            }
         }
-        val sent = FeedbackReporter.sendCrashReport(appContext, report)
-        if (sent) {
-            CrashReporter.clearLastCrash(appContext)
-        }
-        lastCrashReport = null
     }
 }

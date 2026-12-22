@@ -188,4 +188,10 @@
     <string name="settings_backup_replace_title">Replace data</string>
     <string name="settings_backup_replace_text">Your current favorites and settings will be replaced with the ones in the backup. Continue?</string>
     <string name="settings_backup_replace_confirm">Replace</string>
+    <string name="settings_crash_reports">Send crash reports</string>
+    <string name="settings_crash_reports_desc">If the app closes unexpectedly, it sends the error, app version and phone model</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_desc">What data leaves your phone and where it goes</string>
+    <string name="settings_keywords_crash_reports">error diagnostics consent data</string>
+    <string name="settings_keywords_privacy_policy">data consent</string>
 </resources>

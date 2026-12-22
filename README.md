@@ -47,6 +47,8 @@ cd android-app
 
 "Segnala un problema" e l'invio dei crash fanno un POST al Worker Cloudflare in [`report-relay/`](report-relay/README.md), che crea la card sulla board Trello. Le credenziali Trello stanno solo nel Worker; l'app conosce solo l'URL, definito in `android-app/app/build.gradle.kts`.
 
+I crash partono solo se l'utente ha detto sì (lo si chiede al primo crash, si cambia in Impostazioni > Privacy e controllo genitori). Quali dati escono dal telefono è scritto in [PRIVACY.md](PRIVACY.md), che l'app apre dal branch `main`: va aggiornato quando cambia ciò che l'app invia.
+
 ### Fonti: cambio di dominio e manutenzione senza rilasciare l'app
 
 L'app legge [`android-app/sources.json`](android-app/sources.json) dal branch `main` (all'avvio, al più ogni sei ore, e prima del controllo dei preferiti). Basta modificarlo su GitHub:

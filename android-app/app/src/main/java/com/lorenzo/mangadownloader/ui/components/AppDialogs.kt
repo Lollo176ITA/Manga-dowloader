@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,6 +131,42 @@ fun NotificationPermissionRationaleDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.app_not_now)) }
+        },
+    )
+}
+
+/** Primo crash dopo l'installazione: chiede se mandare questo e i prossimi in automatico. */
+@Composable
+fun CrashReportConsentDialog(
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.app_crash_consent_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.app_crash_consent_text))
+                // Senza rientro laterale: il link resta allineato al testo.
+                TextButton(
+                    onClick = onOpenPrivacyPolicy,
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.settings_privacy_policy))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAccept) { Text(stringResource(R.string.app_crash_consent_send)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDecline) { Text(stringResource(R.string.app_crash_consent_decline)) }
         },
     )
 }

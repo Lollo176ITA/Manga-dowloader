@@ -10,7 +10,7 @@
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
+1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
 
 - [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
   - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
@@ -120,9 +120,6 @@
 - [ ] **P2 · Canale aggiornamenti legato al repo GitHub** 🔎 — Impatto Medio · Sforzo Medio
   - Il feed (`update-stable.json` / `update-preview.json`, asset della release `update-feed`) e gli APK stanno nel repo. Un'app di scraping molto diffusa può ricevere una segnalazione DMCA: se il repo sparisce, le app installate restano senza aggiornamenti. Far puntare l'URL del feed ([AppUpdateManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/update/AppUpdateManager.kt) `updateFeedUrl`) a un dominio proprio lascia una via d'uscita.
 
-- [ ] **P2 · Informativa privacy e consenso** 🔎 — Impatto Medio · Sforzo Basso
-  - Dal telefono escono dati: segnalazioni (email facoltativa, vocali, screenshot), crash (percorsi e titoli) e AniList. Distribuendo a molti serve un'informativa breve (nel README, con un link nelle Impostazioni) e un consenso esplicito prima di inviare un crash.
-
 ---
 
 ## ✨ Feature (ordinate per resa con tanti utenti)
@@ -191,7 +188,7 @@
   - Riprovato il 2026-11-15 con la 4.18 e il 2026-11-30 con la 4.18.1 (`nativeruntime-dist-compat` 1.0.20): stesso crash `0xC0000409` su `TallPageNormalizerTest`.
   - Cosa fare: riprovare a ogni nuova versione. Per verificare basta lanciare `TallPageNormalizerTest` su Windows.
 
-- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · *dopo* l'informativa privacy (il Worker c'è già)
+- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · l'informativa privacy e il consenso ci sono (`PRIVACY.md`, da aggiornare se si adotta)
   - `io.sentry:sentry-android` 8.61.1 + plugin Gradle (carica la mappa R8).
   - Cosa porta: crash raggruppati e deduplicati, stack trace decodificati, breadcrumb, versione e dispositivo. I crash mandati via Worker su Trello invece aprono una card ciascuno: con molti utenti la board si riempie di doppioni.
   - Condizioni: invio solo con consenso, regione dati UE, niente titoli o percorsi nei dati extra. Controllare la quota del piano gratuito prima di scegliere.

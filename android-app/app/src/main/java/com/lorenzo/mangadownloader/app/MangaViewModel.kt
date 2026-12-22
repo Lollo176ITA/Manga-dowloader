@@ -959,6 +959,10 @@ class MangaViewModel internal constructor(
         updateSettings { it.copy(keepScreenOnEnabled = enabled) }
     }
 
+    fun setCrashReportsEnabled(enabled: Boolean) {
+        updateSettings { it.copy(crashReportsEnabled = enabled) }
+    }
+
     fun setLibrarySort(sort: LibrarySort) {
         updateSettings { it.copy(librarySort = sort) }
     }

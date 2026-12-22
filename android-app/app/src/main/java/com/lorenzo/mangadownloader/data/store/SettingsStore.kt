@@ -31,6 +31,11 @@ class SettingsStore(private val prefs: SharedPreferences) {
             parentalPinSalt = prefs.getString(KEY_PARENTAL_PIN_SALT, null),
             parentalPinHash = prefs.getString(KEY_PARENTAL_PIN_HASH, null),
             tutorialCompleted = prefs.getBoolean(KEY_TUTORIAL_COMPLETED, false),
+            crashReportsEnabled = if (prefs.contains(KEY_CRASH_REPORTS_ENABLED)) {
+                prefs.getBoolean(KEY_CRASH_REPORTS_ENABLED, false)
+            } else {
+                null
+            },
             aniListSyncEnabled = prefs.getBoolean(KEY_ANILIST_SYNC_ENABLED, true),
             aniListFavoritesSyncEnabled =
                 prefs.getBoolean(KEY_ANILIST_FAVORITES_SYNC_ENABLED, true),
@@ -90,6 +95,9 @@ class SettingsStore(private val prefs: SharedPreferences) {
             putString(KEY_PARENTAL_PIN_SALT, settings.parentalPinSalt)
             putString(KEY_PARENTAL_PIN_HASH, settings.parentalPinHash)
             putBoolean(KEY_TUTORIAL_COMPLETED, settings.tutorialCompleted)
+            settings.crashReportsEnabled
+                ?.let { putBoolean(KEY_CRASH_REPORTS_ENABLED, it) }
+                ?: remove(KEY_CRASH_REPORTS_ENABLED)
             putBoolean(KEY_ANILIST_SYNC_ENABLED, settings.aniListSyncEnabled)
             putBoolean(
                 KEY_ANILIST_FAVORITES_SYNC_ENABLED,
@@ -129,6 +137,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_USE_DYNAMIC_COLOR = "use_dynamic_color"
         const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
+        const val KEY_CRASH_REPORTS_ENABLED = "crash_reports_enabled"
         const val KEY_FAVORITE_NOTIFICATIONS = "favorite_new_chapter_notifications"
         const val KEY_FAVORITE_SORT = "favorite_sort"
         const val KEY_LIBRARY_SORT = "library_sort"

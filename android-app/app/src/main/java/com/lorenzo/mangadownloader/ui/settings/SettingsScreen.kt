@@ -107,6 +107,8 @@ fun SettingsScreen(
     onToggleParentalBiometric: (Boolean) -> Unit,
     onToggleParentalFilteredSearch: (Boolean) -> Unit,
     onToggleHideAdultContent: (Boolean) -> Unit,
+    onToggleCrashReports: (Boolean) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     onToggleLabs: (Boolean) -> Unit,
     onToggleDownloadDevUpdates: (Boolean) -> Unit,
     onToggleAllowLandscapeRotation: (Boolean) -> Unit,
@@ -429,6 +431,17 @@ fun SettingsScreen(
                         enabled = parental,
                     )
                 }
+                switchItem(
+                    title = resources.getString(R.string.settings_crash_reports),
+                    description = resources.getString(R.string.settings_crash_reports_desc),
+                    checked = settings.crashReportsEnabled == true,
+                    onCheckedChange = onToggleCrashReports,
+                )
+                navItem(
+                    title = resources.getString(R.string.settings_privacy_policy),
+                    description = resources.getString(R.string.settings_privacy_policy_desc),
+                    onClick = onOpenPrivacyPolicy,
+                )
             }
 
             SettingsCategory.LABS -> SettingsCard {
@@ -897,6 +910,20 @@ private fun settingsSearchIndex(resources: Resources): List<SearchItem> = buildL
             resources.getString(R.string.settings_biometric),
             SettingsCategory.PRIVACY,
             resources.getString(R.string.settings_keywords_biometric),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_crash_reports),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_crash_reports),
+        ),
+    )
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_privacy_policy),
+            SettingsCategory.PRIVACY,
+            resources.getString(R.string.settings_keywords_privacy_policy),
         ),
     )
     add(

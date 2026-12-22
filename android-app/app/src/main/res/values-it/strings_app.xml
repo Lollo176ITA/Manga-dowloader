@@ -172,4 +172,9 @@
     <string name="changelog_title">Novità</string>
     <string name="changelog_empty_title">Nessuna novità da mostrare</string>
     <string name="changelog_empty_description">Le novità delle prossime versioni appariranno qui.</string>
+    <string name="app_crash_consent_title">Inviare le segnalazioni dei crash?</string>
+    <string name="app_crash_consent_text">MangApp si è chiusa all\'improvviso. Puoi mandare in automatico allo sviluppatore l\'errore, la versione dell\'app e il modello del telefono, questa volta e le prossime. Possono comparire titoli di manga o nomi di file. Puoi cambiare idea in Impostazioni &gt; Privacy e controllo genitori.</string>
+    <string name="app_crash_consent_send">Invia</string>
+    <string name="app_crash_consent_decline">No, grazie</string>
+    <string name="app_privacy_policy_anchor">italiano</string>
 </resources>

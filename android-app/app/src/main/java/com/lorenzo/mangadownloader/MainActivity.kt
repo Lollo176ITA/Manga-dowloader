@@ -71,6 +71,7 @@ import com.lorenzo.mangadownloader.domain.series.favoriteReadingInfoByKey
 import com.lorenzo.mangadownloader.ui.app.AppDialogsHost
 import com.lorenzo.mangadownloader.ui.app.AppScreenHost
 import com.lorenzo.mangadownloader.ui.app.PendingCrashReportEffect
+import com.lorenzo.mangadownloader.ui.app.rememberPrivacyPolicyOpener
 import com.lorenzo.mangadownloader.ui.app.rememberBackupActions
 import com.lorenzo.mangadownloader.ui.app.rememberNotificationPermissions
 import com.lorenzo.mangadownloader.ui.app.rememberStartDownload
@@ -591,7 +592,12 @@ private fun MangaDownloaderAppContent(
         }
     }
 
-    PendingCrashReportEffect(appContext)
+    PendingCrashReportEffect(
+        appContext = appContext,
+        reportsEnabled = state.settings.crashReportsEnabled,
+        onAnswer = viewModel::setCrashReportsEnabled,
+        onOpenPrivacyPolicy = rememberPrivacyPolicyOpener(snackbarHostState),
+    )
     AppDialogsHost(state = state, viewModel = viewModel, snackbarHostState = snackbarHostState)
 }
 

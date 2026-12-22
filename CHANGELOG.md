@@ -20,6 +20,8 @@
 - La pagina Aggiornamenti avvisa quando il controllo dei nuovi capitoli è spento e permette di attivarlo da lì.
 - Il controllo dei nuovi capitoli è più affidabile con molti preferiti: un sito che non risponde non rallenta più tutti gli altri, e si parte dai preferiti che aspettano da più tempo.
 - L'app si avvia più rapidamente.
+- Girare pagina è più fluido con tanti preferiti e capitoli letti, soprattutto con il filtro per adulti acceso.
+- Il capitolo scaricato successivo si apre subito, anche quando è molto pesante.
 
 ### Corretto
 

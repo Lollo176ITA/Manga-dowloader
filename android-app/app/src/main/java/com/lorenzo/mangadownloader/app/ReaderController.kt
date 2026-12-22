@@ -107,6 +107,9 @@ class ReaderController(
      */
     private var prefetchedStreamingChapter: PrefetchedStreamingChapter? = null
 
+    /** Ultimo capitolo scaricato già estratto in anticipo (vedi [maybeExtractNextChapter]). */
+    private var preparedChapterPath: String? = null
+
     /**
      * Seguito online dell'ultimo capitolo scaricato, per percorso del capitolo (vedi
      * [resolveOnlineNext]). Sta qui e non solo nello stato perché i vicini si ricalcolano a ogni
@@ -308,6 +311,7 @@ class ReaderController(
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
+        preparedChapterPath = null
         val savedPagePosition = libraryRepository.readerPagePosition(chapter.relativePath)
         val savedPageIndex = savedPagePosition?.pageIndex
             ?: chapter.readerPageIndex
@@ -648,6 +652,37 @@ class ReaderController(
         )
     }
 
+    /** Vicino alla fine del capitolo prepara il successivo, dal file se è scaricato o dalla rete. */
+    private fun maybePrepareNextChapter(pageIndex: Int, pageCount: Int) {
+        val next = state.value.readerNextChapter ?: return
+        if (!isNearChapterEnd(pageIndex, pageCount, STREAMING_PREFETCH_TRIGGER_PAGES)) return
+        if (streamingPrefetchJob?.isActive == true) return
+        val streaming = next.streamingChapter
+        val downloaded = next.downloadedChapter ?: streaming?.let(::downloadedCopyOf)
+        when {
+            downloaded != null -> maybeExtractNextChapter(downloaded)
+            streaming != null -> maybePrefetchNextStreamingChapter(streaming)
+        }
+    }
+
+    /**
+     * Estrae in anticipo le pagine di [next]: farlo all'apertura lascia il lettore vuoto finché
+     * l'intero .cbz non è su disco. Aprendolo a metà estrazione si aspetta solo quel che manca.
+     */
+    private fun maybeExtractNextChapter(next: DownloadedChapter) {
+        if (preparedChapterPath == next.relativePath) return
+        preparedChapterPath = next.relativePath
+        streamingPrefetchJob = scope.launch {
+            try {
+                libraryRepository.extractReaderPages(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Se il file è rovinato lo dirà l'apertura del capitolo.
+            }
+        }
+    }
+
     /**
      * Vicino alla fine di un capitolo letto in streaming, risolve in anticipo le pagine del
      * successivo e scalda la cache di Coil con le prime.
@@ -660,13 +695,8 @@ class ReaderController(
      * Costa una richiesta HTML e poche immagini, non l'intero capitolo: chi si ferma a fine
      * capitolo non si porta a casa megabyte che non ha chiesto.
      */
-    private fun maybePrefetchNextStreamingChapter(pageIndex: Int, pageCount: Int) {
-        val next = state.value.readerNextChapter?.streamingChapter ?: return
-        if (!isNearChapterEnd(pageIndex, pageCount, STREAMING_PREFETCH_TRIGGER_PAGES)) return
+    private fun maybePrefetchNextStreamingChapter(next: StreamingReaderChapter) {
         if (prefetchedStreamingChapter?.chapterUrl == next.chapter.url) return
-        if (streamingPrefetchJob?.isActive == true) return
-        // Un successivo già scaricato si apre dal file: niente da anticipare.
-        if (downloadedCopyOf(next) != null) return
 
         streamingPrefetchJob = scope.launch {
             try {
@@ -809,7 +839,7 @@ class ReaderController(
             onChapterRead(chapter)
         }
 
-        maybePrefetchNextStreamingChapter(pageIndex = nextPageIndex, pageCount = safePageCount)
+        maybePrepareNextChapter(pageIndex = nextPageIndex, pageCount = safePageCount)
     }
 
     private fun maybeTriggerAutoDownload(chapter: DownloadedChapter) {

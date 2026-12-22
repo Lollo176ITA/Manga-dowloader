@@ -13,6 +13,8 @@ import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -769,7 +771,14 @@ class LibraryRepository(
         }
     }
 
+    /** Una alla volta: il capitolo preparato in anticipo e la sua apertura userebbero la stessa `.tmp`. */
+    private val readerExtractionMutex = Mutex()
+
     suspend fun extractReaderPages(chapter: DownloadedChapter): List<File> = withContext(Dispatchers.IO) {
+        readerExtractionMutex.withLock { extractReaderPagesLocked(chapter) }
+    }
+
+    private fun extractReaderPagesLocked(chapter: DownloadedChapter): List<File> {
         val cacheRoot = File(context.cacheDir, "reader-pages").apply { mkdirs() }
         val cacheDir = File(cacheRoot, DownloadStorage.readerCacheDirectoryName(chapter.relativePath))
         val existing = cacheDir.listFiles()
@@ -782,7 +791,7 @@ class LibraryRepository(
         if (existing.isNotEmpty() && existing.all { it.length() > 0L }) {
             // Rinfresca il timestamp: per l'eviction LRU questo capitolo è appena stato usato.
             cacheDir.setLastModified(System.currentTimeMillis())
-            return@withContext existing
+            return existing
         }
 
         if (cacheDir.exists()) {
@@ -863,7 +872,7 @@ class LibraryRepository(
 
         cacheDir.setLastModified(System.currentTimeMillis())
         evictOldReaderPageCaches(cacheRoot, justExtracted = cacheDir)
-        extracted
+        return extracted
             .map { File(cacheDir, it.name) }
             .sortedBy { it.name }
     }

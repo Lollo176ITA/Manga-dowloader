@@ -123,21 +123,14 @@
 
 ## ⚡ Prestazioni
 
-> Analisi del 2026-12-22, letta sul codice e non misurata: i tempi sono stime. Avvio, liste, rete e download sono già a posto; il margine è nel lettore. La prima voce trovata (le pagine che tornavano alle rotelle a capitolo salvato in cache) è stata riprodotta e corretta lo stesso giorno. Ordine consigliato: dall'alto in basso.
+> Analisi del 2026-12-22, letta sul codice: dove non c'è scritto "misurato" i tempi sono stime. Avvio, liste, rete e download sono già a posto; il margine è nel lettore. La prima voce trovata (le pagine che tornavano alle rotelle a capitolo salvato in cache) è stata riprodotta e corretta lo stesso giorno. Ordine consigliato: dall'alto in basso.
 
-- [ ] **Girare pagina ricalcola i preferiti sul main thread** ✅ — Impatto Medio (Alto col filtro adulti) · Sforzo Basso
-  - Dove: `favoriteReadingInfoByKey` e `rememberAdultFilteredState` in [MainActivity.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/MainActivity.kt#L233) dipendono da `readingMemory`, che cambia a ogni pagina letta. Col filtro adulti attivo si rinormalizzano titolo e URL di ogni capitolo mai letto.
-  - Stima: 5-12 ms a pagina con 150 preferiti; col filtro circa 100 ms con 3.000 capitoli letti, cioè uno scatto a ogni pagina. Il benchmark non lo vede, perché non carica né preferiti né memoria.
-  - Fix: a lettore aperto usare la memoria congelata all'apertura (il lettore non la usa); nel filtro, calcolare le chiavi una volta per serie. Circa 15 righe.
-
-- [ ] **Il capitolo scaricato successivo non è preparato** ✅ — Impatto Medio · Sforzo Basso-Medio
-  - `extractReaderPages` ([LibraryRepository.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L772)) estrae tutto il CBZ prima di mostrare la prima pagina: 0,1-0,3 s, fino a 1 s per i webtoon pesanti. Fix: estrarlo quando si è vicini alla fine. Serve un `Mutex`: due estrazioni dello stesso capitolo userebbero la stessa cartella `.tmp`.
-
-- [ ] **Strisce webtoon forse sfocate** 🔎 — Impatto Medio · Sforzo Medio · prima riprodurre
-  - Coil 3 riduce le immagini più alte di 4096 px invece di fallire, quindi il recupero a blocchi di `ReaderTallPage.kt` non parte. Vale in streaming fino al salvataggio in cache, e sempre per VyManga, dove le pagine non vengono spezzate. Fix: in `onSuccess`, se l'immagine è alta quanto il limite, usare `decodeTallReaderPageChunks`. Costa memoria.
+- [ ] **Webtoon alti sfocati in streaming** ✅ — Impatto Alto su quelle serie · Sforzo Medio
+  - Riprodotto il 2026-12-22 su emulatore (VyManga, "Solo Leveling: Ragnarok", capitolo 1): pagine larghe 720 px e alte circa 13.000 arrivano allo schermo a 218-231×4096 e vengono stirate a 1080, coi bordi delle scritte impastati. Coil 3 riduce le immagini più alte di 4096 px invece di fallire, quindi il recupero a blocchi di `ReaderTallPage.kt` non parte.
+  - Vale in streaming fino al salvataggio in cache, e per VyManga anche dopo (dal codice), perché lì le pagine non vengono spezzate. Fix: in `onSuccess`, se l'immagine è alta quanto il limite, usare `decodeTallReaderPageChunks`. Costa memoria: provarlo su un telefono con poca RAM.
 
 - [ ] **Le prime pagine in streaming si scaricano due volte** ✅ — Impatto Basso-Medio · Sforzo Basso
-  - Il salvataggio in cache parte insieme alla lettura e chiede le stesse pagine di Coil: 1-3 MB sprecati e prima pagina più lenta sul primo capitolo aperto con rete mobile. Fix: farlo partire 2-3 secondi dopo.
+  - Il salvataggio in cache parte insieme alla lettura e chiede le stesse pagine di Coil. Misurato il 2026-12-22 su un capitolo di Mangapill da 23 pagine: 4 pagine doppie, 610 KB. Fix: farlo partire 2-3 secondi dopo.
 
 - [ ] **Un solo file SharedPreferences per impostazioni, preferiti e memoria di lettura** ✅ — Impatto Medio · Sforzo Medio
   - Dove: 16 store del ViewModel condividono `SettingsStore.PREFS_NAME`, compreso [ReadingMemoryStore](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/ReadingMemoryStore.kt), che tiene un JSON con una voce per ogni capitolo mai letto, senza tetto. Ogni `apply()` (cambio di un'impostazione, preferito, feed) riscrive su disco l'intero file, memoria di lettura compresa.

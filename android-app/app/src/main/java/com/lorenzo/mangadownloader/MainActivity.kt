@@ -63,6 +63,7 @@ import com.lorenzo.mangadownloader.data.anilist.AniListAuth
 import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
 import com.lorenzo.mangadownloader.data.store.unseenCount
+import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingInfo
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
@@ -234,9 +235,10 @@ private fun rememberAdultFilteredState(state: MangaUiState): MangaUiState {
     val keys = state.activeAdultKeys()
     val favorites = remember(state.favorites, keys) { state.favorites.withoutRegisteredAdult(keys) }
     val library = remember(state.library, keys) { state.library.withoutRegisteredAdult(keys) }
-    val memory = remember(state.readingMemory, keys) { state.readingMemory.withoutRegisteredAdult(keys) }
+    val listMemory = rememberListReadingMemory(state.readingMemory, readerOpen = state.readerChapter != null)
+    val memory = remember(listMemory, keys) { listMemory.withoutRegisteredAdult(keys) }
     val updates = remember(state.favoriteUpdates, keys) { state.favoriteUpdates.withoutRegisteredAdult(keys) }
-    if (keys.isEmpty()) return state
+    if (keys.isEmpty() && memory === state.readingMemory) return state
     return state.copy(
         favorites = favorites,
         library = library,
@@ -244,6 +246,17 @@ private fun rememberAdultFilteredState(state: MangaUiState): MangaUiState {
         favoriteUpdates = updates,
     )
 }
+
+/**
+ * La memoria di lettura per le schermate con gli elenchi. A lettore aperto cambia a ogni pagina ma
+ * nessuna di loro si vede: resta quella dell'apertura, o girare pagina rifarebbe ogni volta il conto
+ * di preferiti e cronologia sul main thread.
+ */
+@Composable
+internal fun rememberListReadingMemory(
+    memory: Map<String, ReadChapterMemory>,
+    readerOpen: Boolean,
+): Map<String, ReadChapterMemory> = remember(readerOpen, memory.takeUnless { readerOpen }) { memory }
 
 /**
  * Radice dell'app: tiene lo stato che attraversa le schermate (pager delle tab, schermo intero

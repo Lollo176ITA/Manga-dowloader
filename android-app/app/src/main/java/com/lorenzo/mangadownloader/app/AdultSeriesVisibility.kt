@@ -26,13 +26,18 @@ fun Map<String, ReadChapterMemory>.withoutRegisteredAdult(keys: Set<String>): Ma
     if (keys.isEmpty()) {
         this
     } else {
+        // Un record per capitolo, ma la risposta è della serie: le chiavi (regex e normalizzazioni)
+        // si calcolano una volta sola per serie.
+        val adultBySeries = HashMap<Triple<String, String, String>, Boolean>()
         filterValues { record ->
-            !isRegisteredAdult(
-                keys,
-                record.seriesTitle,
-                record.sourceId.ifBlank { null },
-                record.mangaUrl.ifBlank { null },
-            )
+            !adultBySeries.getOrPut(Triple(record.seriesTitle, record.sourceId, record.mangaUrl)) {
+                isRegisteredAdult(
+                    keys,
+                    record.seriesTitle,
+                    record.sourceId.ifBlank { null },
+                    record.mangaUrl.ifBlank { null },
+                )
+            }
         }
     }
 

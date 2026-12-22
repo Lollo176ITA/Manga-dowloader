@@ -10,7 +10,7 @@
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
+1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
 
 - [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
   - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
@@ -127,7 +127,9 @@
 
 ## ✨ Feature (ordinate per resa con tanti utenti)
 
-- [ ] **Lingua inglese** — Impatto Alto (6 fonti su 8 sono inglesi) · Sforzo Alto: tutte le stringhe sono nel codice (`strings.xml` ne ha 4). Spostarle nelle risorse Android (`values/` + `values-en/`), una schermata alla volta.
+- [ ] **Novità in inglese** ✅ — Impatto Medio · decisione. L'app è tradotta, ma chi la usa in inglese legge in italiano la schermata "Novità" e le note dell'aggiornamento, che vengono da `CHANGELOG.md`; i messaggi di manutenzione di `sources.json` gli appaiono generici. Serve un secondo changelog in inglese (e un campo in più in `update-stable.json` e `sources.json`) da scrivere a ogni release.
+- [ ] **Pulsanti a segmenti tagliati coi caratteri grandi** ✅ — Impatto Medio · Sforzo Basso. All'1,8× "Compatta", "Verticale", "Telefono" perdono le ultime lettere, in Aspetto e nel pannello del lettore, in entrambe le lingue ([SettingsComponents.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/settings/SettingsComponents.kt), [ReaderOverlayHud.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/reader/ReaderOverlayHud.kt)).
+- [ ] **"Scarica…" senza etichetta per TalkBack** 🔎 — Impatto Medio · Sforzo Basso. Il pulsante di [DetailScreen.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/detail/DetailScreen.kt) non espone alcun testo ai servizi di accessibilità: da dare all'icona una `contentDescription`.
 - [ ] **MangaDex come fonte** — Impatto Alto (scan in italiano, API ufficiale) · Sforzo Medio (skill `add-manga-source`). Rispettare le regole dell'API: User-Agent identificabile e limiti di richiesta.
 - [ ] **Esporta in Download / cartella scelta con SAF** — Medio/Medio. Oggi i `.cbz` stanno in `Android/data` e si perdono disinstallando l'app.
 - [ ] **Download automatico dei nuovi capitoli dei preferiti** (solo Wi-Fi e in carica) — Medio/Medio, si appoggia a `FavoriteUpdatesWorker`.

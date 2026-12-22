@@ -56,8 +56,8 @@
     </plurals>
     <string name="library_stop_current_text">Stop the current download?</string>
     <plurals name="library_downloaded_chapters">
-        <item quantity="one">%1$d downloaded chapter</item>
-        <item quantity="other">%1$d downloaded chapters</item>
+        <item quantity="one">%1$d chapter downloaded</item>
+        <item quantity="other">%1$d chapters downloaded</item>
     </plurals>
     <string name="library_download_started">Download started</string>
     <string name="library_queued">Queued</string>

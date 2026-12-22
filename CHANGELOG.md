@@ -6,6 +6,10 @@
 
 ## 2026-12-22
 
+### Aggiunto
+
+- L'app è disponibile anche in inglese. Segue la lingua del telefono; da Android 13 puoi sceglierla in Impostazioni > Aspetto > Lingua.
+
 ### Migliorato
 
 - "Leggi" nel menu di un preferito apre subito il capitolo successivo all'ultimo che hai letto, scaricato o in streaming. Prima scaricava sempre i primi tre capitoli. Senza connessione apre il prossimo capitolo già scaricato.

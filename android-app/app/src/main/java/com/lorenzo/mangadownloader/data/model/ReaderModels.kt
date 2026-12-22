@@ -93,8 +93,12 @@ sealed class ReaderPage {
     ) : ReaderPage() {
         // Le due metà della stessa pagina sono due voci distinte del pager e della lista:
         // senza il suffisso condividerebbero la chiave, che deve essere unica.
+        // Una pagina streaming finita in cache resta la stessa pagina: con la chiave del file il
+        // reader la ricreava, e tutto lo schermo tornava alle rotelle a capitolo aperto. I
+        // frammenti di una striscia condividono l'URL, quindi per loro vale il file.
         override val stableKey: String =
-            file.absolutePath + (half?.let { "#${it.name}" } ?: "")
+            (remote?.url?.takeIf { remoteSegmentIndex == null } ?: file.absolutePath) +
+                (half?.let { "#${it.name}" } ?: "")
 
         /** Vero se il file locale non è utilizzabile (sparito o vuoto). */
         val isFileBroken: Boolean get() = !file.isFile || file.length() == 0L

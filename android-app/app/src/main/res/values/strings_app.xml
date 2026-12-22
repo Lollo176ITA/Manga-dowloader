@@ -35,6 +35,7 @@
     <string name="app_mark_unread">Mark as unread</string>
     <string name="app_mark_read">Mark as read</string>
     <string name="app_mark_read_up_to">Mark as read up to here</string>
+    <string name="app_read_state_options">Mark as read or unread</string>
     <string name="app_delete_chapter">Delete chapter</string>
     <string name="app_previous">Previous</string>
     <string name="app_next">Next</string>

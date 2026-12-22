@@ -647,8 +647,11 @@ fun ChapterRow(
     isDownloaded: Boolean = false,
     isRead: Boolean = false,
     onDownload: (() -> Unit)? = null,
+    onSetRead: ((Boolean) -> Unit)? = null,
+    onMarkReadUpTo: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    var readMenuExpanded by remember(chapter.url) { mutableStateOf(false) }
     val containerColor = if (isDownloaded || isRead) {
         MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
     } else {
@@ -660,9 +663,27 @@ fun ChapterRow(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClickLabel = readChapterLabel, onClick = onClick),
+            .combinedClickable(
+                onClickLabel = readChapterLabel,
+                onClick = onClick,
+                onLongClickLabel = stringResource(R.string.app_read_state_options),
+                onLongClick = if (onSetRead != null) {
+                    { readMenuExpanded = true }
+                } else {
+                    null
+                },
+            ),
         color = containerColor,
     ) {
+        if (onSetRead != null) {
+            ReadStateMenu(
+                expanded = readMenuExpanded,
+                isRead = isRead,
+                onDismiss = { readMenuExpanded = false },
+                onSetRead = onSetRead,
+                onMarkReadUpTo = onMarkReadUpTo,
+            )
+        }
         Row(
             modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -709,6 +730,39 @@ fun ChapterRow(
     }
 }
 
+/** Menu del tocco prolungato su un capitolo: letto o non letto a mano, senza aprirlo. */
+@Composable
+private fun ReadStateMenu(
+    expanded: Boolean,
+    isRead: Boolean,
+    onDismiss: () -> Unit,
+    onSetRead: (Boolean) -> Unit,
+    onMarkReadUpTo: (() -> Unit)?,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (isRead) R.string.app_mark_unread else R.string.app_mark_read)) },
+            leadingIcon = {
+                Icon(if (isRead) Icons.Default.RemoveDone else Icons.Default.Done, contentDescription = null)
+            },
+            onClick = {
+                onDismiss()
+                onSetRead(!isRead)
+            },
+        )
+        if (onMarkReadUpTo != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.app_mark_read_up_to)) },
+                leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onMarkReadUpTo()
+                },
+            )
+        }
+    }
+}
+
 @Composable
 fun DownloadedChapterRow(
     chapter: DownloadedChapter,
@@ -732,6 +786,7 @@ fun DownloadedChapterRow(
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(
                 onClick = onOpen,
+                onLongClickLabel = stringResource(R.string.app_read_state_options),
                 onLongClick = if (onSetRead != null) {
                     { readMenuExpanded = true }
                 } else {
@@ -741,40 +796,13 @@ fun DownloadedChapterRow(
         color = containerColor,
     ) {
         if (onSetRead != null) {
-            DropdownMenu(
+            ReadStateMenu(
                 expanded = readMenuExpanded,
-                onDismissRequest = { readMenuExpanded = false },
-            ) {
-                if (chapter.isRead) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_mark_unread)) },
-                        leadingIcon = { Icon(Icons.Default.RemoveDone, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onSetRead(false)
-                        },
-                    )
-                } else {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_mark_read)) },
-                        leadingIcon = { Icon(Icons.Default.Done, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onSetRead(true)
-                        },
-                    )
-                }
-                if (onMarkReadUpTo != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_mark_read_up_to)) },
-                        leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onMarkReadUpTo()
-                        },
-                    )
-                }
-            }
+                isRead = chapter.isRead,
+                onDismiss = { readMenuExpanded = false },
+                onSetRead = onSetRead,
+                onMarkReadUpTo = onMarkReadUpTo,
+            )
         }
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),

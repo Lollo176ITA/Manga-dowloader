@@ -43,6 +43,7 @@ import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.sources.MangaSourceLanguage
 import com.lorenzo.mangadownloader.data.sources.SearchScope
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.series.GroupedSearchResult
 import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.EmptyState
@@ -312,7 +313,7 @@ private fun MangaInfoDialog(
                         Text(stringResource(R.string.search_info_unavailable))
                     }
                     else -> {
-                        Text(info.description)
+                        Text(remember(info.description) { plainSynopsis(info.description) }.orEmpty())
                     }
                 }
             }

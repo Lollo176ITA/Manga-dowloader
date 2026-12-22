@@ -136,19 +136,6 @@ class AniListClientTest {
     }
 
     @Test
-    fun cleanDescription_handlesNullAndEntities() {
-        assertNull(AniListClient.cleanDescription(null))
-        assertNull(AniListClient.cleanDescription("   "))
-        assertEquals(
-            "Tom & Jerry \"say\" hi",
-            AniListClient.cleanDescription("Tom &amp; Jerry &quot;say&quot; hi"),
-        )
-        // Una sola decodifica: un'entità scritta come testo resta testo, non diventa un tag.
-        assertEquals("a &lt;b&gt; c", AniListClient.cleanDescription("a &amp;lt;b&amp;gt; c"))
-        assertEquals("L'eroe", AniListClient.cleanDescription("L&#39;eroe"))
-    }
-
-    @Test
     fun parseRecommendationsResponse_skipsAdultAndNullNodes() {
         val response = """
             {"data":{"Page":{"media":[{

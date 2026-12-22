@@ -20,6 +20,7 @@ import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.report.FeedbackReporter
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
+import com.lorenzo.mangadownloader.domain.series.detailResume
 import com.lorenzo.mangadownloader.ui.detail.DetailScreen
 import com.lorenzo.mangadownloader.ui.history.HistoryScreen
 import com.lorenzo.mangadownloader.ui.history.StatsScreen
@@ -300,6 +301,14 @@ private fun DetailRoute(
         state.selectedMangaReadChapterIds +
             LibraryMatching.downloadedReadChapterIds(details, state.library, linkBindings)
     }
+    val resume = remember(details, readChapterIds, state.readingMemory, state.library, linkBindings) {
+        detailResume(
+            details = details,
+            readChapterIds = readChapterIds,
+            memory = state.readingMemory,
+            downloaded = LibraryMatching.matchingDownloadedSeries(details, state.library, linkBindings),
+        )
+    }
     val aniListTracking = remember(details, state.aniList.trackings, state.selectedSeriesKey) {
         state.selectedSeriesKey?.let { state.aniList.trackings[it] }
     }
@@ -320,6 +329,8 @@ private fun DetailRoute(
         onOpenAniListTracker = viewModel::openAniListTracker,
         onStart = onStartDownload,
         onReadChapter = viewModel::openChapterFromDetail,
+        resume = resume,
+        onSetChaptersRead = viewModel::setDetailChaptersRead,
         onEnableAutoDownload = { viewModel.setAutoDownloadEnabled(true) },
     )
 }

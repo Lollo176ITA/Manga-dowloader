@@ -53,6 +53,8 @@ class DetailDownloadButtonTest {
                     onOpenAniListTracker = {},
                     onStart = { _, _, _ -> },
                     onReadChapter = { _, _ -> },
+                    resume = null,
+                    onSetChaptersRead = { _, _, _ -> },
                     onEnableAutoDownload = {},
                 )
             }

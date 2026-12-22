@@ -8,6 +8,7 @@ import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.sources.firstNonBlankTrimmed
 import com.lorenzo.mangadownloader.domain.isAdultGenre
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import java.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -21,7 +22,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.jsoup.parser.Parser
 
 /**
  * Un manga come lo descrive AniList: **solo metadati** (titolo, copertina, generi, voto, trama,
@@ -562,22 +562,6 @@ class AniListClient(
         } catch (e: SerializationException) {
             throw IOException("Risposta AniList non valida", e)
         }
-
-        /**
-         * Ripulisce la trama AniList dai residui HTML (`<br>`, tag) e dalle entità, così è
-         * leggibile in un semplice [Text]. `null`/vuoto resta `null`.
-         */
-        internal fun cleanDescription(raw: String?): String? {
-            val text = raw?.trim()?.takeIf(String::isNotBlank) ?: return null
-            val withoutTags = text
-                .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-                .replace(Regex("<[^>]+>"), "")
-            // Una sola passata di decodifica: `&amp;lt;` resta il testo letterale `&lt;`.
-            return Parser.unescapeEntities(withoutTags, false)
-                .replace(Regex("\n{3,}"), "\n\n")
-                .trim()
-                .takeIf(String::isNotBlank)
-        }
     }
 }
 
@@ -623,7 +607,7 @@ private class MediaDto(
             coverUrl = coverImage?.large?.takeIf(String::isNotBlank),
             genres = genres.mapNotNull { it.trimmedOrNull() },
             averageScore = averageScore,
-            description = AniListClient.cleanDescription(description),
+            description = plainSynopsis(description),
             status = mangaStatusFromText(status),
             chapters = chapters,
             format = format?.takeIf(String::isNotBlank),

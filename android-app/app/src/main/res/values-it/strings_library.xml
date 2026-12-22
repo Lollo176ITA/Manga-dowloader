@@ -92,6 +92,11 @@
     <string name="detail_go_last_read_cd">Vai all\'ultimo capitolo letto</string>
     <string name="detail_go_bottom_cd">Vai in fondo alla lista</string>
     <string name="detail_download_fab">Scarica…</string>
+    <string name="detail_continue_reading">Continua a leggere</string>
+    <string name="detail_start_reading">Inizia a leggere</string>
+    <string name="detail_resume_position">%1$s · %2$s</string>
+    <string name="detail_synopsis_more">Mostra tutto</string>
+    <string name="detail_synopsis_less">Mostra meno</string>
     <string name="detail_source_label">Fonte</string>
     <string name="detail_source_loading">Carico…</string>
     <string name="detail_source_last_chapter">%1$s · ultimo: %2$s</string>

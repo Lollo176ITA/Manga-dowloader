@@ -76,6 +76,15 @@ object LibraryMatching {
             }
     }
 
+    /** Le copie scaricate dei [chapters] dentro [series], con le stesse chiavi di [downloadedChapterFor]. */
+    fun downloadedChaptersFor(series: DownloadedSeries, chapters: List<ChapterEntry>): List<DownloadedChapter> {
+        val ids = chapters.mapTo(HashSet()) { DownloadStorage.stableChapterId(it) }
+        val numbers = chapters.mapTo(HashSet()) { DownloadStorage.chapterNumberKey(it.displayNumber(), it.variantTag) }
+        return series.chapters.filter {
+            it.chapterId in ids || DownloadStorage.chapterNumberKey(it.numberText, it.variantTag) in numbers
+        }
+    }
+
     /**
      * La serie scaricata che corrisponde a [details] per identità o titolo, se presente.
      * [extraBindings] sono i binding del SeriesLink (serie multi-fonte): una serie scaricata

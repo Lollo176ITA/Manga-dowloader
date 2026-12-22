@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -180,7 +181,9 @@ fun ReaderScreen(
         localizedChapterLabel(chapter?.title.orEmpty(), resources)
     }
     val controlsVisible = !fullscreen || (readingMode.isPaged && pagedAtLastPage)
-    val topBarVisible = controlsVisible || isLoading || chapter == null || pages.isEmpty()
+    // A schermo intero il caricamento non riporta la barra: tra un capitolo e l'altro dura
+    // pochi fotogrammi e la faceva lampeggiare. Torna con un tocco, o se il capitolo non si apre.
+    val topBarVisible = controlsVisible || (!isLoading && (chapter == null || pages.isEmpty()))
     val bottomHudVisible = controlsVisible && chapter != null && !isLoading && pages.isNotEmpty()
     val handlePageTap: () -> Unit = {
         if (settingsExpanded) {
@@ -317,9 +320,11 @@ private fun ReaderContent(
 
     when {
         isLoading -> {
+            val latestOnTap by rememberUpdatedState(onToggleFullscreen)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { latestOnTap() } }
                     .statusBarsPadding()
                     .navigationBarsPadding(),
                 contentAlignment = Alignment.Center,
@@ -419,6 +424,8 @@ private fun VerticalReader(
     var restoreComplete by remember(chapterKey) { mutableStateOf(false) }
     var hasReaderMovedAfterRestore by remember(chapterKey) { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    // A capitolo salvato in cache le stesse pagine diventano locali: vanno anticipate quelle.
+    val latestPages by rememberUpdatedState(pages)
     // Pagina attualmente in vista e pagina più avanzata raggiunta nel capitolo: la
     // differenza tra le due pilota il pulsante "riprendi" (torna dove ero arrivato).
     var currentPageIndex by remember(chapterKey) { mutableIntStateOf(0) }
@@ -511,7 +518,7 @@ private fun VerticalReader(
                 }
                 onCurrentPageChange(reachedPageIndex)
                 onPageVisible(reachedPageIndex, pages.size, allowCompletion)
-                prefetchReaderPages(context, pages, reachedPageIndex, spreadRotation)
+                prefetchReaderPages(context, latestPages, reachedPageIndex, spreadRotation)
             }
     }
 
@@ -790,6 +797,7 @@ private fun PagedReader(
     )
     var hasMoved by remember(chapterKey) { mutableStateOf(false) }
     val context = LocalContext.current
+    val latestPages by rememberUpdatedState(pages)
     // Pagina più avanzata raggiunta nel capitolo: pilota la pillola "riprendi"
     // quando si torna indietro di qualche pagina.
     var furthestPageIndex by remember(chapterKey) {
@@ -826,7 +834,7 @@ private fun PagedReader(
                 onCurrentPageChange(pageIndex)
                 onPageVisible(pageIndex, pages.size, hasMoved)
                 onAtLastPageChange(pageIndex == pages.lastIndex)
-                prefetchReaderPages(context, pages, pageIndex, spreadRotation)
+                prefetchReaderPages(context, latestPages, pageIndex, spreadRotation)
             }
     }
 
@@ -1088,11 +1096,16 @@ private fun ReaderPageImage(
         return
     }
 
-    val model = remember(page.stableKey, retryAttempt, spreadRotation) {
+    // Una pagina già a schermo non si ricarica quando il capitolo finisce in cache (la chiave
+    // non cambia); una che dalla rete era fallita invece sì, dal file appena salvato.
+    var remoteFailed by remember(page.stableKey) { mutableStateOf(false) }
+    val recoveredFromDisk = remoteFailed && page is ReaderPage.Local
+    val model = remember(page.stableKey, retryAttempt, spreadRotation, recoveredFromDisk) {
         readerImageRequest(context, page, retryAttempt, spreadRotation)
     }
     SubcomposeAsyncImage(
         model = model,
+        onError = { if (page is ReaderPage.Remote) remoteFailed = true },
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,

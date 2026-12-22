@@ -10,13 +10,7 @@
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
-
-- [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
-  - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
-  - Provato sull'emulatore (Pixel_8, WebView 153) il 2026-12-05, partendo senza cookie: verifica superata in 10 s, e in 7 s in una seconda prova. Ricerca con copertine, scheda (160 capitoli con le date), lettura e download del capitolo 1 (61 file, 18,7 MB) funzionano. Dopo un riavvio a freddo il cookie salvato basta e la WebView non si riapre.
-  - Resta da provare sul telefono, su rete mobile: lì Cloudflare può essere più severo. Il caso "verifica fallita" non si è potuto simulare sull'emulatore (anche disattivata, la WebView di sistema si carica lo stesso): è coperto solo da `CloudflareInterceptorTest`, e il messaggio è quello di `challengeFailed()`.
-  - La voce di manutenzione in `sources.json` va lasciata finché girano versioni precedenti alla 1.17.6.
+1. **Verifiche sul telefono** (🔐: login AniList e blocco del PIN) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
 
 - [ ] **Verifica sviluppatori di Android** 🔎 — Impatto Alto · decisione, non codice
   - Dal 30 settembre 2026 in Brasile, Indonesia, Singapore e Thailandia, e nel resto del mondo nel 2027, sui telefoni certificati un APK di uno sviluppatore non registrato si installa solo col "percorso avanzato": avvisi, riavvio e 24 ore di attesa la prima volta. `adb` resta libero.
@@ -41,18 +35,8 @@
   - Le spunte della scheda vengono dalle chiavi `streaming_read*` di [LibraryRepository.kt:976](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L976), che [BackupManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/backup/BackupManager.kt) non esporta. Dopo un ripristino statistiche e cronologia tornano, le spunte no. Mancano anche i collegamenti tra fonti (`SeriesLinksStore`) e la modalità di lettura per serie.
   - Fix: campi additivi nel backup, come già fatto per gli scaffali.
 
-- [ ] **La modalità di lettura scelta per una serie si perde passando da streaming a scaricato** ✅ — Impatto Medio · Sforzo Basso-Medio
-  - Dove: [ReaderController.kt:259](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L259) usa `dl:<cartella>` per gli scaricati e `st:<fonte+URL>` per lo streaming. Lo stesso manga ha due preferenze (tre, cambiando fonte). Vale anche per le pagine doppie.
-  - Fix: chiave unica `seriesKey`, leggendo le vecchie come ripiego.
-
 - [ ] **I preferiti "Terminati" non si controllano mai più** 🔎 — Impatto Medio · Sforzo Basso
   - [FavoriteUpdatesStore.kt:59](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/FavoriteUpdatesStore.kt#L59) li salta per sempre. Se lo stato della fonte riguarda l'opera originale e la traduzione è ancora in corso, i capitoli nuovi non vengono notificati. Da confermare su qualche serie vera. Fix: controllarli una volta a settimana invece di mai.
-
-- [ ] **Dopo l'ultimo capitolo scaricato il lettore si ferma** ✅ — Impatto Medio-Alto · Sforzo Medio
-  - `withReaderAdjacency` ([ReaderController.kt:1213](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L1213)) conosce solo i file in libreria: se il capitolo dopo esiste online, "Successivo" non c'è. Proposta: continuare in streaming.
-
-- [ ] **Scheda manga: mancano "Continua a leggere", trama e "segna come letto"** ✅ — Impatto Medio-Alto · Sforzo Medio
-  - [DetailScreen.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/detail/DetailScreen.kt) ha solo "Scarica…" come azione principale; la trama viene scaricata ma si legge solo dal pulsante info della ricerca; il long-press "letto / letti fino a qui" esiste solo per i capitoli scaricati. Chi arriva da un'altra app non può segnare a che punto è senza scaricare.
 
 - [ ] **Zone di tocco nel lettore a pagine** ✅ — Impatto Medio · Sforzo Basso
   - Il tocco mostra o nasconde i controlli ovunque. Con tocco a destra/sinistra per girare pagina (invertito in modalità manga, disattivabile) si legge con un dito.
@@ -106,12 +90,7 @@
 
 ## 🔐 Sicurezza e distribuzione larga
 
-> Audit esterno verificato il 2026-10-26 sul branch `dev`. P0 → P3 è l'ordine consigliato prima di distribuire a molti utenti.
-
-- [ ] **P0 · Chiudere il vecchio canale SMTP** ✅ — Impatto Alto · Sforzo Basso *(passi manuali)*
-  - Fatto il 2026-10-26: le segnalazioni passano dal Worker [`report-relay/`](report-relay/README.md), che crea la card con l'API di Trello. Jakarta Mail, le regole ProGuard e la configurazione SMTP sono stati tolti dall'app e dalla CI.
-  - Verificato il 2026-12-05: il relay è nelle stabili dalla 1.17.1 (ora 1.17.6) e nessun workflow né `build.gradle.kts` nomina più `SMTP_*`/`REPORT_TO_EMAIL`. Il passo manuale si può fare ora.
-  - Resta da fare, a mano: revocare la app password di `mangapp.reports@gmail.com` (le versioni vecchie smettono di inviare) e cancellare i secret GitHub `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_TO_EMAIL`.
+> Audit esterno verificato il 2026-10-26 sul branch `dev`. Restano i P2.
 
 - [ ] **Da verificare sul telefono (fix del 2026-10-26)** ✅ — Impatto Alto · Sforzo Basso
   - Login AniList: il redirect deve riportare lo `state` passato in `authorizationUrl()` ([AniListTracking.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/anilist/AniListTracking.kt)). Se AniList non lo restituisce, il collegamento si rompe per tutti: va provato prima della release.
@@ -144,8 +123,25 @@
 
 ## ⚡ Prestazioni
 
+> Analisi del 2026-12-22, letta sul codice e non misurata: i tempi sono stime. Avvio, liste, rete e download sono già a posto; il margine è nel lettore. La prima voce trovata (le pagine che tornavano alle rotelle a capitolo salvato in cache) è stata riprodotta e corretta lo stesso giorno. Ordine consigliato: dall'alto in basso.
+
+- [ ] **Girare pagina ricalcola i preferiti sul main thread** ✅ — Impatto Medio (Alto col filtro adulti) · Sforzo Basso
+  - Dove: `favoriteReadingInfoByKey` e `rememberAdultFilteredState` in [MainActivity.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/MainActivity.kt#L233) dipendono da `readingMemory`, che cambia a ogni pagina letta. Col filtro adulti attivo si rinormalizzano titolo e URL di ogni capitolo mai letto.
+  - Stima: 5-12 ms a pagina con 150 preferiti; col filtro circa 100 ms con 3.000 capitoli letti, cioè uno scatto a ogni pagina. Il benchmark non lo vede, perché non carica né preferiti né memoria.
+  - Fix: a lettore aperto usare la memoria congelata all'apertura (il lettore non la usa); nel filtro, calcolare le chiavi una volta per serie. Circa 15 righe.
+
+- [ ] **Il capitolo scaricato successivo non è preparato** ✅ — Impatto Medio · Sforzo Basso-Medio
+  - `extractReaderPages` ([LibraryRepository.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L772)) estrae tutto il CBZ prima di mostrare la prima pagina: 0,1-0,3 s, fino a 1 s per i webtoon pesanti. Fix: estrarlo quando si è vicini alla fine. Serve un `Mutex`: due estrazioni dello stesso capitolo userebbero la stessa cartella `.tmp`.
+
+- [ ] **Strisce webtoon forse sfocate** 🔎 — Impatto Medio · Sforzo Medio · prima riprodurre
+  - Coil 3 riduce le immagini più alte di 4096 px invece di fallire, quindi il recupero a blocchi di `ReaderTallPage.kt` non parte. Vale in streaming fino al salvataggio in cache, e sempre per VyManga, dove le pagine non vengono spezzate. Fix: in `onSuccess`, se l'immagine è alta quanto il limite, usare `decodeTallReaderPageChunks`. Costa memoria.
+
+- [ ] **Le prime pagine in streaming si scaricano due volte** ✅ — Impatto Basso-Medio · Sforzo Basso
+  - Il salvataggio in cache parte insieme alla lettura e chiede le stesse pagine di Coil: 1-3 MB sprecati e prima pagina più lenta sul primo capitolo aperto con rete mobile. Fix: farlo partire 2-3 secondi dopo.
+
 - [ ] **Un solo file SharedPreferences per impostazioni, preferiti e memoria di lettura** ✅ — Impatto Medio · Sforzo Medio
   - Dove: 16 store del ViewModel condividono `SettingsStore.PREFS_NAME`, compreso [ReadingMemoryStore](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/ReadingMemoryStore.kt), che tiene un JSON con una voce per ogni capitolo mai letto, senza tetto. Ogni `apply()` (cambio di un'impostazione, preferito, feed) riscrive su disco l'intero file, memoria di lettura compresa.
+  - Misura stimata il 2026-12-22: circa 770 KB ogni 1.000 capitoli letti in streaming. Le scritture sono in background e non si sentono; il costo è all'avvio, dove il file si legge e decodifica sul main thread (60-150 ms ogni 1.000 capitoli). Separare il file da solo non basta: va anche letto fuori dal main thread.
   - Cosa fare: spostare memoria e diario di lettura in un file proprio (o in DataStore), con migrazione una tantum.
 
 ---

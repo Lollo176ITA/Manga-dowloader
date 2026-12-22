@@ -41,6 +41,7 @@ import com.lorenzo.mangadownloader.domain.reading.withReaderProgressApplied
 import com.lorenzo.mangadownloader.domain.reading.withReadingActivity
 import com.lorenzo.mangadownloader.domain.reading.withReadingMemoryApplied
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
+import com.lorenzo.mangadownloader.domain.series.onlineChapterAfter
 import com.lorenzo.mangadownloader.ui.reader.PageBounds
 import com.lorenzo.mangadownloader.ui.reader.ReaderPageExpansion
 import com.lorenzo.mangadownloader.ui.reader.SpreadPageMode
@@ -92,6 +93,7 @@ class ReaderController(
     private var readerJob: Job? = null
     private var streamingCacheJob: Job? = null
     private var streamingPrefetchJob: Job? = null
+    private var onlineNextJob: Job? = null
     private var autoDownloadJob: Job? = null
     private var smartCleanupJob: Job? = null
     private val readStateMutex = Mutex()
@@ -104,6 +106,13 @@ class ReaderController(
      * Vale per un capitolo solo: si consuma aprendolo, o decade appena il "prossimo" cambia.
      */
     private var prefetchedStreamingChapter: PrefetchedStreamingChapter? = null
+
+    /**
+     * Seguito online dell'ultimo capitolo scaricato, per percorso del capitolo (vedi
+     * [resolveOnlineNext]). Sta qui e non solo nello stato perché i vicini si ricalcolano a ogni
+     * aggiornamento della libreria.
+     */
+    private var onlineNext: Pair<String, ReaderChapter>? = null
 
     // Scritture di memoria e diario di lettura: fuori dal main thread ma in fila (FIFO), così
     // l'ultima versione accodata è anche l'ultima scritta. Scope non legato a quello del
@@ -128,6 +137,7 @@ class ReaderController(
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
+        onlineNextJob?.cancel()
         if (cancelCleanup) smartCleanupJob?.cancel()
         updateState { clearedReaderState().andThen() }
         pendingLibraryProgress.clear()
@@ -163,7 +173,7 @@ class ReaderController(
         updateSettings { it.copy(spreadPageMode = mode) }
         val current = state.value
         val seriesKey = current.readerSeriesKey
-        if (seriesKey != null && prefs.contains(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX + seriesKey)) {
+        if (seriesKey != null && storedForSeries(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX, seriesKey) != null) {
             return
         }
         updateState { copy(readerSpreadPageMode = mode) }
@@ -179,9 +189,7 @@ class ReaderController(
     fun setReaderSpreadPageMode(mode: SpreadPageMode) {
         val current = state.value
         val seriesKey = current.readerSeriesKey ?: return
-        prefs.edit {
-            putString(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX + seriesKey, mode.name)
-        }
+        storeForSeries(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX, seriesKey, mode.name)
         if (mode == current.readerSpreadPageMode) return
         updateState { copy(readerSpreadPageMode = mode) }
         // Riaprire il capitolo lo ri-espande con la nuova modalità; il segno di lettura è
@@ -190,7 +198,7 @@ class ReaderController(
     }
 
     private fun resolveSpreadPageMode(seriesKey: String): SpreadPageMode {
-        val stored = prefs.getString(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX + seriesKey, null)
+        val stored = storedForSeries(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX, seriesKey)
         return stored?.let { runCatching { SpreadPageMode.valueOf(it) }.getOrNull() }
             ?: state.value.settings.spreadPageMode
     }
@@ -225,7 +233,7 @@ class ReaderController(
         val seriesKey = current.readerSeriesKey
         if (current.readerChapter != null &&
             seriesKey != null &&
-            !prefs.contains(KEY_READING_MODE_SERIES_PREFIX + seriesKey)
+            storedForSeries(KEY_READING_MODE_SERIES_PREFIX, seriesKey) == null
         ) {
             updateState { copy(readerReadingMode = mode) }
             reopenIfSpreadsAreSplit(seriesKey)
@@ -236,9 +244,7 @@ class ReaderController(
         // Override ricordato per la serie attualmente in lettura.
         val current = state.value
         val seriesKey = current.readerSeriesKey ?: return
-        prefs.edit {
-            putString(KEY_READING_MODE_SERIES_PREFIX + seriesKey, mode.name)
-        }
+        storeForSeries(KEY_READING_MODE_SERIES_PREFIX, seriesKey, mode.name)
         // Riparte dalla pagina corrente così il cambio modalità non perde il segno.
         val currentPage = (current.readerChapter?.readerPageIndex ?: current.readerInitialPageIndex)
             .coerceAtLeast(0)
@@ -257,19 +263,48 @@ class ReaderController(
         state.value.readerChapter?.let(::openReaderChapter)
     }
 
+    /**
+     * Preferenza di lettura della serie. Scaricati e streaming hanno chiavi diverse, ma sono lo
+     * stesso manga: si legge la propria e poi l'altra, e si scrivono entrambe. Senza, continuando
+     * online dopo l'ultimo capitolo scaricato la modalità di lettura cambierebbe da sola.
+     */
+    private fun storedForSeries(prefix: String, seriesKey: String): String? =
+        prefs.getString(prefix + seriesKey, null)
+            ?: twinSeriesKey(seriesKey)?.let { prefs.getString(prefix + it, null) }
+
+    private fun storeForSeries(prefix: String, seriesKey: String, value: String) {
+        val twin = twinSeriesKey(seriesKey)
+        prefs.edit {
+            putString(prefix + seriesKey, value)
+            twin?.let { putString(prefix + it, value) }
+        }
+    }
+
+    /** La chiave streaming di una serie scaricata, o viceversa; `null` se l'altra metà non c'è. */
+    private fun twinSeriesKey(seriesKey: String): String? {
+        val library = state.value.library.asSequence()
+        fun DownloadedSeries.streamingKey() = mangaUrl?.let { seriesKeyForStreaming(sourceId, it) }
+        return if (seriesKey.startsWith(DOWNLOADED_KEY_PREFIX)) {
+            library.firstOrNull { DOWNLOADED_KEY_PREFIX + it.directory.name == seriesKey }?.streamingKey()
+        } else {
+            library.firstOrNull { it.streamingKey() == seriesKey }?.let { DOWNLOADED_KEY_PREFIX + it.directory.name }
+        }
+    }
+
     private fun seriesKeyForDownloaded(relativePath: String): String =
-        "dl:" + relativePath.substringBefore('/')
+        DOWNLOADED_KEY_PREFIX + relativePath.substringBefore('/')
 
     private fun seriesKeyForStreaming(sourceId: String, mangaUrl: String): String =
         "st:" + MangaSourceCatalog.identityKey(sourceId, mangaUrl)
 
     private fun resolveReadingMode(seriesKey: String): ReadingMode {
-        val stored = prefs.getString(KEY_READING_MODE_SERIES_PREFIX + seriesKey, null)
+        val stored = storedForSeries(KEY_READING_MODE_SERIES_PREFIX, seriesKey)
         return stored?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
             ?: state.value.settings.readingMode
     }
 
-    fun openReader(chapter: DownloadedChapter) {
+    /** [knownDetails]: la scheda della serie, se chi apre ce l'ha già (vedi [resolveOnlineNext]). */
+    fun openReader(chapter: DownloadedChapter, knownDetails: MangaDetails? = null) {
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
@@ -341,8 +376,57 @@ class ReaderController(
             }
         }
 
+        resolveOnlineNext(chapter, knownDetails)
         maybeTriggerAutoDownload(chapter)
         maybePerformSmartCleanup(chapter)
+    }
+
+    /**
+     * All'ultimo capitolo scaricato "Successivo" prosegue in streaming, invece di sparire. Se la
+     * scheda non è già nota la si scarica in silenzio; senza rete il lettore resta com'era.
+     */
+    private fun resolveOnlineNext(chapter: DownloadedChapter, knownDetails: MangaDetails?) {
+        onlineNextJob?.cancel()
+        if (onlineNext?.first != chapter.relativePath) onlineNext = null
+        val current = state.value
+        if (current.readerNextChapter != null) return
+        val series = current.downloadedSeriesOf(chapter.relativePath) ?: return
+        val known = knownDetails?.takeIf { it.chapters.isNotEmpty() }
+        if (known != null) {
+            showOnlineNext(chapter, known)
+            return
+        }
+        val mangaUrl = series.mangaUrl ?: return
+        onlineNextJob = scope.launch {
+            val details = try {
+                withContext(Dispatchers.IO) {
+                    sourceRegistry.resolve(series.sourceId, mangaUrl).fetchMangaDetails(mangaUrl)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            showOnlineNext(chapter, details)
+        }
+    }
+
+    private fun showOnlineNext(chapter: DownloadedChapter, details: MangaDetails) {
+        val next = onlineChapterAfter(chapter, details.chapters) ?: return
+        onlineNext = chapter.relativePath to StreamingReaderChapter(
+            sourceId = details.sourceId,
+            mangaTitle = details.title,
+            mangaUrl = details.mangaUrl,
+            chapter = next,
+            chapters = details.chapters,
+        ).toReaderChapter()
+        updateState {
+            if (readerChapter?.relativePath == chapter.relativePath) {
+                withReaderAdjacency(chapter.relativePath)
+            } else {
+                this
+            }
+        }
     }
 
     /**
@@ -357,14 +441,26 @@ class ReaderController(
             details = details,
             chapter = chapter,
             library = state.value.library,
-            extraBindings = state.value.selectedSeriesLink?.sources.orEmpty(),
+            extraBindings = linkedSourcesOf(details),
         )
         if (downloaded != null) {
-            openReader(downloaded)
+            openReader(downloaded, knownDetails = details)
         } else {
             openStreamingReader(details, chapter)
         }
     }
+
+    /** I mirror collegati alla serie di [details], solo se è quella della scheda aperta. */
+    private fun linkedSourcesOf(details: MangaDetails) = state.value
+        .takeIf { it.isSelected(details.mangaUrl) }
+        ?.selectedSeriesLink?.sources.orEmpty()
+
+    /**
+     * Falso solo se sotto il reader c'è la scheda di un'**altra** serie (widget, "Riprendi"): i
+     * suoi letti e i suoi mirror non vanno mescolati con quelli del capitolo aperto.
+     */
+    private fun MangaUiState.isSelected(mangaUrl: String): Boolean =
+        selected == null || selected.mangaUrl == mangaUrl
 
     fun openStreamingReader(details: MangaDetails, chapter: ChapterEntry) {
         openStreamingReader(
@@ -382,16 +478,9 @@ class ReaderController(
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
+        onlineNextJob?.cancel()
 
-        val streamingReadChapterIds = libraryRepository.streamingReadChapterIds(
-            seriesKeyFor(
-                streamingChapter.sourceId,
-                streamingChapter.mangaUrl,
-                state.value.selected?.title.orEmpty(),
-            ),
-            streamingChapter.sourceId,
-            streamingChapter.mangaUrl,
-        )
+        val streamingReadChapterIds = readChapterIdsOf(streamingChapter)
         val chapterId = DownloadStorage.stableChapterId(streamingChapter.chapter)
         val readerChapter = streamingChapter.toReaderChapter(isRead = chapterId in streamingReadChapterIds)
         val cacheKey = StreamingReaderCacheKey(
@@ -414,7 +503,11 @@ class ReaderController(
                 readerSpreadPageMode = resolveSpreadPageMode(seriesKey),
                 isLoadingReader = true,
                 errorMessage = null,
-                selectedMangaReadChapterIds = streamingReadChapterIds,
+                selectedMangaReadChapterIds = if (isSelected(streamingChapter.mangaUrl)) {
+                    streamingReadChapterIds
+                } else {
+                    selectedMangaReadChapterIds
+                },
             ).withStreamingReaderAdjacency(streamingChapter)
         }
 
@@ -510,7 +603,10 @@ class ReaderController(
                                     expectedRelativePath = readerChapter.relativePath,
                                     streamingChapter = streamingChapter,
                                     pages = expansion.pages,
-                                    restoredPageIndex = mappedPageIndex,
+                                    // Stesse pagine, solo lette dal disco: riposizionare il
+                                    // lettore lo farebbe saltare mentre si legge.
+                                    restoredPageIndex = mappedPageIndex
+                                        .takeIf { expansion.pages.size != pageUrls.size },
                                 )
                             }
                         }
@@ -565,12 +661,12 @@ class ReaderController(
      * capitolo non si porta a casa megabyte che non ha chiesto.
      */
     private fun maybePrefetchNextStreamingChapter(pageIndex: Int, pageCount: Int) {
-        // Solo in streaming: da un capitolo scaricato il successivo si apre già da disco.
-        if (state.value.readerChapter?.streamingChapter == null) return
         val next = state.value.readerNextChapter?.streamingChapter ?: return
         if (!isNearChapterEnd(pageIndex, pageCount, STREAMING_PREFETCH_TRIGGER_PAGES)) return
         if (prefetchedStreamingChapter?.chapterUrl == next.chapter.url) return
         if (streamingPrefetchJob?.isActive == true) return
+        // Un successivo già scaricato si apre dal file: niente da anticipare.
+        if (downloadedCopyOf(next) != null) return
 
         streamingPrefetchJob = scope.launch {
             try {
@@ -665,7 +761,7 @@ class ReaderController(
                     seriesKey = seriesKeyFor(
                         streaming.sourceId,
                         streaming.mangaUrl,
-                        state.value.selected?.title.orEmpty(),
+                        streaming.mangaTitle,
                     ),
                     sourceId = streaming.sourceId,
                     mangaUrl = streaming.mangaUrl,
@@ -698,7 +794,7 @@ class ReaderController(
                 markRead = newlyRead,
                 applyToLibrary = newlyRead,
             ).let { current ->
-                if (streamingReadId != null) {
+                if (streamingReadId != null && current.isSelected(chapter.streamingChapter?.mangaUrl.orEmpty())) {
                     current.copy(selectedMangaReadChapterIds = current.selectedMangaReadChapterIds + streamingReadId)
                 } else {
                     current
@@ -806,6 +902,7 @@ class ReaderController(
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
+        onlineNextJob?.cancel()
         // Consolida su disco le pagine avanzate durante la sessione di lettura (la scrittura
         // per-swipe è deliberatamente rimandata, vedi readerMemoryUpdate).
         persistReadingMemory()
@@ -841,6 +938,80 @@ class ReaderController(
         val toMark = series.chapters.take(index + 1).filterNot { it.isRead }
         recordChaptersMarkedInMemory(toMark, read = true)
         writeReadState(refreshLibrary = true) { libraryRepository.markChaptersRead(toMark) }
+    }
+
+    /**
+     * Letto/non letto dalla scheda, anche per capitoli mai scaricati: chi arriva da un'altra app
+     * può segnare a che punto è. Vale per lo streaming e per le eventuali copie scaricate.
+     */
+    fun setDetailChaptersRead(details: MangaDetails, chapters: List<ChapterEntry>, read: Boolean) {
+        if (chapters.isEmpty()) return
+        val seriesKey = seriesKeyFor(details.sourceId, details.mangaUrl, details.title)
+        libraryRepository.setStreamingChaptersRead(seriesKey, details.sourceId, details.mangaUrl, chapters, read)
+        recordStreamingMarkedInMemory(details, chapters, read)
+        updateState {
+            if (!isSelected(details.mangaUrl)) return@updateState this
+            copy(
+                selectedMangaReadChapterIds = libraryRepository
+                    .streamingReadChapterIds(seriesKey, details.sourceId, details.mangaUrl),
+            )
+        }
+
+        val series = LibraryMatching
+            .matchingDownloadedSeries(details, state.value.library, linkedSourcesOf(details)) ?: return
+        val copies = LibraryMatching.downloadedChaptersFor(series, chapters).filter { it.isRead != read }
+        recordChaptersMarkedInMemory(copies, read)
+        writeReadState(refreshLibrary = true) {
+            if (read) {
+                libraryRepository.markChaptersRead(copies)
+            } else {
+                copies.forEach { libraryRepository.markChapterUnread(it) }
+                libraryRepository.forgetReadChapterIds(
+                    series,
+                    chapters.mapTo(HashSet()) { DownloadStorage.stableChapterId(it) },
+                )
+            }
+        }
+    }
+
+    /**
+     * Allinea la memoria di lettura ai capitoli segnati dalla scheda. I record già presenti si
+     * correggono; di nuovi se ne crea **uno solo**, per l'ultimo capitolo: basta perché il
+     * preferito risulti "In lettura", mentre uno per capitolo gonfierebbe statistiche e dati
+     * salvati con centinaia di letture mai avvenute nell'app.
+     */
+    private fun recordStreamingMarkedInMemory(details: MangaDetails, chapters: List<ChapterEntry>, read: Boolean) {
+        val memory = state.value.readingMemory
+        val updates = mutableMapOf<String, ReadChapterMemory>()
+        chapters.forEachIndexed { index, chapter ->
+            val path = StreamingReaderChapter(details.sourceId, details.title, details.mangaUrl, chapter, emptyList())
+                .toReaderChapter().relativePath
+            val existing = memory[path]
+            when {
+                !read -> {
+                    libraryRepository.clearReaderPagePosition(path)
+                    existing?.let { updates[path] = it.copy(isRead = false, pagesRead = 0, lastReadAtMillis = 0L) }
+                }
+                existing != null -> updates[path] =
+                    existing.copy(isRead = true, pagesRead = maxOf(existing.pagesRead, existing.pageCount ?: 0))
+                index == chapters.lastIndex -> updates[path] = ReadChapterMemory(
+                    seriesKey = seriesKeyForStreaming(details.sourceId, details.mangaUrl),
+                    seriesTitle = details.title,
+                    chapterLabel = chapter.displayLabel(),
+                    pagesRead = 0,
+                    pageCount = null,
+                    isRead = true,
+                    lastReadAtMillis = 0L,
+                    sourceId = details.sourceId,
+                    mangaUrl = details.mangaUrl,
+                    chapterUrl = chapter.url,
+                    coverUrl = details.coverUrl.orEmpty(),
+                )
+            }
+        }
+        if (updates.isEmpty()) return
+        updateState { copy(readingMemory = readingMemory + updates) }
+        persistReadingMemory()
     }
 
     /** Voce del menu serie in libreria: tutti i capitoli scaricati segnati come letti. */
@@ -970,17 +1141,48 @@ class ReaderController(
     }
 
     fun openPreviousReaderChapter() {
-        state.value.readerPreviousChapter?.let(::openReaderChapter)
+        state.value.readerPreviousChapter?.let(::openAdjacentChapter)
     }
 
     fun openNextReaderChapter() {
-        state.value.readerNextChapter?.let(::openReaderChapter)
+        state.value.readerNextChapter?.let(::openAdjacentChapter)
     }
 
     /** Riapre il capitolo corrente del reader: CTA "Riprova" quando il fetch delle pagine fallisce. */
     fun retryReaderLoad() {
         state.value.readerChapter?.let(::openReaderChapter)
     }
+
+    /** Passando a un altro capitolo vale la copia scaricata, se c'è, anche arrivando dallo streaming. */
+    private fun openAdjacentChapter(chapter: ReaderChapter) {
+        val streaming = chapter.streamingChapter ?: return openReaderChapter(chapter)
+        openChapterFromDetail(streaming.toDetails(), streaming.chapter)
+    }
+
+    private fun downloadedCopyOf(streaming: StreamingReaderChapter): DownloadedChapter? {
+        val details = streaming.toDetails()
+        return LibraryMatching.downloadedChapterFor(
+            details = details,
+            chapter = streaming.chapter,
+            library = state.value.library,
+            extraBindings = linkedSourcesOf(details),
+        )
+    }
+
+    private fun StreamingReaderChapter.toDetails() = MangaDetails(
+        sourceId = sourceId,
+        title = mangaTitle,
+        coverUrl = null,
+        mangaUrl = mangaUrl,
+        chapters = chapters,
+    )
+
+    private fun readChapterIdsOf(streaming: StreamingReaderChapter): Set<String> =
+        libraryRepository.streamingReadChapterIds(
+            seriesKeyFor(streaming.sourceId, streaming.mangaUrl, streaming.mangaTitle),
+            streaming.sourceId,
+            streaming.mangaUrl,
+        )
 
     private fun openReaderChapter(chapter: ReaderChapter) {
         chapter.downloadedChapter?.let {
@@ -1014,7 +1216,11 @@ class ReaderController(
             readingMemory = seededMemory,
             selectedDownloadedSeries = updatedSelected,
             readerChapter = updatedReader?.toReaderChapter() ?: readerChapter,
-        ).withReaderAdjacency(updatedReader?.relativePath ?: readerPath)
+        ).let { updated ->
+            // In streaming i vicini vengono dall'elenco online: la libreria non li conosce, e
+            // ricalcolarli da lì toglieva "Precedente" e "Successivo" a fine download.
+            if (readerPath == null) updated else updated.withReaderAdjacency(updatedReader?.relativePath ?: readerPath)
+        }
     }
 
     /**
@@ -1234,7 +1440,8 @@ class ReaderController(
 
         return copy(
             readerPreviousChapter = chapters.getOrNull(currentIndex - 1)?.toReaderChapter(),
-            readerNextChapter = chapters.getOrNull(currentIndex + 1)?.toReaderChapter(),
+            readerNextChapter = chapters.getOrNull(currentIndex + 1)?.toReaderChapter()
+                ?: onlineNext?.takeIf { (path, _) -> path == relativePath }?.second,
         )
     }
 
@@ -1253,17 +1460,8 @@ class ReaderController(
 
         fun ChapterEntry.toStreamingReaderChapter(): ReaderChapter {
             val readChapterIds = selectedMangaReadChapterIds
-                .ifEmpty {
-                    libraryRepository.streamingReadChapterIds(
-                        seriesKeyFor(
-                            streamingChapter.sourceId,
-                            streamingChapter.mangaUrl,
-                            selected?.title.orEmpty(),
-                        ),
-                        streamingChapter.sourceId,
-                        streamingChapter.mangaUrl,
-                    )
-                }
+                .takeIf { it.isNotEmpty() && isSelected(streamingChapter.mangaUrl) }
+                ?: readChapterIdsOf(streamingChapter)
             return streamingChapter.copy(chapter = this)
                 .toReaderChapter(isRead = DownloadStorage.stableChapterId(this) in readChapterIds)
         }
@@ -1351,6 +1549,7 @@ class ReaderController(
     }
 
     private companion object {
+        const val DOWNLOADED_KEY_PREFIX = "dl:"
         const val KEY_READING_MODE_SERIES_PREFIX = "reading_mode_series::"
         const val KEY_SPREAD_PAGE_MODE_SERIES_PREFIX = "spread_page_mode_series::"
 

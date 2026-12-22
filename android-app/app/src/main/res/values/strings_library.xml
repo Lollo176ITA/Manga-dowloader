@@ -87,6 +87,11 @@
     <string name="detail_go_last_read_cd">Go to the last chapter read</string>
     <string name="detail_go_bottom_cd">Go to the bottom of the list</string>
     <string name="detail_download_fab">Download…</string>
+    <string name="detail_continue_reading">Continue reading</string>
+    <string name="detail_start_reading">Start reading</string>
+    <string name="detail_resume_position">%1$s · %2$s</string>
+    <string name="detail_synopsis_more">Show more</string>
+    <string name="detail_synopsis_less">Show less</string>
     <string name="detail_source_label">Source</string>
     <string name="detail_source_loading">Loading…</string>
     <string name="detail_source_last_chapter">%1$s · latest: %2$s</string>

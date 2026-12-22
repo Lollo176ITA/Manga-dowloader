@@ -36,6 +36,7 @@
     <string name="app_mark_unread">Segna come non letto</string>
     <string name="app_mark_read">Segna come letto</string>
     <string name="app_mark_read_up_to">Segna come letti fino a qui</string>
+    <string name="app_read_state_options">Segna come letto o non letto</string>
     <string name="app_delete_chapter">Elimina capitolo</string>
     <string name="app_previous">Precedente</string>
     <string name="app_next">Successivo</string>

@@ -619,6 +619,45 @@ class LibraryRepository(
         return chapterId
     }
 
+    /**
+     * Letto/non letto a mano dalla scheda, senza scaricare i capitoli: aggiorna in un colpo solo
+     * gli stessi set di [markStreamingChapterRead].
+     */
+    fun setStreamingChaptersRead(
+        seriesKey: String,
+        sourceId: String,
+        mangaUrl: String,
+        chapters: List<ChapterEntry>,
+        read: Boolean,
+    ) {
+        val ids = chapters.mapTo(HashSet()) { DownloadStorage.stableChapterId(it) }
+        val numbers = chapters.mapTo(HashSet()) { DownloadStorage.chapterNumberKey(it.displayNumber(), it.variantTag) }
+        prefs.edit {
+            listOf(
+                streamingReadPrefKey(sourceId, mangaUrl) to ids,
+                streamingReadSeriesPrefKey(seriesKey) to ids + numbers,
+            ).forEach { (key, changed) ->
+                val current = prefs.getStringSet(key, emptySet()).orEmpty()
+                putStringSet(key, if (read) current + changed else current - changed)
+            }
+        }
+    }
+
+    /** Toglie dai letti della serie anche i capitoli che non hanno più un file (letti e poi eliminati). */
+    suspend fun forgetReadChapterIds(series: DownloadedSeries, chapterIds: Set<String>) = withContext(Dispatchers.IO) {
+        updateSeriesMetadata(series.directory) { it.copy(readChapterIds = it.readChapterIds - chapterIds) }
+        invalidateCache()
+    }
+
+    /** Dimentica la pagina a cui si era arrivati: il capitolo riparte dall'inizio. */
+    fun clearReaderPagePosition(relativePath: String) {
+        prefs.edit {
+            remove(readerPageIndexPrefKey(relativePath))
+            remove(readerPageCountPrefKey(relativePath))
+            remove(readerReadAtPrefKey(relativePath))
+        }
+    }
+
     /** Sposta il set streaming per-serie da una chiave all'altra (promozione title:→anilist:). */
     fun migrateStreamingSeriesKey(oldKey: String, newKey: String) {
         val oldPrefKey = streamingReadSeriesPrefKey(oldKey)

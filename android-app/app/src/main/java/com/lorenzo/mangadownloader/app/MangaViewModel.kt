@@ -1710,6 +1710,9 @@ class MangaViewModel internal constructor(
 
     fun markChaptersReadUpTo(chapter: DownloadedChapter) = reader.markChaptersReadUpTo(chapter)
 
+    fun setDetailChaptersRead(details: MangaDetails, chapters: List<ChapterEntry>, read: Boolean) =
+        reader.setDetailChaptersRead(details, chapters, read)
+
     fun markAllChaptersRead(series: DownloadedSeries) = reader.markAllChaptersRead(series)
 
     fun deleteDownloadedChapter(chapter: DownloadedChapter) = reader.deleteDownloadedChapter(chapter)

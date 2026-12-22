@@ -443,7 +443,7 @@ class AniListController(
             streaming != null -> seriesKeyFor(
                 streaming.sourceId,
                 streaming.mangaUrl,
-                state.value.selected?.title.orEmpty(),
+                streaming.mangaTitle,
             ) to streaming.chapter.numberValue
             downloaded != null -> {
                 val series = sequenceOf(state.value.selectedDownloadedSeries)

@@ -7,16 +7,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -37,12 +40,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.SourceOptionUi
@@ -53,10 +58,13 @@ import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.reading.localizedLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
 import com.lorenzo.mangadownloader.domain.reading.readingUnitCountLabel
+import com.lorenzo.mangadownloader.domain.series.DetailResume
 import com.lorenzo.mangadownloader.domain.series.isRead
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackingRow
 import com.lorenzo.mangadownloader.ui.components.ChapterRow
@@ -93,6 +101,9 @@ fun DetailScreen(
      * qui non sappiamo (né vogliamo sapere) cosa c'è su disco.
      */
     onReadChapter: (MangaDetails, ChapterEntry) -> Unit,
+    /** Capitolo del pulsante "Continua a leggere"; `null` se si è in pari o non si sa ancora. */
+    resume: DetailResume?,
+    onSetChaptersRead: (MangaDetails, List<ChapterEntry>, Boolean) -> Unit,
     onEnableAutoDownload: () -> Unit,
 ) {
     var pendingStart by remember { mutableStateOf<ChapterEntry?>(null) }
@@ -110,6 +121,7 @@ fun DetailScreen(
     // oppure il fondo della lista se non c'è ancora nulla di letto.
     val jumpTarget = remember(chapterListItems, readChapterIds) {
         chapterJumpTarget(chapterListItems, readChapterIds)
+            .let { it.copy(index = it.index + DETAIL_HEADER_ITEMS) }
     }
     val isAtJumpTarget by remember(jumpTarget.index) {
         derivedStateOf {
@@ -134,74 +146,88 @@ fun DetailScreen(
             .fillMaxSize()
             .padding(padding),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SeriesHeader(
-                coverModel = details.coverUrl,
-                title = details.title,
-                subtitle = pluralStringResource(
-                    R.plurals.detail_available,
-                    chapters.size,
-                    readingUnitCountLabel(chapters, chapters.size, resources),
-                ),
-                status = details.status.displayLabel(resources),
-                statusColor = when (details.status) {
-                    MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
-                    MangaPublicationStatus.COMPLETED -> ReadGreen
-                    MangaPublicationStatus.DROPPED -> MaterialTheme.colorScheme.error
-                    MangaPublicationStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                belowStatus = if (showSourceSelector) {
-                    {
-                        SourceSelector(
-                            activeSourceId = details.sourceId,
-                            options = sourceOptions,
-                            onOpenMenu = onOpenSourceMenu,
-                            onSwitchSource = onSwitchSource,
+        // Intestazione e capitoli scorrono insieme: con trama e pulsanti, fissa in alto
+        // lascerebbe alla lista metà schermo.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item(key = "header", contentType = "header") {
+                Column {
+                    SeriesHeader(
+                        coverModel = details.coverUrl,
+                        title = details.title,
+                        subtitle = pluralStringResource(
+                            R.plurals.detail_available,
+                            chapters.size,
+                            readingUnitCountLabel(chapters, chapters.size, resources),
+                        ),
+                        status = details.status.displayLabel(resources),
+                        statusColor = when (details.status) {
+                            MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
+                            MangaPublicationStatus.COMPLETED -> ReadGreen
+                            MangaPublicationStatus.DROPPED -> MaterialTheme.colorScheme.error
+                            MangaPublicationStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        belowStatus = if (showSourceSelector) {
+                            {
+                                SourceSelector(
+                                    activeSourceId = details.sourceId,
+                                    options = sourceOptions,
+                                    onOpenMenu = onOpenSourceMenu,
+                                    onSwitchSource = onSwitchSource,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                    resume?.let { target ->
+                        ResumeButton(target) { onReadChapter(details, target.chapter) }
+                    }
+                    remember(details.description) { plainSynopsis(details.description) }?.let { Synopsis(it) }
+                    if (showAniListTracking) {
+                        AniListTrackingRow(
+                            tracking = aniListTracking,
+                            onLink = onLinkAniList,
+                            onOpenTracker = onOpenAniListTracker,
                         )
                     }
-                } else {
-                    null
-                },
-            )
-
-            if (showAniListTracking) {
-                AniListTrackingRow(
-                    tracking = aniListTracking,
-                    onLink = onLinkAniList,
-                    onOpenTracker = onOpenAniListTracker,
-                )
+                }
             }
-
             if (isLoading && chapters.isEmpty()) {
-                FullScreenLoading()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    items(chapterListItems, key = { it.key }) { item ->
-                        when (item) {
-                            is ChapterListItem.VolumeHeader -> VolumeHeaderRow(item.title)
-                            is ChapterListItem.Chapter -> {
-                                val chapter = item.chapter
-                                val isDownloaded = chapter.isDownloaded(downloadedChapterKeys)
-                                ChapterRow(
-                                    chapter = chapter,
-                                    isDownloaded = isDownloaded,
-                                    isRead = chapter.isRead(readChapterIds),
-                                    // Un capitolo già scaricato non offre l'azione: al suo
-                                    // posto la riga mostra il badge "scaricato".
-                                    onDownload = if (isDownloaded) {
-                                        null
-                                    } else {
-                                        { onStart(details, chapter, chapter) }
-                                    },
-                                ) {
-                                    onReadChapter(details, chapter)
-                                }
-                            }
+                item(key = "loading") { FullScreenLoading(Modifier.fillParentMaxHeight(0.5f)) }
+            }
+            items(
+                chapterListItems,
+                key = { it.key },
+                contentType = { it is ChapterListItem.Chapter },
+            ) { item ->
+                when (item) {
+                    is ChapterListItem.VolumeHeader -> VolumeHeaderRow(item.title)
+                    is ChapterListItem.Chapter -> {
+                        val chapter = item.chapter
+                        val isDownloaded = chapter.isDownloaded(downloadedChapterKeys)
+                        ChapterRow(
+                            chapter = chapter,
+                            isDownloaded = isDownloaded,
+                            isRead = chapter.isRead(readChapterIds),
+                            // Un capitolo già scaricato non offre l'azione: al suo
+                            // posto la riga mostra il badge "scaricato".
+                            onDownload = if (isDownloaded) {
+                                null
+                            } else {
+                                { onStart(details, chapter, chapter) }
+                            },
+                            onSetRead = { read -> onSetChaptersRead(details, listOf(chapter), read) },
+                            onMarkReadUpTo = {
+                                val upTo = chapters.take(chapters.indexOf(chapter) + 1)
+                                onSetChaptersRead(details, upTo.filterNot { it.isRead(readChapterIds) }, true)
+                            },
+                        ) {
+                            onReadChapter(details, chapter)
                         }
                     }
                 }
@@ -321,6 +347,78 @@ fun DetailScreen(
         )
     }
 }
+
+/** Righe della lista prima dei capitoli: l'intestazione della serie. */
+private const val DETAIL_HEADER_ITEMS = 1
+
+/** Azione principale della scheda: riparte dal punto in cui si era rimasti. */
+@Composable
+private fun ResumeButton(target: DetailResume, onClick: () -> Unit) {
+    val label = target.chapter.localizedShortLabel(LocalResources.current)
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .heightIn(min = 56.dp),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(
+                text = stringResource(
+                    if (target.isStart) R.string.detail_start_reading else R.string.detail_continue_reading,
+                ),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            val page = target.pageIndex
+            val count = target.pageCount
+            Text(
+                text = if (page != null && count != null && count > 0) {
+                    stringResource(
+                        R.string.detail_resume_position,
+                        label,
+                        stringResource(R.string.common_progress_page, (page + 1).coerceAtMost(count), count),
+                    )
+                } else {
+                    label
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/** Trama: tre righe, un tocco la apre tutta. */
+@Composable
+private fun Synopsis(text: String) {
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    var overflows by remember(text) { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else SYNOPSIS_COLLAPSED_LINES,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        if (overflows) {
+            TextButton(
+                onClick = { expanded = !expanded },
+                contentPadding = PaddingValues(vertical = 8.dp),
+            ) {
+                Text(stringResource(if (expanded) R.string.detail_synopsis_less else R.string.detail_synopsis_more))
+            }
+        }
+    }
+}
+
+private const val SYNOPSIS_COLLAPSED_LINES = 3
 
 /**
  * Selettore della fonte attiva, nell'header a destra della cover sotto lo stato.

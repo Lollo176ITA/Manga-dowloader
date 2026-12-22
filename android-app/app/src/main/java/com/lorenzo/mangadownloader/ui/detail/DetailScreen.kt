@@ -248,7 +248,11 @@ fun DetailScreen(
             // resta a un passo. Niente più due pulsanti separati.
             ExtendedFloatingActionButton(
                 onClick = startSelectRange,
-                icon = { Icon(Icons.Default.Download, contentDescription = null) },
+                // Il testo di questo FAB per TalkBack non esiste (Material 3 lo esclude, perché
+                // può richiudersi): il nome del pulsante è la descrizione dell'icona.
+                icon = {
+                    Icon(Icons.Default.Download, contentDescription = stringResource(R.string.detail_download_fab))
+                },
                 text = { Text(stringResource(R.string.detail_download_fab)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

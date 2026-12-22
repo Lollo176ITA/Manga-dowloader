@@ -66,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.ui.components.FittingLabels
+import com.lorenzo.mangadownloader.ui.components.SegmentedIconSpace
+import com.lorenzo.mangadownloader.ui.components.SegmentedLabelPadding
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 import com.lorenzo.mangadownloader.ui.widget.ReadingWidgetPinning
 import kotlinx.coroutines.delay
@@ -349,7 +352,8 @@ private fun NavRow(title: String, onClick: (() -> Unit)?, description: String?, 
 /**
  * Scelta singola tra poche opzioni (tema, densità, animazioni, modalità di lettura, …): titolo
  * piccolo sopra, bottoni a segmenti, nota sotto che spiega l'effetto della scelta corrente.
- * Il segmento scelto mostra la spunta al posto della sua icona.
+ * Il segmento scelto mostra la spunta al posto della sua icona; se le etichette non ci stanno
+ * le icone spariscono (vedi [FittingLabels]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 fun <T> SettingsCardScope.choiceItem(
@@ -368,22 +372,31 @@ fun <T> SettingsCardScope.choiceItem(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, option ->
-                val active = option == selected
-                SegmentedButton(
-                    selected = active,
-                    onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    icon = {
-                        if (icon != null && !active) {
-                            Icon(icon(option), contentDescription = null, modifier = Modifier.size(18.dp))
-                        } else {
-                            SegmentedButtonDefaults.Icon(active = active)
-                        }
-                    },
-                    label = { Text(label(option), maxLines = 1, softWrap = false) },
-                )
+        FittingLabels(
+            labels = options.map { label(it) },
+            style = MaterialTheme.typography.labelLarge,
+            iconSpace = SegmentedIconSpace,
+        ) { showIcons, labelStyle ->
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, option ->
+                    val active = option == selected
+                    SegmentedButton(
+                        selected = active,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                        contentPadding = SegmentedLabelPadding,
+                        icon = {
+                            if (!showIcons) {
+                                // Niente icona: l'opzione scelta resta riconoscibile dal riempimento.
+                            } else if (icon != null && !active) {
+                                Icon(icon(option), contentDescription = null, modifier = Modifier.size(18.dp))
+                            } else {
+                                SegmentedButtonDefaults.Icon(active = active)
+                            }
+                        },
+                        label = { Text(label(option), style = labelStyle, maxLines = 1, softWrap = false) },
+                    )
+                }
             }
         }
         if (footer != null) {

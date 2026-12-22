@@ -128,8 +128,6 @@
 ## ✨ Feature (ordinate per resa con tanti utenti)
 
 - [ ] **Novità in inglese** ✅ — Impatto Medio · decisione. L'app è tradotta, ma chi la usa in inglese legge in italiano la schermata "Novità" e le note dell'aggiornamento, che vengono da `CHANGELOG.md`; i messaggi di manutenzione di `sources.json` gli appaiono generici. Serve un secondo changelog in inglese (e un campo in più in `update-stable.json` e `sources.json`) da scrivere a ogni release.
-- [ ] **Pulsanti a segmenti tagliati coi caratteri grandi** ✅ — Impatto Medio · Sforzo Basso. All'1,8× "Compatta", "Verticale", "Telefono" perdono le ultime lettere, in Aspetto e nel pannello del lettore, in entrambe le lingue ([SettingsComponents.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/settings/SettingsComponents.kt), [ReaderOverlayHud.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/reader/ReaderOverlayHud.kt)).
-- [ ] **"Scarica…" senza etichetta per TalkBack** 🔎 — Impatto Medio · Sforzo Basso. Il pulsante di [DetailScreen.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/detail/DetailScreen.kt) non espone alcun testo ai servizi di accessibilità: da dare all'icona una `contentDescription`.
 - [ ] **MangaDex come fonte** — Impatto Alto (scan in italiano, API ufficiale) · Sforzo Medio (skill `add-manga-source`). Rispettare le regole dell'API: User-Agent identificabile e limiti di richiesta.
 - [ ] **Esporta in Download / cartella scelta con SAF** — Medio/Medio. Oggi i `.cbz` stanno in `Android/data` e si perdono disinstallando l'app.
 - [ ] **Download automatico dei nuovi capitoli dei preferiti** (solo Wi-Fi e in carica) — Medio/Medio, si appoggia a `FavoriteUpdatesWorker`.

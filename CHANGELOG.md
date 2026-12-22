@@ -23,6 +23,8 @@
 - Download automatico e pulizia intelligente funzionano anche aprendo il capitolo da "Riprendi", dal widget, dalla cronologia o dalla scheda del manga.
 - Scaricare la stessa serie da due fonti diverse non confonde più la fonte della serie. Le serie già interessate si sistemano da sole.
 - "Vai ai preferiti" nella pagina Aggiornamenti apre i preferiti invece della ricerca.
+- Con i caratteri grandi, o su un telefono stretto, i pulsanti delle impostazioni, del pannello del lettore e dell'ordinamento della Libreria non tagliano più le parole.
+- TalkBack legge il nome dei pulsanti "Scarica…" nella scheda del manga e "Ferma download" in Libreria.
 
 ## 2026-12-16
 

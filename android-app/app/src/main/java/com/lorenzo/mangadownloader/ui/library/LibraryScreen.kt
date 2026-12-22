@@ -38,8 +38,11 @@ import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.domain.reading.mostRecentInProgressChapter
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
 import com.lorenzo.mangadownloader.ui.components.EmptyState
+import com.lorenzo.mangadownloader.ui.components.FittingLabels
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.SearchField
+import com.lorenzo.mangadownloader.ui.components.SegmentedIconSpace
+import com.lorenzo.mangadownloader.ui.components.SegmentedLabelPadding
 import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.home.ContinueReadingCard
 import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
@@ -172,7 +175,11 @@ fun LibraryScreen(
         if (hasActiveDownloads) {
             ExtendedFloatingActionButton(
                 onClick = requestStopDownloads,
-                icon = { Icon(Icons.Default.Stop, contentDescription = null) },
+                // Il testo di questo FAB per TalkBack non esiste (Material 3 lo esclude, perché
+                // può richiudersi): il nome del pulsante è la descrizione dell'icona.
+                icon = {
+                    Icon(Icons.Default.Stop, contentDescription = stringResource(R.string.library_stop_downloads))
+                },
                 text = { Text(stringResource(R.string.library_stop_downloads)) },
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -222,21 +229,29 @@ private fun LibrarySortPicker(
     selected: LibrarySort,
     onSelect: (LibrarySort) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-    ) {
-        LibrarySort.entries.forEachIndexed { index, sort ->
-            SegmentedButton(
-                selected = selected == sort,
-                onClick = { onSelect(sort) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = LibrarySort.entries.size,
-                ),
-                label = { Text(stringResource(sort.labelRes), maxLines = 1) },
-            )
+    FittingLabels(
+        labels = LibrarySort.entries.map { stringResource(it.labelRes) },
+        style = MaterialTheme.typography.labelLarge,
+        iconSpace = SegmentedIconSpace,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) { showIcons, labelStyle ->
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            LibrarySort.entries.forEachIndexed { index, sort ->
+                val active = selected == sort
+                SegmentedButton(
+                    selected = active,
+                    onClick = { onSelect(sort) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = LibrarySort.entries.size,
+                    ),
+                    contentPadding = SegmentedLabelPadding,
+                    icon = { if (showIcons) SegmentedButtonDefaults.Icon(active = active) },
+                    label = {
+                        Text(stringResource(sort.labelRes), style = labelStyle, maxLines = 1, softWrap = false)
+                    },
+                )
+            }
         }
     }
 }

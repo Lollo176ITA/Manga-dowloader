@@ -1,0 +1,97 @@
+<resources>
+    <string name="download_channel_name">Download dei manga</string>
+    <string name="download_error_missing_url">URL iniziale mancante</string>
+    <string name="download_queued">In coda</string>
+    <string name="download_queued_notification">Download in coda</string>
+    <string name="download_preparing">Preparazione download</string>
+    <string name="download_found_single">Trovato %1$s: %2$s</string>
+    <string name="download_found_range">Trovati %1$s da %2$s a %3$s</string>
+    <string name="download_chapter_downloading">%1$s in download</string>
+    <string name="download_chapter_images">%1$s: preparazione immagini %2$d/%3$d</string>
+    <string name="download_chapter_page">%1$s: pagina %2$d/%3$d</string>
+    <string name="download_chapter_done">%1$s completato</string>
+    <string name="download_chapter_skipped">%1$s già presente</string>
+    <string name="download_complete">Download completato: %1$s</string>
+    <string name="download_complete_tap">Download completato: %1$s — tocca per leggere</string>
+    <string name="download_done">Completato</string>
+    <string name="download_stopped">Fermato</string>
+    <string name="download_unknown_error">errore sconosciuto</string>
+    <string name="download_failed_reason">Download non riuscito: %1$s</string>
+    <string name="download_failed_series_reason">Download di %1$s non riuscito: %2$s</string>
+    <plurals name="download_partial_failure">
+        <item quantity="one">%1$s su %2$d non scaricato: %3$s</item>
+        <item quantity="many">%1$s su %2$d non scaricati: %3$s</item>
+        <item quantity="other">%1$s su %2$d non scaricati: %3$s</item>
+    </plurals>
+    <string name="notify_channel_new_chapters_name">Nuovi capitoli preferiti</string>
+    <string name="notify_channel_new_chapters_description">Avvisi quando esce un nuovo capitolo di un manga che segui.</string>
+    <string name="notify_new_chapter">Nuovo capitolo disponibile: %1$s</string>
+    <plurals name="notify_new_chapters_summary">
+        <item quantity="one">%1$d nuovo capitolo</item>
+        <item quantity="many">%1$d nuovi capitoli</item>
+        <item quantity="other">%1$d nuovi capitoli</item>
+    </plurals>
+    <string name="message_adult_filter_enabled">Filtro adulti attivo. Alcune serie già salvate potrebbero restare visibili se non sono su AniList</string>
+    <string name="message_all_chapters_read">Hai già letto tutti i capitoli di %1$s</string>
+    <string name="message_backup_exported">Backup esportato</string>
+    <string name="message_backup_export_failed">Esportazione del backup non riuscita</string>
+    <string name="message_backup_invalid">File di backup non valido</string>
+    <plurals name="message_backup_merged">
+        <item quantity="one">Backup unito: %1$d nuovo preferito</item>
+        <item quantity="many">Backup unito: %1$d nuovi preferiti</item>
+        <item quantity="other">Backup unito: %1$d nuovi preferiti</item>
+    </plurals>
+    <plurals name="message_backup_restored">
+        <item quantity="one">Backup ripristinato: %1$d preferito</item>
+        <item quantity="many">Backup ripristinato: %1$d preferiti</item>
+        <item quantity="other">Backup ripristinato: %1$d preferiti</item>
+    </plurals>
+    <string name="message_manga_load_failed">Errore nel caricare il manga</string>
+    <string name="message_source_fallback">%1$s non risponde: aperto da %2$s</string>
+    <string name="message_description_load_failed">Errore caricamento trama</string>
+    <string name="message_search_failed">Errore di ricerca</string>
+    <string name="message_discover_load_failed">Errore caricamento Scopri</string>
+    <string name="message_recommendations_load_failed">Errore caricamento consigli</string>
+    <string name="message_genre_load_failed">Errore di caricamento</string>
+    <string name="message_anilist_unsolicited">Collegamento AniList non richiesto dall\'app: ignorato</string>
+    <string name="message_anilist_cancelled">Accesso ad AniList annullato o non riuscito</string>
+    <string name="message_anilist_connected">AniList collegato come %1$s</string>
+    <string name="message_anilist_rejected">AniList ha rifiutato l\'accesso: riprova il collegamento</string>
+    <string name="message_anilist_connect_failed">Impossibile collegare AniList</string>
+    <string name="message_anilist_not_connected">Account AniList non collegato: ricollegalo dalle impostazioni</string>
+    <string name="message_anilist_search_failed">Ricerca su AniList non riuscita</string>
+    <string name="message_anilist_link_failed">Collegamento non riuscito</string>
+    <string name="message_anilist_save_failed">Salvataggio su AniList non riuscito</string>
+    <string name="message_anilist_session_expired_reconnect">Sessione AniList scaduta: ricollega l\'account dalle impostazioni</string>
+    <string name="message_anilist_session_expired">Sessione AniList scaduta</string>
+    <string name="message_anilist_rate_limited">AniList sta limitando le richieste, riprova tra poco</string>
+    <string name="parental_title">Parental control</string>
+    <string name="parental_pin_length">Il PIN deve avere 6 cifre</string>
+    <string name="parental_pin_confirm">Conferma il PIN di 6 cifre</string>
+    <string name="parental_pin_mismatch">I due PIN non coincidono</string>
+    <string name="parental_pin_enter">Inserisci un PIN di 6 cifre</string>
+    <string name="parental_reconfigure">Configura di nuovo il parental control</string>
+    <string name="parental_too_many_attempts">Troppi tentativi. Riprova tra %1$s</string>
+    <string name="parental_wrong_pin">PIN non corretto</string>
+    <string name="parental_wrong_pin_retry">PIN non corretto. Riprova tra %1$s</string>
+    <plurals name="parental_lockout_seconds">
+        <item quantity="one">%1$d secondo</item>
+        <item quantity="many">%1$d secondi</item>
+        <item quantity="other">%1$d secondi</item>
+    </plurals>
+    <plurals name="parental_lockout_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minuti</item>
+        <item quantity="other">%1$d minuti</item>
+    </plurals>
+    <string name="parental_auth_open_search">Autenticati per aprire Cerca</string>
+    <string name="parental_auth_change_pin">Autenticati per cambiare il PIN</string>
+    <string name="parental_auth_disable">Autenticati per disattivare il parental control</string>
+    <string name="parental_auth_biometric">Autenticati per aggiornare la biometria</string>
+    <string name="parental_auth_filtered_search">Autenticati per consentire la ricerca filtrata</string>
+    <string name="update_check_failed">Errore controllo aggiornamenti</string>
+    <string name="update_enable_installs">Abilita l\'installazione da questa app e riprova</string>
+    <string name="update_install_failed">Errore installazione aggiornamento</string>
+    <string name="update_error_no_installer">Nessuna app disponibile per installare l\'APK</string>
+    <string name="update_error_signature">Aggiornamento rifiutato: la firma dell\'APK non corrisponde a quella dell\'app installata.</string>
+</resources>

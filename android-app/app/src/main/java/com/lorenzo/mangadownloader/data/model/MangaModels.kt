@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.model
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import java.io.File
 import java.math.BigDecimal
 import java.util.Locale
@@ -10,6 +12,7 @@ data class ChapterEntry(
     val url: String,
     val slug: String,
     val volumeText: String? = null,
+    /** Salvato nei metadati e sempre in italiano: si mostra con `localizedLabel`. */
     val labelPrefix: String = "Capitolo",
     /**
      * Qualificatore per capitoli che condividono lo stesso numero **dentro la stessa fonte**
@@ -109,32 +112,12 @@ fun mangaStatusFromText(raw: String?): MangaPublicationStatus {
     }
 }
 
-/** Etichetta UI (IT) dello stato di pubblicazione, o `null` se sconosciuto (non si mostra nulla). */
-fun MangaPublicationStatus.displayLabel(): String? = when (this) {
-    MangaPublicationStatus.ONGOING -> "In corso"
-    MangaPublicationStatus.COMPLETED -> "Terminato"
-    MangaPublicationStatus.DROPPED -> "Abbandonato"
+/** Etichetta UI dello stato di pubblicazione, o `null` se sconosciuto (non si mostra nulla). */
+fun MangaPublicationStatus.displayLabel(resources: Resources): String? = when (this) {
+    MangaPublicationStatus.ONGOING -> resources.getString(R.string.common_status_ongoing)
+    MangaPublicationStatus.COMPLETED -> resources.getString(R.string.common_status_completed)
+    MangaPublicationStatus.DROPPED -> resources.getString(R.string.common_status_dropped)
     MangaPublicationStatus.UNKNOWN -> null
-}
-
-fun readingUnitSingular(chapters: List<ChapterEntry>): String {
-    return commonReadingPrefix(chapters)?.lowercase() ?: "elemento"
-}
-
-fun readingUnitPlural(chapters: List<ChapterEntry>): String {
-    return when (commonReadingPrefix(chapters)?.lowercase()) {
-        "volume" -> "volumi"
-        "capitolo" -> "capitoli"
-        else -> "elementi"
-    }
-}
-
-private fun commonReadingPrefix(chapters: List<ChapterEntry>): String? {
-    val prefixes = chapters
-        .map { it.labelPrefix.trim() }
-        .filter(String::isNotBlank)
-        .distinctBy { it.lowercase() }
-    return prefixes.singleOrNull()
 }
 
 enum class DownloadResult {

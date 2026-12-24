@@ -21,8 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.domain.ChangelogDay
 import com.lorenzo.mangadownloader.domain.formatChangelogDate
 import com.lorenzo.mangadownloader.domain.parseChangelog
@@ -48,8 +51,8 @@ fun ChangelogScreen(padding: PaddingValues) {
     if (days.isEmpty()) {
         EmptyState(
             icon = Icons.Default.NewReleases,
-            title = "Nessuna novità da mostrare",
-            description = "Le novità delle prossime versioni appariranno qui.",
+            title = stringResource(R.string.changelog_empty_title),
+            description = stringResource(R.string.changelog_empty_description),
             modifier = Modifier.padding(padding),
         )
         return
@@ -80,7 +83,7 @@ private fun ChangelogDayCard(day: ChangelogDay) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = formatChangelogDate(day.isoDate),
+                text = formatChangelogDate(day.isoDate, LocalResources.current),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,

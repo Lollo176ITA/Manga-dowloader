@@ -1,0 +1,26 @@
+<resources>
+    <string name="error_the_site">Il sito</string>
+    <string name="error_unreachable">%1$s non è raggiungibile: controlla la connessione.</string>
+    <string name="error_timeout">%1$s non risponde: riprova tra poco.</string>
+    <string name="error_ssl">%1$s ha rifiutato la connessione: riprova.</string>
+    <string name="error_server">%1$s ha un problema: riprova tra poco.</string>
+    <string name="error_not_found">%1$s non ha più questo contenuto.</string>
+    <string name="error_blocked">%1$s sta bloccando le richieste: riprova tra poco.</string>
+    <string name="error_http">%1$s ha risposto con un errore (HTTP %2$d): riprova.</string>
+    <string name="error_network">Problema di rete: controlla la connessione e riprova.</string>
+    <string name="error_unknown">Errore sconosciuto</string>
+    <string name="error_maintenance">Questa fonte è in manutenzione.</string>
+    <string name="error_challenge">%1$s chiede una verifica anti-bot che l\'app non è riuscita a superare. Riprova tra poco.</string>
+    <string name="error_no_chapters">Nessun capitolo trovato sulla pagina manga</string>
+    <string name="error_no_images">Nessuna immagine trovata per il capitolo</string>
+    <string name="error_chapter_gone">Capitolo non più disponibile nella pagina manga</string>
+    <string name="error_chapter_locked">Capitolo bloccato: richiede Asura+ (premium)</string>
+    <string name="error_first_chapter_missing">Capitolo iniziale non trovato nella pagina manga</string>
+    <string name="error_last_chapter_missing">Capitolo finale non trovato nella pagina manga</string>
+    <string name="error_chapter_order">Il capitolo finale deve essere successivo o uguale a quello iniziale</string>
+    <string name="error_empty_range">Nessun capitolo trovato nell\'intervallo selezionato</string>
+    <string name="error_chapter_corrupted">Capitolo scaricato corrotto o illeggibile</string>
+    <string name="error_chapter_empty">Nessuna pagina trovata nel capitolo scaricato</string>
+    <string name="error_storage_unavailable">Cartella download dell\'app non disponibile</string>
+    <string name="error_storage_full">Spazio insufficiente sul dispositivo: libera spazio e riprova.</string>
+</resources>

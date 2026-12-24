@@ -1,12 +1,16 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.hidesAdultContent
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
+import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.data.store.SettingsStore
@@ -43,6 +47,9 @@ import org.jsoup.nodes.Element
  * Le immagini delle pagine sono lazy-loaded (`lozad`): l'URL reale sta in
  * `data-src` ed è ospitato su Google Blogger (`*.bp.blogspot.com/drive-storage/...`),
  * pubblicamente scaricabile.
+ *
+ * A dicembre 2026 il sito è stato ridisegnato (classi `v2-*` e `comic-card`): i parser leggono
+ * prima il markup nuovo e poi quello vecchio.
  */
 class VyMangaSource(
     context: Context,
@@ -90,7 +97,7 @@ class VyMangaSource(
         // I token sono monouso: prendine uno fresco dalla pagina manga al momento del download.
         val mangaHtml = fetchString(liveUrl(ref.mangaUrl))
         val tokenUrl = extractChapterToken(mangaHtml, ref.chapterId)
-            ?: throw IllegalStateException("Capitolo non più disponibile nella pagina manga")
+            ?: throw UserFacingStateException("Capitolo non più disponibile nella pagina manga", UserMessage(R.string.error_chapter_gone))
         // OkHttp segue i redirect del cloaker fino alla pagina reader.
         val pages = parseReaderImageUrls(fetchString(tokenUrl))
         // Il reader serve le pagine ridimensionate a 700 px (=w700): sempre l'originale (=s0).
@@ -146,16 +153,12 @@ class VyMangaSource(
 
         /**
          * `data-value` dei generi per adulti (espliciti + ecchi, non "Mature"), verificati sul
-         * sito il 2026-09-25. Formato `<Nome>-<id>-<slug>`: servono esattamente così a
+         * sito il 2026-12-22. Formato `<Nome>-<id>-<slug>`: servono esattamente così a
          * `exclude_genre[]`. Se il sito cambia gli id, [adultGenreValues] li ricava dalla pagina.
          */
         val DEFAULT_ADULT_GENRE_VALUES = listOf(
             "Ecchi-27-ecchi",
             "Erotica-146-erotica",
-            "Pornographic-147-pornographic",
-            "R-18-212-r18",
-            "Sexual violence-117-sexual_violence",
-            "Shotacon-160-shotacon",
             "Smut-65-smut",
         )
         private val genreValueRegex = Regex("""^(.+)-\d+-[^-]*$""")
@@ -255,18 +258,18 @@ class VyMangaSource(
                 if (ordered.isNotEmpty()) break
             }
             if (ordered.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return ordered.toList()
         }
 
         private fun parseSearchResults(document: Document): List<MangaSearchResult> {
             val results = linkedMapOf<String, MangaSearchResult>()
-            for (anchor in document.select("""div.book-list .comic-item a[href*="/manga/"]""")) {
+            for (anchor in document.select("""div.book-list :is(.comic-card, .comic-item) a[href*="/manga/"]""")) {
                 val mangaUrl = canonicalSeriesUrl(anchor.absUrl("href")) ?: continue
                 val image = anchor.selectFirst("img")
                 val title = firstNonBlankTrimmed(
-                    anchor.selectFirst(".comic-title")?.text(),
+                    anchor.selectFirst("h3, .comic-title")?.text(),
                     image?.attr("title"),
                     image?.attr("alt"),
                 ) ?: mangaUrl.substringAfterLast('/').replace('-', ' ').trim()
@@ -295,6 +298,7 @@ class VyMangaSource(
                 document.selectFirst("h1")?.text(),
             ) ?: "manga"
             val cover = firstNonBlankTrimmed(
+                document.selectFirst("img.manga-cover-main")?.absUrl("src"),
                 document.selectFirst("div.img-manga img")?.absUrl("src"),
                 document.selectFirst("div.img-manga img")?.attr("src"),
                 document.selectFirst("""meta[property="og:image"]""")?.attr("content"),
@@ -307,10 +311,17 @@ class VyMangaSource(
                 coverUrl = cover,
                 mangaUrl = canonical,
                 chapters = chapters,
-                description = parseDescription(document, "p.summary-content", ".summary-content", ".manga-desc"),
-                status = mangaStatusFromText(statusTextNearLabel(document, "Status", "Stato")),
+                description = parseDescription(document, "div.summary .content", "p.summary-content", ".summary-content", ".manga-desc"),
+                status = parseStatus(document),
             )
         }
+
+        /** Dal restyling lo stato è una pillola senza etichetta ("Ongoing") accanto al titolo. */
+        private fun parseStatus(document: Document): MangaPublicationStatus =
+            document.select(".v2-hero-head span")
+                .map { mangaStatusFromText(it.ownText()) }
+                .firstOrNull { it != MangaPublicationStatus.UNKNOWN }
+                ?: mangaStatusFromText(statusTextNearLabel(document, "Status", "Stato"))
 
         private fun parseChapters(document: Document, canonical: String): List<ChapterEntry> {
             val entries = linkedMapOf<String, ChapterEntry>()
@@ -328,14 +339,14 @@ class VyMangaSource(
                     numberValue = numberValue,
                     url = chapterUrl,
                     slug = "capitolo-${numberText.replace('.', '-')}",
-                    // `<p class="text-right font-italic small">Sep 11, 2026</p>` dentro l'anchor.
+                    // `<span class="v2-ch-date">Nov 19, 2026</span>`; prima era un `p.text-right`.
                     publishedAtMillis = chapterDateFromEnglishDate(
-                        anchor.selectFirst("p.text-right")?.text() ?: anchor.text(),
+                        anchor.selectFirst(".v2-ch-date, p.text-right")?.text() ?: anchor.text(),
                     ),
                 )
             }
             if (entries.isEmpty()) {
-                throw IllegalStateException("Nessun capitolo trovato sulla pagina manga")
+                throw UserFacingStateException("Nessun capitolo trovato sulla pagina manga", UserMessage(R.string.error_no_chapters))
             }
             return entries.values.sortedBy { it.numberValue }
         }

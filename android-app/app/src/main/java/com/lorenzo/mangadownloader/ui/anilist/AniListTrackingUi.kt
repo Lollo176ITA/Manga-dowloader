@@ -48,10 +48,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AniListMatchUiState
 import com.lorenzo.mangadownloader.data.anilist.AniListListStatus
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
@@ -96,14 +99,14 @@ fun AniListTrackingRow(
         Spacer(modifier = Modifier.width(12.dp))
         if (tracking == null) {
             Text(
-                text = "Collega ad AniList",
+                text = stringResource(R.string.anilist_link),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
         } else {
             Text(
                 text = buildString {
-                    append(tracking.status?.label ?: "Sulla tua lista")
+                    append(tracking.status?.let { stringResource(it.labelRes) } ?: stringResource(R.string.anilist_on_your_list))
                     append(" · ")
                     append(tracking.progress)
                     append("/")
@@ -131,7 +134,7 @@ fun AniListMatchDialog(
     AlertDialog(
         onDismissRequest = { if (!match.isLinking) onDismiss() },
         shape = MaterialTheme.shapes.extraLarge,
-        title = { Text("Collega ad AniList") },
+        title = { Text(stringResource(R.string.anilist_link)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -139,13 +142,13 @@ fun AniListMatchDialog(
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Titolo su AniList") },
+                    label = { Text(stringResource(R.string.anilist_title_field)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     trailingIcon = {
                         IconButton(onClick = onSearch, enabled = !match.isLinking) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Cerca su AniList",
+                                contentDescription = stringResource(R.string.anilist_search),
                             )
                         }
                     },
@@ -165,7 +168,7 @@ fun AniListMatchDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                     match.candidates.isEmpty() -> Text(
-                        text = "Nessun risultato su AniList. Prova ad accorciare o tradurre il titolo.",
+                        text = stringResource(R.string.anilist_no_results),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -185,7 +188,7 @@ fun AniListMatchDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, enabled = !match.isLinking) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )
@@ -219,9 +222,10 @@ private fun AniListCandidateRow(
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
             )
+            val resources = LocalResources.current
             val meta = buildList {
                 candidate.format?.let { add(it.replace('_', ' ')) }
-                candidate.chapters?.let { add("$it cap.") }
+                candidate.chapters?.let { add(resources.getString(R.string.anilist_chapters_short, it)) }
                 candidate.averageScore?.let { add("$it%") }
             }
             if (meta.isNotEmpty()) {
@@ -280,11 +284,11 @@ fun AniListTrackerDialog(
                     onExpandedChange = { statusMenuExpanded = it },
                 ) {
                     OutlinedTextField(
-                        value = status.label,
+                        value = stringResource(status.labelRes),
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Stato") },
+                        label = { Text(stringResource(R.string.anilist_status)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusMenuExpanded)
                         },
@@ -298,7 +302,7 @@ fun AniListTrackerDialog(
                     ) {
                         AniListListStatus.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option.label) },
+                                text = { Text(stringResource(option.labelRes)) },
                                 onClick = {
                                     status = option
                                     statusMenuExpanded = false
@@ -319,7 +323,7 @@ fun AniListTrackerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Remove,
-                            contentDescription = "Un capitolo in meno",
+                            contentDescription = stringResource(R.string.anilist_chapter_less),
                         )
                     }
                     OutlinedTextField(
@@ -329,7 +333,7 @@ fun AniListTrackerDialog(
                         },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        label = { Text("Capitoli letti") },
+                        label = { Text(stringResource(R.string.anilist_chapters_read)) },
                         suffix = { Text("/ ${tracking.totalChapters?.toString() ?: "?"}") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = progress == null,
@@ -339,7 +343,7 @@ fun AniListTrackerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
-                            contentDescription = "Un capitolo in più",
+                            contentDescription = stringResource(R.string.anilist_chapter_more),
                         )
                     }
                 }
@@ -347,9 +351,9 @@ fun AniListTrackerDialog(
                 Column {
                     Text(
                         text = if (score <= 0f) {
-                            "Voto: nessuno"
+                            stringResource(R.string.anilist_score_none)
                         } else {
-                            "Voto: ${scoreFormat.displayValue(score.toDouble())}"
+                            stringResource(R.string.anilist_score, scoreFormat.displayValue(score.toDouble()))
                         },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -373,7 +377,7 @@ fun AniListTrackerDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Apri su AniList")
+                        Text(stringResource(R.string.anilist_open))
                     }
                     TextButton(onClick = onUnlink, enabled = !isSaving) {
                         Icon(
@@ -383,7 +387,7 @@ fun AniListTrackerDialog(
                             tint = MaterialTheme.colorScheme.error,
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Scollega", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.anilist_unlink), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -399,12 +403,12 @@ fun AniListTrackerDialog(
                 },
                 enabled = !isSaving && progress != null,
             ) {
-                Text(if (isSaving) "Salvataggio…" else "Salva")
+                Text(stringResource(if (isSaving) R.string.anilist_saving else R.string.common_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )

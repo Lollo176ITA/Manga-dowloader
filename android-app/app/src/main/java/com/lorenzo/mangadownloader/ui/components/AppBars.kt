@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -32,24 +33,34 @@ import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppTab
+import com.lorenzo.mangadownloader.app.MangaInfoDialogState
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.Screen
 import com.lorenzo.mangadownloader.app.currentScreen
+import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.containsAny
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.home.DiscoverGenre
 import com.lorenzo.mangadownloader.domain.home.homeGreeting
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
 import com.lorenzo.mangadownloader.ui.theme.FavoriteYellow
 import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
@@ -79,16 +90,16 @@ fun AppTopBar(
     val screen = state.currentScreen()
     val showBack = screen != Screen.Tabs
     val title = when (screen) {
-        Screen.StorageManager -> "Gestisci memoria"
-        Screen.Backup -> "Backup e ripristino"
-        Screen.Feedback -> "Aiutaci a migliorare"
-        Screen.Changelog -> "Novità"
-        Screen.Settings -> "Impostazioni"
-        Screen.SettingsCategory -> state.settingsCategory?.title ?: "Impostazioni"
-        Screen.Updates -> "Aggiornamenti"
-        Screen.Stats -> "Statistiche"
-        Screen.History -> "Cronologia"
-        Screen.DiscoverGenre -> state.discovery.selectedGenre?.label ?: "Scopri"
+        Screen.StorageManager -> stringResource(R.string.app_title_storage)
+        Screen.Backup -> stringResource(R.string.app_title_backup)
+        Screen.Feedback -> stringResource(R.string.app_title_feedback)
+        Screen.Changelog -> stringResource(R.string.changelog_title)
+        Screen.Settings -> stringResource(R.string.common_settings)
+        Screen.SettingsCategory -> state.settingsCategory?.let { stringResource(it.titleRes) } ?: stringResource(R.string.common_settings)
+        Screen.Updates -> stringResource(R.string.app_title_updates)
+        Screen.Stats -> stringResource(R.string.app_title_stats)
+        Screen.History -> stringResource(R.string.app_title_history)
+        Screen.DiscoverGenre -> state.discovery.selectedGenre?.let { stringResource(it.labelRes) } ?: stringResource(R.string.app_title_discover)
         Screen.Reader -> "Manga Downloader"
         Screen.Detail -> selectedManga?.title ?: "Manga Downloader"
         Screen.DownloadedSeries -> selectedSeries?.title ?: "Manga Downloader"
@@ -96,13 +107,13 @@ fun AppTopBar(
             // Il saluto è ricalcolato a ogni ricomposizione: non resta stantio oltre i confini
             // orari mentre l'app è in foreground (stesso criterio del vecchio HomeHeader).
             AppTab.HOME -> if (homeEditMode) {
-                "Modifica Home"
+                stringResource(R.string.app_title_edit_home)
             } else {
-                homeGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                stringResource(homeGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)))
             }
-            AppTab.SEARCH -> "Cerca"
-            AppTab.FAVORITES -> "Preferiti"
-            AppTab.LIBRARY -> "Libreria"
+            AppTab.SEARCH -> stringResource(R.string.common_search)
+            AppTab.FAVORITES -> stringResource(R.string.common_favorites)
+            AppTab.LIBRARY -> stringResource(R.string.common_library)
         }
     }
 
@@ -130,7 +141,7 @@ fun AppTopBar(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Indietro",
+                        contentDescription = stringResource(R.string.common_back),
                     )
                 }
             } else {
@@ -142,13 +153,17 @@ fun AppTopBar(
                 ) {
                     Image(
                         painter = painterResource(id = R.mipmap.ic_launcher_new),
-                        contentDescription = "Logo Manga Downloader",
+                        contentDescription = stringResource(R.string.app_logo_description),
                         modifier = Modifier.size(38.dp),
                     )
                 }
             }
         },
         actions = {
+            if (screen == Screen.Detail && selectedManga != null) {
+                SynopsisAction(selectedManga)
+            }
+
             if (selectedManga != null) {
                 // La domanda è "questa SERIE è tra i preferiti?", non "questa copia su questa
                 // fonte lo è": altrimenti la stella risulterebbe vuota aprendo da un altro
@@ -184,7 +199,7 @@ fun AppTopBar(
                 IconButton(onClick = onMarkAllUpdatesSeen) {
                     Icon(
                         imageVector = Icons.Default.DoneAll,
-                        contentDescription = "Segna tutti come visti",
+                        contentDescription = stringResource(R.string.app_mark_all_seen),
                     )
                 }
             }
@@ -201,7 +216,9 @@ fun AppTopBar(
                 IconButton(onClick = onToggleHomeEdit) {
                     Icon(
                         imageVector = if (homeEditMode) Icons.Filled.Done else Icons.Outlined.Edit,
-                        contentDescription = if (homeEditMode) "Fine modifica Home" else "Personalizza la Home",
+                        contentDescription = stringResource(
+                            if (homeEditMode) R.string.app_home_edit_done else R.string.app_home_customize,
+                        ),
                     )
                 }
             }
@@ -213,13 +230,39 @@ fun AppTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
-                        contentDescription = "Impostazioni",
+                        contentDescription = stringResource(R.string.common_settings),
                     )
                 }
             }
 
         },
     )
+}
+
+/** "i" della scheda: apre la trama. Non compare se la fonte non ne ha una. */
+@Composable
+internal fun SynopsisAction(manga: MangaDetails) {
+    val hasSynopsis = remember(manga.description) { plainSynopsis(manga.description) != null }
+    if (!hasSynopsis) return
+    var open by rememberSaveable(manga.mangaUrl) { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(
+            imageVector = Icons.Outlined.Info,
+            contentDescription = stringResource(R.string.detail_synopsis_cd),
+        )
+    }
+    if (open) {
+        MangaInfoDialog(
+            info = MangaInfoDialogState(
+                sourceId = manga.sourceId,
+                title = manga.title,
+                mangaUrl = manga.mangaUrl,
+                coverUrl = manga.coverUrl,
+                description = manga.description,
+            ),
+            onDismiss = { open = false },
+        )
+    }
 }
 
 @Composable
@@ -242,7 +285,9 @@ private fun FavoriteToggleAction(
     ) {
         Icon(
             imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
-            contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+            contentDescription = stringResource(
+                if (isFavorite) R.string.app_favorite_remove else R.string.app_favorite_add,
+            ),
         )
     }
 }
@@ -264,9 +309,9 @@ private fun FavoriteUpdatesAction(
             Icon(
                 imageVector = Icons.Default.Notifications,
                 contentDescription = if (unseenCount > 0) {
-                    "Aggiornamenti, $unseenCount non letti"
+                    stringResource(R.string.app_updates_unread, unseenCount)
                 } else {
-                    "Aggiornamenti"
+                    stringResource(R.string.app_title_updates)
                 },
             )
         }
@@ -289,7 +334,7 @@ fun AppBottomBar(
                 tab = AppTab.HOME,
                 selected = currentTab == AppTab.HOME,
                 icon = Icons.Default.Home,
-                label = "Home",
+                label = stringResource(R.string.app_tab_home),
                 onSelect = onSelect,
             )
         }
@@ -297,7 +342,7 @@ fun AppBottomBar(
             tab = AppTab.SEARCH,
             selected = currentTab == AppTab.SEARCH,
             icon = Icons.Default.Search,
-            label = "Cerca",
+            label = stringResource(R.string.common_search),
             onSelect = onSelect,
             modifier = anchorFor(TutorialAnchor.SEARCH_TAB),
         )
@@ -305,7 +350,7 @@ fun AppBottomBar(
             tab = AppTab.FAVORITES,
             selected = currentTab == AppTab.FAVORITES,
             icon = Icons.Default.Star,
-            label = "Preferiti",
+            label = stringResource(R.string.common_favorites),
             onSelect = onSelect,
             modifier = anchorFor(TutorialAnchor.FAVORITES_TAB),
             // Nuovi capitoli non ancora visti: visibili da qualunque tab, non solo dai Preferiti.
@@ -315,7 +360,7 @@ fun AppBottomBar(
             tab = AppTab.LIBRARY,
             selected = currentTab == AppTab.LIBRARY,
             icon = Icons.AutoMirrored.Filled.LibraryBooks,
-            label = "Libreria",
+            label = stringResource(R.string.common_library),
             onSelect = onSelect,
             modifier = anchorFor(TutorialAnchor.LIBRARY_TAB),
         )
@@ -338,13 +383,18 @@ private fun AppTabEntry(
         onClick = { onSelect(tab) },
         icon = {
             if (badgeCount > 0) {
+                val newChapters = pluralStringResource(
+                    R.plurals.app_new_chapters_badge,
+                    badgeCount,
+                    badgeCount,
+                )
                 BadgedBox(
                     badge = {
                         Badge {
                             Text(
                                 text = badgeCount.toString(),
                                 modifier = Modifier.semantics {
-                                    contentDescription = "$badgeCount nuovi capitoli"
+                                    contentDescription = newChapters
                                 },
                             )
                         }

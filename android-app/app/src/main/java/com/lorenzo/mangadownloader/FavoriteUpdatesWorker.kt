@@ -45,6 +45,7 @@ import com.lorenzo.mangadownloader.data.store.FavoriteUpdatesStore
 import com.lorenzo.mangadownloader.data.store.FavoritesStore
 import com.lorenzo.mangadownloader.data.store.SeriesLinksStore
 import com.lorenzo.mangadownloader.data.store.SettingsStore
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.series.FavoriteIdentityResolver
 import com.lorenzo.mangadownloader.domain.series.FavoritesSeriesMigration
 import java.util.concurrent.TimeUnit
@@ -236,7 +237,12 @@ class FavoriteUpdateNotifier(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_manga)
             .setContentTitle(favorite.title)
-            .setContentText("Nuovo capitolo disponibile: $chapterLabel")
+            .setContentText(
+                context.resources.getString(
+                    R.string.notify_new_chapter,
+                    localizedChapterLabel(chapterLabel, context.resources),
+                ),
+            )
             .setAutoCancel(true)
             .setGroup(GROUP_KEY)
             .setContentIntent(openMangaIntent(favorite, notificationId))
@@ -257,9 +263,16 @@ class FavoriteUpdateNotifier(private val context: Context) {
             return
         }
         ensureChannel()
-        val summaryTitle = "${unseenEvents.size} nuovi capitoli"
+        val resources = context.resources
+        val summaryTitle = resources.getQuantityString(
+            R.plurals.notify_new_chapters_summary,
+            unseenEvents.size,
+            unseenEvents.size,
+        )
         val style = NotificationCompat.InboxStyle().setBigContentTitle(summaryTitle)
-        unseenEvents.take(6).forEach { style.addLine("${it.title} — ${it.chapterLabel}") }
+        unseenEvents.take(6).forEach {
+            style.addLine("${it.title} — ${localizedChapterLabel(it.chapterLabel, resources)}")
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_manga)
             .setContentTitle(summaryTitle)
@@ -318,16 +331,14 @@ class FavoriteUpdateNotifier(private val context: Context) {
 
     private fun ensureChannel() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
-            return
-        }
+        // Ricreato ogni volta: su un canale esistente aggiorna nome e descrizione (cambio lingua).
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Nuovi capitoli preferiti",
+                context.resources.getString(R.string.notify_channel_new_chapters_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "Avvisi quando esce un nuovo capitolo di un manga che segui."
+                description = context.resources.getString(R.string.notify_channel_new_chapters_description)
             },
         )
     }

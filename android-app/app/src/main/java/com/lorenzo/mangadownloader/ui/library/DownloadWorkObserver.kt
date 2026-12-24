@@ -10,10 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.lorenzo.mangadownloader.DownloadWorker
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.showAutoDismissSnackbar
 import kotlinx.coroutines.launch
@@ -31,6 +33,7 @@ internal fun rememberDownloadWorkUiState(
 ): DownloadWorkUiState {
     val appContext = remember(context) { context.applicationContext }
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val workManager = remember(appContext) { WorkManager.getInstance(appContext) }
     val workInfos by remember(workManager) { DownloadWorker.observeAll(workManager) }
         .collectAsStateWithLifecycle(emptyList())
@@ -99,13 +102,16 @@ internal fun rememberDownloadWorkUiState(
 
         val title = field(DownloadWorker.PROGRESS_SERIES_TITLE)
             ?: tagValue(DownloadWorker.TAG_SERIES_TITLE_PREFIX)
-        val message = field(DownloadWorker.PROGRESS_MESSAGE) ?: "errore sconosciuto"
+        val message = field(DownloadWorker.PROGRESS_MESSAGE)
+            ?: resources.getString(R.string.download_unknown_error)
         val firstUrl = field(DownloadWorker.PROGRESS_FIRST_URL)
-        val label = title?.let { "Download di $it non riuscito" } ?: "Download non riuscito"
+        val text = title
+            ?.let { resources.getString(R.string.download_failed_series_reason, it, message) }
+            ?: resources.getString(R.string.download_failed_reason, message)
         scope.launch {
             val result = snackbarHostState.showAutoDismissSnackbar(
-                message = "$label: $message",
-                actionLabel = if (firstUrl != null) "Riprova" else null,
+                message = text,
+                actionLabel = if (firstUrl != null) resources.getString(R.string.common_retry) else null,
             )
             if (result == SnackbarResult.ActionPerformed && firstUrl != null) {
                 DownloadWorker.enqueue(

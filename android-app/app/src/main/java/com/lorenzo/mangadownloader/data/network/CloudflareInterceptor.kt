@@ -11,6 +11,9 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.data.model.UserFacingIOException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -24,7 +27,8 @@ import okhttp3.Response
  * WebView funzionante). Non si ritenta subito, perché ogni tentativo riaprirebbe la WebView,
  * ma il download può riprovare più tardi: spesso a qualche minuto di distanza passa.
  */
-class CloudflareChallengeException(message: String) : IOException(message)
+class CloudflareChallengeException(message: String, host: String) :
+    UserFacingIOException(message, UserMessage(R.string.error_challenge, host))
 
 /** Dove stanno i cookie della verifica: quelli della WebView, che li tiene anche su disco. */
 interface ClearanceCookieStore {
@@ -139,6 +143,7 @@ class CloudflareInterceptor(
 
     private fun challengeFailed(host: String) = CloudflareChallengeException(
         "$host chiede una verifica anti-bot che l'app non è riuscita a superare. Riprova tra poco.",
+        host,
     )
 
     companion object {

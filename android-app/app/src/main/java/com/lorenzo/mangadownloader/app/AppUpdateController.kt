@@ -3,6 +3,7 @@ package com.lorenzo.mangadownloader.app
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.update.AppUpdateInstaller
 import com.lorenzo.mangadownloader.data.update.AppUpdateRepository
 import kotlinx.coroutines.CancellationException
@@ -74,7 +75,12 @@ class AppUpdateController(
                     if (force) {
                         copy(
                             isCheckingUpdate = false,
-                            errorMessage = exc.message ?: "Errore controllo aggiornamenti",
+                            errorMessage = userFacingErrorMessage(
+                                context.resources,
+                                exc,
+                                context.resources.getString(R.string.update_check_failed),
+                                sourceName = "GitHub",
+                            ),
                         )
                     } else {
                         copy(isCheckingUpdate = false)
@@ -105,7 +111,7 @@ class AppUpdateController(
                     updateState {
                         copy(
                             isInstallingUpdate = false,
-                            errorMessage = "Abilita l'installazione da questa app e riprova",
+                            errorMessage = context.resources.getString(R.string.update_enable_installs),
                         )
                     }
                     return@launch
@@ -125,7 +131,12 @@ class AppUpdateController(
                 updateState {
                     copy(
                         isInstallingUpdate = false,
-                        errorMessage = exc.message ?: "Errore installazione aggiornamento",
+                        errorMessage = userFacingErrorMessage(
+                            context.resources,
+                            exc,
+                            context.resources.getString(R.string.update_install_failed),
+                            sourceName = "GitHub",
+                        ),
                     )
                 }
             }

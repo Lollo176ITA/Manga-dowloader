@@ -7,13 +7,14 @@
 - **Ricerca aggregata** su 8 fonti, filtrabili per lingua e disattivabili dalle impostazioni:
   - italiano: **MangaWorld**, **Hasta Team**
   - inglese: **Mangapill**, **Asura Scans**, **DemonicScans**, **TCB Scans**, **VyManga**, **WeebCentral**
-- **Lettura online o download**: dalla lista capitoli un tocco apre il capitolo in streaming, l'icona accanto lo scarica. I capitoli scaricati diventano file `.cbz` in `Android/data/com.lorenzo.mangadownloader/files/Download/MangaDownloader/<manga>/`.
+- **Lettura online o download**: dalla lista capitoli un tocco apre il capitolo in streaming, l'icona accanto lo scarica. toccando la copertina nella scheda si riparte dal punto in cui eri; finiti i capitoli scaricati si prosegue online. I capitoli scaricati diventano file `.cbz` in `Android/data/com.lorenzo.mangadownloader/files/Download/MangaDownloader/<manga>/`.
 - **Download in background** con `WorkManager` e notifica di avanzamento. I capitoli già salvati vengono saltati.
 - **Reader** verticale o a pagine, con gestione delle pagine doppie (adatta, dividi, ruota) e dei capitoli molto lunghi.
 - **Preferiti** con controllo periodico dei nuovi capitoli, notifiche e feed "Aggiornamenti", filtri per stato di lettura e scaffali con nomi scelti dall'utente. Se una fonte non risponde, l'app ripiega su un'altra fonte collegata alla stessa serie.
 - **AniList**: tracciamento dei progressi e sincronizzazione dei preferiti nei due sensi; i preferiti AniList che nessuna fonte ha restano visibili nel gruppo "Senza scan".
 - **Home** con "Riprendi", "Scopri" e consigliati; cronologia e statistiche di lettura; widget 4×1 per la schermata Home del telefono con l'ultima lettura, da aggiungere anche dalle impostazioni.
 - **Controllo genitori**: PIN per la ricerca (con blocco dopo troppi tentativi), filtro dei manga per adulti, vetrine AniList nascoste. Il filtro per adulti si può usare anche da solo.
+- **In italiano e in inglese**: segue la lingua del telefono; da Android 13 si può scegliere anche in Impostazioni > Aspetto.
 - **Backup/ripristino**, schermata "Segnala un problema", aggiornamento automatico dalle GitHub Release (anche preview, se attivate).
 
 Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md), che l'app mostra anche nella schermata "Novità".
@@ -45,6 +46,8 @@ cd android-app
 ### Segnalazioni in-app
 
 "Segnala un problema" e l'invio dei crash fanno un POST al Worker Cloudflare in [`report-relay/`](report-relay/README.md), che crea la card sulla board Trello. Le credenziali Trello stanno solo nel Worker; l'app conosce solo l'URL, definito in `android-app/app/build.gradle.kts`.
+
+I crash partono solo se l'utente ha detto sì (lo si chiede al primo crash, si cambia in Impostazioni > Privacy e controllo genitori). Quali dati escono dal telefono è scritto in [PRIVACY.md](PRIVACY.md), che l'app apre dal branch `main`: va aggiornato quando cambia ciò che l'app invia.
 
 ### Fonti: cambio di dominio e manutenzione senza rilasciare l'app
 

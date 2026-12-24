@@ -7,7 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.update.AppUpdateRepository
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
@@ -76,6 +79,35 @@ class MangaViewModelReaderAdjacencyTest {
         val state = viewModel.state.value
         assertNull(state.readerPreviousChapter)
         assertEquals(series.chapters[1].relativePath, state.readerNextChapter?.relativePath)
+    }
+
+    /** Vicino alla fine il capitolo scaricato dopo è già estratto quando si preme "Successivo". */
+    @Test
+    fun nearTheEnd_extractsTheNextDownloadedChapter() {
+        val next = File(DownloadStorage.libraryRoot(application), "test_series/chapter_002.cbz")
+        ZipOutputStream(next.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("001.jpg"))
+            zip.write(byteArrayOf(1, 2, 3))
+            zip.closeEntry()
+        }
+        val viewModel = createViewModel()
+        viewModel.refreshLibrary(forceRefresh = true)
+        waitForLibrary(viewModel)
+        val series = viewModel.state.value.library.single()
+        val extracted = File(
+            application.cacheDir,
+            "reader-pages/" + DownloadStorage.readerCacheDirectoryName(series.chapters[1].relativePath),
+        )
+        extracted.deleteRecursively()
+        viewModel.openReader(series.chapters[0])
+
+        viewModel.saveReaderPagePosition(pageIndex = 3, pageCount = 20, allowCompletion = true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("A inizio capitolo non si prepara niente", extracted.exists())
+
+        viewModel.saveReaderPagePosition(pageIndex = 18, pageCount = 20, allowCompletion = true)
+        waitUntil("Capitolo successivo non estratto") { extracted.isDirectory }
+        assertEquals(listOf("001.jpg"), extracted.list()?.toList())
     }
 
     /** "Riprendi", widget e cronologia aprono il capitolo senza passare dalla schermata serie. */

@@ -1,6 +1,8 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.SharedPreferences
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.store.readJson
 import com.lorenzo.mangadownloader.data.store.writeJson
 import java.io.IOException
@@ -126,11 +128,17 @@ fun sourceUnreachableSince(health: SourceReachability?, now: Long): Long? {
  * Include da quanto non risponde: "non raggiungibile da un'ora" è un'informazione diversa da
  * "non raggiungibile da tre giorni" — la prima si aspetta, la seconda si segnala. Pura.
  */
-fun sourceUnreachableLabel(health: SourceReachability?, now: Long): String? {
+fun sourceUnreachableLabel(health: SourceReachability?, now: Long, resources: Resources): String? {
     sourceUnreachableSince(health, now) ?: return null
     val lastSuccess = health?.lastSuccessAtMillis ?: 0L
-    if (lastSuccess <= 0L) return "Non raggiungibile"
-    return "Non raggiungibile: ultima risposta ${elapsedLabel(now - lastSuccess)} fa"
+    if (lastSuccess <= 0L) return resources.getString(R.string.common_source_unreachable)
+    val minutes = ((now - lastSuccess) / 60_000L).coerceAtLeast(1).toInt()
+    // Approssimazione volutamente grossolana: è un avviso, non un log.
+    return when {
+        minutes < 60 -> resources.getString(R.string.common_source_unreachable_minutes, minutes)
+        minutes < 60 * 24 -> resources.getString(R.string.common_source_unreachable_hours, minutes / 60)
+        else -> resources.getString(R.string.common_source_unreachable_days, minutes / (60 * 24))
+    }
 }
 
 /**
@@ -142,22 +150,13 @@ fun sourceUnreachableLabel(health: SourceReachability?, now: Long): String? {
 fun sourceUnreachableLabels(
     health: Map<String, SourceReachability>,
     now: Long,
+    resources: Resources,
     sourceIds: List<String> = MangaSourceCatalog.descriptors.map { it.id },
 ): Map<String, String> {
     val labels = sourceIds.mapNotNull { id ->
-        sourceUnreachableLabel(health[id], now)?.let { id to it }
+        sourceUnreachableLabel(health[id], now, resources)?.let { id to it }
     }
     return if (labels.size == sourceIds.size) emptyMap() else labels.toMap()
-}
-
-/** "5 min" / "1 h" / "3 g": approssimazione volutamente grossolana, è un avviso non un log. */
-private fun elapsedLabel(elapsedMillis: Long): String {
-    val minutes = elapsedMillis / 60_000L
-    return when {
-        minutes < 60 -> "${minutes.coerceAtLeast(1)} min"
-        minutes < 60 * 24 -> "${minutes / 60} h"
-        else -> "${minutes / (60 * 24)} g"
-    }
 }
 
 private val HTTP_STATUS_IN_MESSAGE = Regex("""HTTP (\d{3})""")

@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.ui.widget
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.ResumeReadingItem
@@ -15,10 +17,10 @@ fun readingWidgetResume(
 ): ResumeReadingItem? = computeHomeResume(library, memory)
 
 /** "pagina 8 di 40", come nella card "Riprendi" della Home; `null` senza il totale. Pura. */
-fun ResumeReadingItem.widgetPageLabel(): String? {
+fun ResumeReadingItem.widgetPageLabel(resources: Resources): String? {
     val page = pageIndex ?: return null
     val total = pageCount?.takeIf { it > 0 } ?: return null
-    return "pagina ${page + 1} di $total"
+    return resources.getString(R.string.common_progress_page, page + 1, total)
 }
 
 /** Avanzamento nel capitolo (0..1) per la barra della card completa. Pura. */

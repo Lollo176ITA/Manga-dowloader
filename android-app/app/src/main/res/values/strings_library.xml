@@ -1,0 +1,151 @@
+<resources>
+    <!-- Preferiti -->
+    <string name="favorites_search_placeholder">Search favorites</string>
+    <string name="favorites_filter_all">All</string>
+    <string name="favorites_sort_cd">Sort favorites and shelves</string>
+    <string name="favorites_manage_shelves">Manage shelves</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_description">Add a manga to your favorites by tapping the star in search.</string>
+    <string name="favorites_empty_action">Search manga</string>
+    <string name="favorites_no_match_title">No favorites match</string>
+    <string name="favorites_reset_filters">Reset filters</string>
+    <string name="favorites_unmatched_click_label">Search sources</string>
+    <string name="favorites_unmatched_state">No scans</string>
+    <string name="favorites_unmatched_header">No scans · %1$d</string>
+    <string name="favorites_collapse">Collapse</string>
+    <string name="favorites_expand">Expand</string>
+    <string name="favorites_unmatched_description">Favorites from your AniList account that no active source has. Tap a title to search for it again.</string>
+    <string name="favorites_no_shelves_summary">Not on any shelf</string>
+    <string name="favorites_reading_state_manual">%1$s · set by you</string>
+    <string name="favorites_reading_state_auto">%1$s · automatic</string>
+    <string name="favorites_reading_state_title">Reading status</string>
+    <string name="favorites_automatic">Automatic</string>
+    <string name="favorites_automatic_now">Now: %1$s</string>
+    <string name="favorites_until_resume">Until you start reading again</string>
+    <string name="favorites_shelf_name_label">Name</string>
+    <string name="favorites_shelf_name_error">Choose a name that isn\'t empty or already used</string>
+    <string name="favorites_shelves_title">Shelves</string>
+    <string name="favorites_new_shelf">New shelf</string>
+    <string name="favorites_create">Create</string>
+    <string name="favorites_shelves_empty">Shelves group your favorites your way. A favorite can be on more than one shelf.</string>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <string name="favorites_rename_cd">Rename %1$s</string>
+    <string name="favorites_delete_cd">Delete %1$s</string>
+    <string name="favorites_rename_shelf_title">Rename shelf</string>
+    <string name="favorites_rename">Rename</string>
+    <string name="favorites_delete_shelf_title">Delete shelf</string>
+    <string name="favorites_delete_shelf_text">Delete \"%1$s\"? Your favorites stay, they just lose this label.</string>
+
+    <!-- Libreria -->
+    <string name="library_search_placeholder">Search your library</string>
+    <string name="library_empty_title">No downloaded manga</string>
+    <string name="library_empty_description">Search for a manga and download chapters to read offline, even without a connection.</string>
+    <string name="library_empty_action">Search manga</string>
+    <string name="library_no_match_title">No manga match</string>
+    <string name="library_clear_search">Clear search</string>
+    <string name="library_stop_downloads">Stop downloads</string>
+    <string name="library_stop_dialog_title">Stop download</string>
+    <string name="library_stop_series_text">Stop downloading %1$s? Chapters already downloaded stay in your library.</string>
+    <string name="library_stop_confirm">Stop</string>
+    <plurals name="library_stop_all_text">
+        <item quantity="one">Stop all current downloads? This affects %1$d queued series.</item>
+        <item quantity="other">Stop all current downloads? This affects %1$d queued series.</item>
+    </plurals>
+    <string name="library_stop_current_text">Stop the current download?</string>
+    <plurals name="library_downloaded_chapters">
+        <item quantity="one">%1$d chapter downloaded</item>
+        <item quantity="other">%1$d chapters downloaded</item>
+    </plurals>
+    <string name="library_download_started">Download started</string>
+    <string name="library_queued">Queued</string>
+    <string name="library_delete_manga_title">Delete manga</string>
+    <string name="library_delete_manga_text">Delete %1$s from your phone\'s storage?</string>
+    <string name="library_info_downloaded">Downloaded chapters: %1$d</string>
+    <string name="library_info_total">Total chapters: %1$d</string>
+    <string name="library_info_progress">Progress: %1$s</string>
+    <string name="library_info_size">Size: %1$s</string>
+    <string name="library_info_path">Path: %1$s</string>
+    <string name="library_info_source">Source: %1$s</string>
+    <plurals name="library_read_count">
+        <item quantity="one">%1$d read</item>
+        <item quantity="other">%1$d read</item>
+    </plurals>
+    <string name="library_progress_completed">Completed · %1$d / %2$d</string>
+    <string name="library_progress_percent">%1$d%% read · %2$d / %3$d</string>
+    <string name="library_reading_in_progress">In progress</string>
+    <string name="library_resume_from_page">Resume from page %1$d of %2$d</string>
+
+    <!-- Dettaglio serie -->
+    <plurals name="detail_available">
+        <item quantity="one">%1$s available</item>
+        <item quantity="other">%1$s available</item>
+    </plurals>
+    <string name="detail_go_top_cd">Go to the top of the list</string>
+    <string name="detail_go_last_read_cd">Go to the last chapter read</string>
+    <string name="detail_go_bottom_cd">Go to the bottom of the list</string>
+    <string name="detail_download_fab">Download…</string>
+    <string name="detail_continue_reading">Continue reading</string>
+    <string name="detail_start_reading">Start reading</string>
+    <string name="detail_resume_position">%1$s · %2$s</string>
+    <string name="detail_cover_chapter">Ch. %1$s</string>
+    <string name="detail_cover_volume">Vol. %1$s</string>
+    <string name="detail_synopsis_cd">Synopsis</string>
+    <string name="detail_source_label">Source</string>
+    <string name="detail_source_loading">Loading…</string>
+    <string name="detail_source_last_chapter">%1$s · latest: %2$s</string>
+    <string name="detail_range_title">Select download range</string>
+    <string name="detail_range_from">From</string>
+    <string name="detail_range_to">To</string>
+    <plurals name="detail_range_selected">
+        <item quantity="one">%1$d chapter selected</item>
+        <item quantity="other">%1$d chapters selected</item>
+    </plurals>
+    <plurals name="detail_range_skipped">
+        <item quantity="one">%1$d already downloaded will be skipped</item>
+        <item quantity="other">%1$d already downloaded will be skipped</item>
+    </plurals>
+    <string name="detail_range_summary_with_skipped">%1$s · %2$s</string>
+    <string name="detail_auto_download_title">Auto download</string>
+    <string name="detail_auto_download_description">Downloads the next chapters on its own while you read.</string>
+    <string name="detail_auto_download_enable">Turn on</string>
+    <string name="detail_download_count">Download %1$d</string>
+    <string name="detail_already_downloaded">Already downloaded</string>
+
+    <!-- Ricerca -->
+    <string name="search_placeholder">Search manga</string>
+    <string name="search_failed_title">Search failed</string>
+    <plurals name="search_results_all">
+        <item quantity="one">%1$d result from all sources</item>
+        <item quantity="other">%1$d results from all sources</item>
+    </plurals>
+    <plurals name="search_results_ita">
+        <item quantity="one">%1$d result from Italian sources</item>
+        <item quantity="other">%1$d results from Italian sources</item>
+    </plurals>
+    <plurals name="search_results_eng">
+        <item quantity="one">%1$d result from English sources</item>
+        <item quantity="other">%1$d results from English sources</item>
+    </plurals>
+    <plurals name="search_source_count">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <string name="search_start_title">Search for a manga</string>
+    <string name="search_start_description">Type a title in the bar above to find manga to read or download.</string>
+    <string name="search_no_results_title">No results</string>
+    <string name="search_no_results_any">No manga found for \"%1$s\" on any source. Try another title.</string>
+    <string name="search_no_results_all">No manga found for \"%1$s\" on any source.</string>
+    <string name="search_no_results_ita">No manga found for \"%1$s\" on Italian sources.</string>
+    <string name="search_no_results_eng">No manga found for \"%1$s\" on English sources.</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_all_sources">Search all sources</string>
+    <string name="search_scope_all">All</string>
+    <string name="search_info_loading">Loading synopsis...</string>
+    <string name="search_info_unavailable">Synopsis not available.</string>
+    <string name="search_locked_title">Search locked</string>
+    <string name="search_locked_description">Parental controls require the PIN to search for new manga.</string>
+    <string name="search_unlock">Unlock</string>
+</resources>

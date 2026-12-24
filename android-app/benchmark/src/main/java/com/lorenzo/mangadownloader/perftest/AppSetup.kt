@@ -19,6 +19,8 @@ object AppSetup {
         val pkg = BenchData.TARGET_PACKAGE
         device.executeShellCommand("pm clear $pkg")
         device.executeShellCommand("pm grant $pkg android.permission.POST_NOTIFICATIONS")
+        // Gli scenari cercano le etichette italiane: su un emulatore in inglese non le troverebbero.
+        device.executeShellCommand("cmd locale set-app-locales $pkg --user 0 --locales it")
         device.executeShellCommand("am start -W -n $pkg/com.lorenzo.mangadownloader.MainActivity")
         val deadline = SystemClock.uptimeMillis() + UI_TIMEOUT_MS
         while (!BenchData.libraryDirExists(device)) {

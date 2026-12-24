@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.sources
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -8,12 +10,19 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Interruttore automatico delle fonti: dopo quanti fallimenti una fonte viene saltata, per
  * quanto, e come torna dentro da sola. Tutto puro, nessuna rete e nessun SharedPreferences.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class SourceHealthTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private val minute = 60_000L
 
@@ -135,10 +144,10 @@ class SourceHealthTest {
         var health: SourceReachability? = recordSourceProbeSuccess(now = 2 * minute)
         repeat(SOURCE_UNREACHABLE_THRESHOLD) { health = recordSourceProbeFailure(health, now = 60 * minute) }
 
-        val label = sourceUnreachableLabel(health, now = 62 * minute)
+        val label = sourceUnreachableLabel(health, now = 62 * minute, resources = resources)
 
         assertEquals("Non raggiungibile: ultima risposta 1 h fa", label)
-        assertNull(sourceUnreachableLabel(recordSourceProbeSuccess(now = 63 * minute), now = 63 * minute))
+        assertNull(sourceUnreachableLabel(recordSourceProbeSuccess(now = 63 * minute), now = 63 * minute, resources = resources))
     }
 
     @Test
@@ -147,8 +156,8 @@ class SourceHealthTest {
         repeat(SOURCE_UNREACHABLE_THRESHOLD) { giu = recordSourceProbeFailure(giu, now = 0L) }
         val ids = MangaSourceCatalog.descriptors.map { it.id }
 
-        val tutteGiu = sourceUnreachableLabels(ids.associateWith { giu!! }, now = minute)
-        val unaSola = sourceUnreachableLabels(mapOf(ids.first() to giu!!), now = minute)
+        val tutteGiu = sourceUnreachableLabels(ids.associateWith { giu!! }, now = minute, resources = resources)
+        val unaSola = sourceUnreachableLabels(mapOf(ids.first() to giu!!), now = minute, resources = resources)
 
         assertTrue(
             "otto siti caduti insieme è il telefono senza rete, non otto siti caduti",
@@ -162,6 +171,6 @@ class SourceHealthTest {
         var health: SourceReachability? = null
         repeat(SOURCE_UNREACHABLE_THRESHOLD) { health = recordSourceProbeFailure(health, now = 0L) }
 
-        assertEquals("Non raggiungibile", sourceUnreachableLabel(health, now = minute))
+        assertEquals("Non raggiungibile", sourceUnreachableLabel(health, now = minute, resources = resources))
     }
 }

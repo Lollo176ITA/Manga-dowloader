@@ -1,0 +1,40 @@
+<resources>
+    <string name="history_empty_title">No reading history yet</string>
+    <string name="history_empty_description">The chapters you read will show up here, day by day.</string>
+    <string name="history_read_streaming">%1$s · read online</string>
+    <string name="history_not_downloaded">%1$s · no longer downloaded</string>
+    <string name="history_reopen_chapter">Reopen the chapter</string>
+
+    <string name="stats_empty_title">No stats yet</string>
+    <string name="stats_empty_description">Read a few chapters to see your stats, trends and records here.</string>
+    <string name="stats_chapters_read">Chapters read</string>
+    <string name="stats_pages_read">Pages read</string>
+    <string name="stats_series_read">Series read</string>
+    <string name="stats_series_in_library">Series in library</string>
+    <plurals name="stats_streak_days">
+        <item quantity="one">Day streak</item>
+        <item quantity="other">Day streak</item>
+    </plurals>
+    <string name="stats_this_week">This week</string>
+    <string name="stats_last_7_days">Last 7 days</string>
+    <string name="stats_this_month">This month</string>
+    <string name="stats_records">Personal records</string>
+    <string name="stats_best_day">Best day</string>
+    <string name="stats_longest_streak">Longest streak</string>
+    <plurals name="stats_day_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stats_most_pages_in_a_day">Most pages in a day</string>
+    <string name="stats_top_series">Most read series</string>
+    <string name="stats_open_series">Open the series</string>
+
+    <string name="updates_off_title">Checks are off</string>
+    <string name="updates_off_description">To know when a new chapter of your favorites comes out, turn on favorites notifications.</string>
+    <string name="updates_turn_on">Turn on</string>
+    <string name="updates_empty_title">No updates</string>
+    <string name="updates_empty_description">New chapters of your favorites will show up here.</string>
+    <string name="updates_go_to_favorites">Go to favorites</string>
+    <string name="updates_new_chapter">New: %1$s</string>
+    <string name="updates_unread">Unread</string>
+</resources>

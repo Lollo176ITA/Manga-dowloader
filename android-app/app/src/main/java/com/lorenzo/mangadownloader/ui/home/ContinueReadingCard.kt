@@ -13,9 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.domain.reading.ContinueReadingItem
 
@@ -45,7 +47,7 @@ fun ContinueReadingCard(
         ) {
             Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
             Text(
-                text = "Riprendi · ${item.series.title}",
+                text = stringResource(R.string.home_resume_title, item.series.title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

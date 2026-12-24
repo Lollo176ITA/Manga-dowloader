@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.model
 
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.ReaderPagePosition
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCacheKey
@@ -15,10 +17,10 @@ import java.io.File
  * - [PAGED]: una pagina per volta, si sfoglia da sinistra a destra (occidentale).
  * - [PAGED_RTL]: come [PAGED] ma da destra a sinistra, il senso di lettura dei manga.
  */
-enum class ReadingMode(val menuLabel: String, val shortLabel: String) {
-    VERTICAL("Scroll verticale", "Verticale"),
-    PAGED("A pagine", "Pagine"),
-    PAGED_RTL("A pagine (da destra)", "Manga");
+enum class ReadingMode(@param:StringRes val shortLabelRes: Int) {
+    VERTICAL(R.string.enum_reading_mode_vertical),
+    PAGED(R.string.enum_reading_mode_paged),
+    PAGED_RTL(R.string.enum_reading_mode_paged_rtl);
 
     /** Vero per entrambe le modalità a pagine (occidentale e manga). */
     val isPaged: Boolean get() = this == PAGED || this == PAGED_RTL
@@ -91,8 +93,12 @@ sealed class ReaderPage {
     ) : ReaderPage() {
         // Le due metà della stessa pagina sono due voci distinte del pager e della lista:
         // senza il suffisso condividerebbero la chiave, che deve essere unica.
+        // Una pagina streaming finita in cache resta la stessa pagina: con la chiave del file il
+        // reader la ricreava, e tutto lo schermo tornava alle rotelle a capitolo aperto. I
+        // frammenti di una striscia condividono l'URL, quindi per loro vale il file.
         override val stableKey: String =
-            file.absolutePath + (half?.let { "#${it.name}" } ?: "")
+            (remote?.url?.takeIf { remoteSegmentIndex == null } ?: file.absolutePath) +
+                (half?.let { "#${it.name}" } ?: "")
 
         /** Vero se il file locale non è utilizzabile (sparito o vuoto). */
         val isFileBroken: Boolean get() = !file.isFile || file.length() == 0L

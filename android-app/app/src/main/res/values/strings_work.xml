@@ -1,0 +1,91 @@
+<resources>
+    <string name="download_channel_name">Manga downloads</string>
+    <string name="download_error_missing_url">Missing start URL</string>
+    <string name="download_queued">Queued</string>
+    <string name="download_queued_notification">Download queued</string>
+    <string name="download_preparing">Preparing download</string>
+    <string name="download_found_single">Found %1$s: %2$s</string>
+    <string name="download_found_range">Found %1$s, from %2$s to %3$s</string>
+    <string name="download_chapter_downloading">Downloading %1$s</string>
+    <string name="download_chapter_images">%1$s: preparing images %2$d/%3$d</string>
+    <string name="download_chapter_page">%1$s: page %2$d/%3$d</string>
+    <string name="download_chapter_done">%1$s done</string>
+    <string name="download_chapter_skipped">%1$s already downloaded</string>
+    <string name="download_complete">Download complete: %1$s</string>
+    <string name="download_complete_tap">Download complete: %1$s — tap to read</string>
+    <string name="download_done">Completed</string>
+    <string name="download_stopped">Stopped</string>
+    <string name="download_unknown_error">unknown error</string>
+    <string name="download_failed_reason">Download failed: %1$s</string>
+    <string name="download_failed_series_reason">Couldn\'t download %1$s: %2$s</string>
+    <plurals name="download_partial_failure">
+        <item quantity="one">%1$s of %2$d not downloaded: %3$s</item>
+        <item quantity="other">%1$s of %2$d not downloaded: %3$s</item>
+    </plurals>
+    <string name="notify_channel_new_chapters_name">New chapters from favorites</string>
+    <string name="notify_channel_new_chapters_description">Alerts when a manga you follow gets a new chapter.</string>
+    <string name="notify_new_chapter">New chapter available: %1$s</string>
+    <plurals name="notify_new_chapters_summary">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
+    <string name="message_adult_filter_enabled">Adult filter on. Some saved series may stay visible if they aren\'t on AniList</string>
+    <string name="message_all_chapters_read">You\'ve read every chapter of %1$s</string>
+    <string name="message_backup_exported">Backup exported</string>
+    <string name="message_backup_export_failed">Couldn\'t export the backup</string>
+    <string name="message_backup_invalid">Invalid backup file</string>
+    <plurals name="message_backup_merged">
+        <item quantity="one">Backup merged: %1$d new favorite</item>
+        <item quantity="other">Backup merged: %1$d new favorites</item>
+    </plurals>
+    <plurals name="message_backup_restored">
+        <item quantity="one">Backup restored: %1$d favorite</item>
+        <item quantity="other">Backup restored: %1$d favorites</item>
+    </plurals>
+    <string name="message_manga_load_failed">Couldn\'t load the manga</string>
+    <string name="message_source_fallback">%1$s isn\'t responding: opened from %2$s</string>
+    <string name="message_description_load_failed">Couldn\'t load the synopsis</string>
+    <string name="message_search_failed">Search failed</string>
+    <string name="message_discover_load_failed">Couldn\'t load Discover</string>
+    <string name="message_recommendations_load_failed">Couldn\'t load recommendations</string>
+    <string name="message_genre_load_failed">Loading failed</string>
+    <string name="message_anilist_unsolicited">Ignored an AniList sign-in the app didn\'t request</string>
+    <string name="message_anilist_cancelled">AniList sign-in canceled or failed</string>
+    <string name="message_anilist_connected">AniList connected as %1$s</string>
+    <string name="message_anilist_rejected">AniList denied access: try connecting again</string>
+    <string name="message_anilist_connect_failed">Couldn\'t connect AniList</string>
+    <string name="message_anilist_not_connected">AniList account not connected: reconnect it from Settings</string>
+    <string name="message_anilist_search_failed">AniList search failed</string>
+    <string name="message_anilist_link_failed">Linking failed</string>
+    <string name="message_anilist_save_failed">Couldn\'t save to AniList</string>
+    <string name="message_anilist_session_expired_reconnect">AniList session expired: reconnect your account from Settings</string>
+    <string name="message_anilist_session_expired">AniList session expired</string>
+    <string name="message_anilist_rate_limited">AniList is limiting requests, try again shortly</string>
+    <string name="parental_title">Parental controls</string>
+    <string name="parental_pin_length">The PIN must be 6 digits</string>
+    <string name="parental_pin_confirm">Confirm the 6-digit PIN</string>
+    <string name="parental_pin_mismatch">The two PINs don\'t match</string>
+    <string name="parental_pin_enter">Enter a 6-digit PIN</string>
+    <string name="parental_reconfigure">Set up parental controls again</string>
+    <string name="parental_too_many_attempts">Too many attempts. Try again in %1$s</string>
+    <string name="parental_wrong_pin">Wrong PIN</string>
+    <string name="parental_wrong_pin_retry">Wrong PIN. Try again in %1$s</string>
+    <plurals name="parental_lockout_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="parental_lockout_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="parental_auth_open_search">Authenticate to open Search</string>
+    <string name="parental_auth_change_pin">Authenticate to change the PIN</string>
+    <string name="parental_auth_disable">Authenticate to turn off parental controls</string>
+    <string name="parental_auth_biometric">Authenticate to update biometrics</string>
+    <string name="parental_auth_filtered_search">Authenticate to allow filtered search</string>
+    <string name="update_check_failed">Couldn\'t check for updates</string>
+    <string name="update_enable_installs">Allow installs from this app, then try again</string>
+    <string name="update_install_failed">Couldn\'t install the update</string>
+    <string name="update_error_no_installer">No app available to install the APK</string>
+    <string name="update_error_signature">Update rejected: the APK signature doesn\'t match the installed app\'s.</string>
+</resources>

@@ -21,9 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.showAutoDismissSnackbar
 import com.lorenzo.mangadownloader.ui.components.NotificationPermissionRationaleDialog
 import kotlinx.coroutines.launch
@@ -51,6 +53,7 @@ internal fun rememberNotificationPermissions(
     onFavoriteNotificationsGranted: () -> Unit,
 ): NotificationPermissions {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
 
     // Il permesso è revocabile dalle impostazioni di sistema: va ricontrollato a ogni ritorno
     // in foreground, altrimenti l'avviso sotto "Notifiche preferiti" mentirebbe.
@@ -73,11 +76,13 @@ internal fun rememberNotificationPermissions(
         } else {
             scope.launch {
                 val result = snackbarHostState.showAutoDismissSnackbar(
-                    message = "Le notifiche sono bloccate per l'app",
-                    actionLabel = "Impostazioni",
+                    message = resources.getString(R.string.app_notifications_blocked),
+                    actionLabel = resources.getString(R.string.common_settings),
                 )
                 if (result == SnackbarResult.ActionPerformed && !openNotificationSettings(appContext)) {
-                    snackbarHostState.showSnackbar("Impossibile aprire le impostazioni di sistema")
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.app_system_settings_failed),
+                    )
                 }
             }
         }
@@ -93,7 +98,7 @@ internal fun rememberNotificationPermissions(
         if (!isGranted) {
             scope.launch {
                 snackbarHostState.showSnackbar(
-                    "Senza notifiche i download lunghi possono essere interrotti dal sistema",
+                    resources.getString(R.string.app_notifications_needed),
                 )
             }
         }

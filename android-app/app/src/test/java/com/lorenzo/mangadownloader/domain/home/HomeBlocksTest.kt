@@ -1,9 +1,18 @@
 package com.lorenzo.mangadownloader.domain.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HomeBlocksTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun reconcile_emptyStored_returnsDefaultOrder() {
@@ -75,9 +84,9 @@ class HomeBlocksTest {
 
     @Test
     fun greeting_variesByHour() {
-        assertEquals("Buongiorno", homeGreeting(9))
-        assertEquals("Buon pomeriggio", homeGreeting(15))
-        assertEquals("Buonasera", homeGreeting(21))
-        assertEquals("Buonasera", homeGreeting(3))
+        assertEquals("Buongiorno", resources.getString(homeGreeting(9)))
+        assertEquals("Buon pomeriggio", resources.getString(homeGreeting(15)))
+        assertEquals("Buonasera", resources.getString(homeGreeting(21)))
+        assertEquals("Buonasera", resources.getString(homeGreeting(3)))
     }
 }

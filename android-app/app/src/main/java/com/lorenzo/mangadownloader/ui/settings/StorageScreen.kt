@@ -48,10 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
 import com.lorenzo.mangadownloader.ui.components.CoverImage
 import com.lorenzo.mangadownloader.ui.components.DeleteReadChaptersDialog
@@ -117,8 +122,8 @@ fun StorageScreen(
             storageItems.isNullOrEmpty() -> {
                 EmptyState(
                     icon = Icons.Default.Storage,
-                    title = "Nessun manga in memoria",
-                    description = "Quando scarichi dei manga, qui vedrai quanto spazio occupano e potrai liberarlo.",
+                    title = stringResource(R.string.settings_storage_empty_title),
+                    description = stringResource(R.string.settings_storage_empty_desc),
                 )
             }
             else -> {
@@ -164,11 +169,17 @@ fun StorageScreen(
 
                 if (pendingFreeAll) {
                     ConfirmationDialog(
-                        title = "Liberare ${formatBytes(freeable.bytes)}?",
-                        text = "Eliminerai ${readChaptersLabel(freeable.chapters)} da " +
-                            "${mangaLabel(freeable.series)}. Restano segnati come letti e potrai " +
-                            "riscaricarli; quelli non ancora letti non vengono toccati.",
-                        confirmLabel = "Elimina",
+                        title = stringResource(R.string.settings_storage_free_title, formatBytes(freeable.bytes, LocalResources.current)),
+                        text = stringResource(
+                            R.string.settings_storage_free_text,
+                            pluralStringResource(
+                                R.plurals.settings_storage_read_chapters,
+                                freeable.chapters,
+                                freeable.chapters,
+                            ),
+                            stringResource(R.string.settings_manga_count, freeable.series),
+                        ),
+                        confirmLabel = stringResource(R.string.common_delete),
                         onDismiss = { pendingFreeAll = false },
                         onConfirm = {
                             pendingFreeAll = false
@@ -182,9 +193,9 @@ fun StorageScreen(
 
     pendingDeletion?.let { series ->
         ConfirmationDialog(
-            title = "Elimina manga",
-            text = "Vuoi eliminare ${series.title} dalla memoria del telefono? I capitoli scaricati verranno rimossi.",
-            confirmLabel = "Elimina",
+            title = stringResource(R.string.settings_storage_delete_manga),
+            text = stringResource(R.string.settings_storage_delete_manga_text, series.title),
+            confirmLabel = stringResource(R.string.common_delete),
             onDismiss = { pendingDeletion = null },
             onConfirm = {
                 pendingDeletion = null
@@ -223,13 +234,6 @@ private data class ReadChaptersSummary(val bytes: Long, val chapters: Int, val s
     }
 }
 
-private fun chaptersLabel(count: Int) = if (count == 1) "1 capitolo" else "$count capitoli"
-
-private fun readChaptersLabel(count: Int) =
-    if (count == 1) "1 capitolo già letto" else "$count capitoli già letti"
-
-private fun mangaLabel(count: Int) = if (count == 1) "1 manga" else "$count manga"
-
 @Composable
 private fun StorageHeader(
     totalBytes: Long,
@@ -246,18 +250,18 @@ private fun StorageHeader(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Spazio occupato",
+                text = stringResource(R.string.settings_storage_used),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = formatBytes(totalBytes),
+                text = formatBytes(totalBytes, LocalResources.current),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = mangaLabel(seriesCount),
+                text = stringResource(R.string.settings_manga_count, seriesCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -271,24 +275,28 @@ private fun StorageHeader(
                 Column(modifier = Modifier.weight(1f)) {
                     if (freeable.chapters > 0) {
                         Text(
-                            text = "${formatBytes(freeable.bytes)} di capitoli già letti",
+                            text = stringResource(R.string.settings_storage_freeable, formatBytes(freeable.bytes, LocalResources.current)),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "${chaptersLabel(freeable.chapters)} in ${mangaLabel(freeable.series)}",
+                            text = stringResource(
+                                R.string.settings_storage_freeable_detail,
+                                chapterCountLabel(freeable.chapters, LocalResources.current),
+                                stringResource(R.string.settings_manga_count, freeable.series),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         Text(
-                            text = "Nessun capitolo letto da liberare",
+                            text = stringResource(R.string.settings_storage_nothing_to_free),
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 FilledTonalButton(onClick = onFreeAll, enabled = freeable.chapters > 0) {
-                    Text("Libera")
+                    Text(stringResource(R.string.settings_storage_free))
                 }
             }
         }
@@ -332,9 +340,9 @@ private fun StorageSortChips(
     modifier: Modifier = Modifier,
 ) {
     val options = listOf(
-        StorageSortOrder.SIZE_DESC to "Più grandi",
-        StorageSortOrder.SIZE_ASC to "Più piccoli",
-        StorageSortOrder.NAME to "Nome",
+        StorageSortOrder.SIZE_DESC to stringResource(R.string.settings_storage_sort_largest),
+        StorageSortOrder.SIZE_ASC to stringResource(R.string.settings_storage_sort_smallest),
+        StorageSortOrder.NAME to stringResource(R.string.settings_storage_sort_name),
     )
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (order, label) ->
@@ -399,11 +407,11 @@ private fun StorageSeriesRow(
                 )
             }
         },
-        supportingContent = { Text("$readDownloaded/${series.chapters.size} letti") },
+        supportingContent = { Text(stringResource(R.string.settings_storage_read_progress, readDownloaded, series.chapters.size)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = formatBytes(info.sizeBytes),
+                    text = formatBytes(info.sizeBytes, LocalResources.current),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -432,7 +440,7 @@ private fun StorageRowActionsMenu(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = "Azioni $seriesTitle",
+                contentDescription = stringResource(R.string.settings_storage_actions, seriesTitle),
             )
         }
         DropdownMenu(
@@ -441,7 +449,7 @@ private fun StorageRowActionsMenu(
         ) {
             if (hasReadChapters) {
                 DropdownMenuItem(
-                    text = { Text("Elimina capitoli letti") },
+                    text = { Text(stringResource(R.string.settings_storage_delete_read)) },
                     leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
                     onClick = {
                         expanded = false
@@ -450,7 +458,7 @@ private fun StorageRowActionsMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Elimina manga") },
+                text = { Text(stringResource(R.string.settings_storage_delete_manga)) },
                 leadingIcon = {
                     Icon(
                         Icons.Default.DeleteOutline,

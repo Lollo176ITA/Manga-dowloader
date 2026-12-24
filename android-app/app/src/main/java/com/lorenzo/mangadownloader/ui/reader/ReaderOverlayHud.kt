@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,32 +71,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.DEFAULT_READER_PAGE_SPACING_DP
 import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.model.ReadingMode
+import com.lorenzo.mangadownloader.ui.components.FittingLabelPadding
+import com.lorenzo.mangadownloader.ui.components.FittingLabels
 import com.lorenzo.mangadownloader.ui.theme.AnimationLevel
 import com.lorenzo.mangadownloader.ui.theme.LocalAnimationLevel
 import kotlin.math.roundToInt
 
 private val ReaderSpacingOptions = listOf(
-    0 to "Zero",
-    4 to "Poco",
-    DEFAULT_READER_PAGE_SPACING_DP to "Medio",
-    16 to "Tanto",
+    0 to R.string.reader_spacing_zero,
+    4 to R.string.reader_spacing_small,
+    DEFAULT_READER_PAGE_SPACING_DP to R.string.reader_spacing_medium,
+    16 to R.string.reader_spacing_large,
 )
+
+/** Icona dei pulsanti del pannello più il distacco dal testo. */
+private val PanelIconSpace = 21.dp
+private val PanelPillGap = 8.dp
+private val PanelTogglePadding = PaddingValues(horizontal = FittingLabelPadding, vertical = 10.dp)
 
 private data class ReadingModeOption(
     val mode: ReadingMode,
-    val label: String,
     val icon: ImageVector,
 )
 
@@ -154,7 +165,7 @@ internal fun ReaderTopFloatingBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Indietro",
+                        contentDescription = stringResource(R.string.common_back),
                     )
                 }
 
@@ -180,7 +191,7 @@ internal fun ReaderTopFloatingBar(
                             )
                         }
                         Text(
-                            text = chapterTitle.ifBlank { "Lettore" },
+                            text = chapterTitle.ifBlank { stringResource(R.string.reader_title_fallback) },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -200,7 +211,7 @@ internal fun ReaderTopFloatingBar(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = "Salva il capitolo in libreria",
+                            contentDescription = stringResource(R.string.reader_save_chapter),
                         )
                     }
                 }
@@ -397,7 +408,7 @@ private fun ReaderExpressiveBottomDock(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Capitolo precedente",
+                    contentDescription = stringResource(R.string.reader_previous_chapter),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -422,6 +433,7 @@ private fun ReaderExpressiveBottomDock(
                 } else {
                     LayoutDirection.Ltr
                 }
+                val scrubberDescription = stringResource(R.string.reader_page_scrubber)
                 CompositionLocalProvider(LocalLayoutDirection provides scrubberDirection) {
                     Slider(
                         state = scrubberState,
@@ -444,7 +456,7 @@ private fun ReaderExpressiveBottomDock(
                         modifier = Modifier
                             .weight(1f)
                             .semantics {
-                                contentDescription = "Scorrimento rapido pagine"
+                                contentDescription = scrubberDescription
                             },
                     )
                 }
@@ -460,7 +472,7 @@ private fun ReaderExpressiveBottomDock(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = "Capitolo successivo",
+                    contentDescription = stringResource(R.string.reader_next_chapter),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -480,9 +492,9 @@ private fun ReaderExpressiveBottomDock(
                 Icon(
                     imageVector = if (settingsExpanded) Icons.Rounded.Close else Icons.Rounded.Tune,
                     contentDescription = if (settingsExpanded) {
-                        "Chiudi impostazioni lettore"
+                        stringResource(R.string.reader_close_settings)
                     } else {
-                        "Impostazioni lettore"
+                        stringResource(R.string.reader_settings)
                     },
                 )
             }
@@ -492,7 +504,7 @@ private fun ReaderExpressiveBottomDock(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun IntegratedReaderSettingsPanel(
+internal fun IntegratedReaderSettingsPanel(
     readingMode: ReadingMode,
     spreadPageMode: SpreadPageMode,
     readerBrightnessEnabled: Boolean,
@@ -529,83 +541,103 @@ private fun IntegratedReaderSettingsPanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "Impostazioni lettore",
+                text = stringResource(R.string.reader_settings),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PanelSectionTitle("Modalità di lettura", seriesOnly = true)
+                PanelSectionTitle(stringResource(R.string.reader_reading_mode), seriesOnly = true)
                 val modeOptions = listOf(
-                    ReadingModeOption(ReadingMode.VERTICAL, "Verticale", Icons.Rounded.SwapVert),
-                    ReadingModeOption(ReadingMode.PAGED, "Pagine", Icons.Rounded.ViewAgenda),
-                    ReadingModeOption(ReadingMode.PAGED_RTL, "Manga", Icons.Rounded.ViewCarousel),
+                    ReadingModeOption(ReadingMode.VERTICAL, Icons.Rounded.SwapVert),
+                    ReadingModeOption(ReadingMode.PAGED, Icons.Rounded.ViewAgenda),
+                    ReadingModeOption(ReadingMode.PAGED_RTL, Icons.Rounded.ViewCarousel),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    modeOptions.forEachIndexed { index, option ->
-                        val isSelected = option.mode == readingMode
-                        ToggleButton(
-                            checked = isSelected,
-                            onCheckedChange = { if (!isSelected) onSelectReadingMode(option.mode) },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                modeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            colors = panelToggleColors(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = option.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = option.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                            )
+                FittingLabels(
+                    labels = modeOptions.map { stringResource(it.mode.shortLabelRes) },
+                    style = MaterialTheme.typography.labelMedium,
+                    iconSpace = PanelIconSpace,
+                    gap = ButtonGroupDefaults.ConnectedSpaceBetween,
+                ) { showIcons, labelStyle ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        modeOptions.forEachIndexed { index, option ->
+                            val isSelected = option.mode == readingMode
+                            ToggleButton(
+                                checked = isSelected,
+                                onCheckedChange = { if (!isSelected) onSelectReadingMode(option.mode) },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    modeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = panelToggleColors(),
+                                contentPadding = PanelTogglePadding,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                if (showIcons) {
+                                    Icon(
+                                        imageVector = option.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                }
+                                Text(
+                                    text = stringResource(option.mode.shortLabelRes),
+                                    style = labelStyle,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PanelSectionTitle("Pagine doppie", seriesOnly = true)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    SpreadPageMode.entries.forEachIndexed { index, mode ->
-                        val isSelected = mode == spreadPageMode
-                        ToggleButton(
-                            checked = isSelected,
-                            onCheckedChange = { if (!isSelected) onSelectSpreadPageMode(mode) },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                SpreadPageMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            colors = panelToggleColors(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
+                PanelSectionTitle(stringResource(R.string.reader_double_pages), seriesOnly = true)
+                FittingLabels(
+                    labels = SpreadPageMode.entries.map { stringResource(it.shortLabelRes) },
+                    style = MaterialTheme.typography.labelMedium,
+                    iconSpace = PanelIconSpace,
+                    gap = ButtonGroupDefaults.ConnectedSpaceBetween,
+                ) { showIcons, labelStyle ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        SpreadPageMode.entries.forEachIndexed { index, mode ->
+                            val isSelected = mode == spreadPageMode
+                            ToggleButton(
+                                checked = isSelected,
+                                onCheckedChange = { if (!isSelected) onSelectSpreadPageMode(mode) },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    SpreadPageMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = panelToggleColors(),
+                                contentPadding = PanelTogglePadding,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                if (isSelected && showIcons) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
+                                Text(
+                                    text = stringResource(mode.shortLabelRes),
+                                    style = labelStyle,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
                             }
-                            Text(
-                                text = mode.shortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                            )
                         }
                     }
                 }
@@ -630,10 +662,10 @@ private fun IntegratedReaderSettingsPanel(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
                         )
-                        PanelSectionTitle("Luminosità lettore")
+                        PanelSectionTitle(stringResource(R.string.reader_brightness))
                     }
                     Text(
-                        text = if (brightnessPercent == 100) "100% (Off)" else "$brightnessPercent%",
+                        text = if (brightnessPercent == 100) stringResource(R.string.reader_brightness_off) else "$brightnessPercent%",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -664,29 +696,38 @@ private fun IntegratedReaderSettingsPanel(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PanelSectionTitle("Spazio tra le pagine")
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    ReaderSpacingOptions.forEachIndexed { index, (dpValue, label) ->
-                        val isSelected = dpValue == readerPageSpacingDp
-                        ToggleButton(
-                            checked = isSelected,
-                            onCheckedChange = { if (!isSelected) onSelectReaderPageSpacing(dpValue) },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                ReaderSpacingOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            colors = panelToggleColors(),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                            )
+                PanelSectionTitle(stringResource(R.string.reader_page_spacing))
+                FittingLabels(
+                    labels = ReaderSpacingOptions.map { (_, labelRes) -> stringResource(labelRes) },
+                    style = MaterialTheme.typography.labelMedium,
+                    iconSpace = 0.dp,
+                    gap = ButtonGroupDefaults.ConnectedSpaceBetween,
+                ) { _, labelStyle ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        ReaderSpacingOptions.forEachIndexed { index, (dpValue, labelRes) ->
+                            val isSelected = dpValue == readerPageSpacingDp
+                            ToggleButton(
+                                checked = isSelected,
+                                onCheckedChange = { if (!isSelected) onSelectReaderPageSpacing(dpValue) },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    ReaderSpacingOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                colors = panelToggleColors(),
+                                contentPadding = PanelTogglePadding,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = labelStyle,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -694,31 +735,45 @@ private fun IntegratedReaderSettingsPanel(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QuickSettingPill(
-                    label = "Doppio tap",
-                    icon = Icons.Rounded.ZoomIn,
-                    isSelected = doubleTapZoomEnabled,
-                    onClick = { onToggleDoubleTapZoom(!doubleTapZoomEnabled) },
-                    modifier = Modifier.weight(1f),
-                )
-                QuickSettingPill(
-                    label = "Schermo on",
-                    icon = Icons.Rounded.ScreenLockPortrait,
-                    isSelected = keepScreenOnEnabled,
-                    onClick = { onToggleKeepScreenOn(!keepScreenOnEnabled) },
-                    modifier = Modifier.weight(1f),
-                )
-                QuickSettingPill(
-                    label = "Rotazione",
-                    icon = Icons.Rounded.ScreenRotation,
-                    isSelected = allowLandscapeRotation,
-                    onClick = { onToggleAllowLandscapeRotation(!allowLandscapeRotation) },
-                    modifier = Modifier.weight(1f),
-                )
+            FittingLabels(
+                labels = listOf(
+                    stringResource(R.string.reader_double_tap),
+                    stringResource(R.string.reader_screen_on),
+                    stringResource(R.string.reader_rotation),
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                iconSpace = PanelIconSpace,
+                gap = PanelPillGap,
+            ) { showIcons, labelStyle ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(PanelPillGap),
+                ) {
+                    QuickSettingPill(
+                        label = stringResource(R.string.reader_double_tap),
+                        labelStyle = labelStyle,
+                        icon = Icons.Rounded.ZoomIn.takeIf { showIcons },
+                        isSelected = doubleTapZoomEnabled,
+                        onClick = { onToggleDoubleTapZoom(!doubleTapZoomEnabled) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickSettingPill(
+                        label = stringResource(R.string.reader_screen_on),
+                        labelStyle = labelStyle,
+                        icon = Icons.Rounded.ScreenLockPortrait.takeIf { showIcons },
+                        isSelected = keepScreenOnEnabled,
+                        onClick = { onToggleKeepScreenOn(!keepScreenOnEnabled) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickSettingPill(
+                        label = stringResource(R.string.reader_rotation),
+                        labelStyle = labelStyle,
+                        icon = Icons.Rounded.ScreenRotation.takeIf { showIcons },
+                        isSelected = allowLandscapeRotation,
+                        onClick = { onToggleAllowLandscapeRotation(!allowLandscapeRotation) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -730,8 +785,9 @@ private fun IntegratedReaderSettingsPanel(
  */
 @Composable
 private fun PanelSectionTitle(text: String, seriesOnly: Boolean = false) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    // Coi caratteri grandi l'etichetta va a capo intera, invece di spezzarsi accanto al titolo.
+    FlowRow(
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -745,7 +801,7 @@ private fun PanelSectionTitle(text: String, seriesOnly: Boolean = false) {
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Text(
-                    text = "Solo questa serie",
+                    text = stringResource(R.string.reader_series_only),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -768,7 +824,8 @@ private fun panelToggleColors() = ToggleButtonDefaults.colors(
 @Composable
 private fun QuickSettingPill(
     label: String,
-    icon: ImageVector,
+    labelStyle: TextStyle,
+    icon: ImageVector?,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -790,31 +847,33 @@ private fun QuickSettingPill(
         modifier = modifier.semantics { role = Role.Switch },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = FittingLabelPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(5.dp))
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+            }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = labelStyle,
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
     }
@@ -861,6 +920,7 @@ internal fun ReaderResumePill(
         } else {
             MaterialTheme.colorScheme.onPrimaryContainer
         }
+        val description = stringResource(R.string.reader_back_to_page, targetPageNumber)
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(20.dp),
@@ -877,7 +937,7 @@ internal fun ReaderResumePill(
                 .navigationBarsPadding()
                 .padding(end = 16.dp, bottom = bottomPadding)
                 .semantics {
-                    contentDescription = "Torna a pagina $targetPageNumber"
+                    contentDescription = description
                 },
         ) {
             Row(
@@ -893,7 +953,7 @@ internal fun ReaderResumePill(
                         .graphicsLayer { scaleX = if (mirrorIcon) -1f else 1f },
                 )
                 Text(
-                    text = "Pag. $targetPageNumber",
+                    text = stringResource(R.string.reader_page_short, targetPageNumber),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }

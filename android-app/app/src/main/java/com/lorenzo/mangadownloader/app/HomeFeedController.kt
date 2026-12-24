@@ -1,5 +1,8 @@
 package com.lorenzo.mangadownloader.app
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.anilist.AniListClient
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
 import com.lorenzo.mangadownloader.data.anilist.AniListSort
@@ -34,6 +37,7 @@ import kotlinx.coroutines.withContext
 class HomeFeedController(
     private val state: MutableStateFlow<MangaUiState>,
     private val scope: CoroutineScope,
+    private val context: Context,
     private val aniListClient: AniListClient,
     private val homeFeedCacheStore: HomeFeedCacheStore,
 ) {
@@ -43,6 +47,11 @@ class HomeFeedController(
 
     private inline fun updateState(transform: MangaUiState.() -> MangaUiState) {
         state.update(transform)
+    }
+
+    private fun errorText(exc: Exception, @StringRes fallback: Int): String {
+        val resources = context.resources
+        return userFacingErrorMessage(resources, exc, resources.getString(fallback), sourceName = "AniList")
     }
 
     /**
@@ -98,7 +107,7 @@ class HomeFeedController(
                     copy(
                         discovery = discovery.copy(
                             isLoadingSections = false,
-                            sectionsError = exc.message ?: "Errore caricamento Scopri",
+                            sectionsError = errorText(exc, R.string.message_discover_load_failed),
                         ),
                     )
                 }
@@ -200,7 +209,7 @@ class HomeFeedController(
                     copy(
                         recommendations = recommendations.copy(
                             isLoading = false,
-                            error = exc.message ?: "Errore caricamento consigli",
+                            error = errorText(exc, R.string.message_recommendations_load_failed),
                         ),
                     )
                 }
@@ -296,7 +305,7 @@ class HomeFeedController(
                     copy(
                         discovery = discovery.copy(
                             isLoadingGenre = false,
-                            genreError = exc.message ?: "Errore di caricamento",
+                            genreError = errorText(exc, R.string.message_genre_load_failed),
                         ),
                     )
                 }

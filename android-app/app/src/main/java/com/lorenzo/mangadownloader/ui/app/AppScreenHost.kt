@@ -6,6 +6,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalResources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.Screen
@@ -18,6 +20,7 @@ import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.report.FeedbackReporter
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.LibraryMatching
+import com.lorenzo.mangadownloader.domain.series.detailResume
 import com.lorenzo.mangadownloader.ui.detail.DetailScreen
 import com.lorenzo.mangadownloader.ui.history.HistoryScreen
 import com.lorenzo.mangadownloader.ui.history.StatsScreen
@@ -57,6 +60,7 @@ internal fun AppScreenHost(
     goToSearchTab: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val selectedManga = state.selected
     val selectedSeries = state.selectedDownloadedSeries
 
@@ -104,7 +108,9 @@ internal fun AppScreenHost(
                         streaming.chapter,
                     )
                     scope.launch {
-                        snackbarHostState.showSnackbar("Capitolo aggiunto ai download")
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.app_chapter_added_to_downloads),
+                        )
                     }
                     Unit
                 }
@@ -216,13 +222,13 @@ internal fun AppScreenHost(
                     scope.launch {
                         if (ok) {
                             viewModel.closeFeedback()
-                            snackbarHostState.showSnackbar("Segnalazione inviata. Grazie!")
+                            snackbarHostState.showSnackbar(resources.getString(R.string.report_sent))
                         } else {
                             snackbarHostState.showSnackbar(
                                 if (!FeedbackReporter.isConfigured()) {
-                                    "Segnalazioni non configurate in questa build"
+                                    resources.getString(R.string.report_not_configured_short)
                                 } else {
-                                    "Invio non riuscito. Controlla la connessione e riprova."
+                                    resources.getString(R.string.report_send_failed)
                                 },
                             )
                         }
@@ -295,6 +301,14 @@ private fun DetailRoute(
         state.selectedMangaReadChapterIds +
             LibraryMatching.downloadedReadChapterIds(details, state.library, linkBindings)
     }
+    val resume = remember(details, readChapterIds, state.readingMemory, state.library, linkBindings) {
+        detailResume(
+            details = details,
+            readChapterIds = readChapterIds,
+            memory = state.readingMemory,
+            downloaded = LibraryMatching.matchingDownloadedSeries(details, state.library, linkBindings),
+        )
+    }
     val aniListTracking = remember(details, state.aniList.trackings, state.selectedSeriesKey) {
         state.selectedSeriesKey?.let { state.aniList.trackings[it] }
     }
@@ -315,6 +329,8 @@ private fun DetailRoute(
         onOpenAniListTracker = viewModel::openAniListTracker,
         onStart = onStartDownload,
         onReadChapter = viewModel::openChapterFromDetail,
+        resume = resume,
+        onSetChaptersRead = viewModel::setDetailChaptersRead,
         onEnableAutoDownload = { viewModel.setAutoDownloadEnabled(true) },
     )
 }

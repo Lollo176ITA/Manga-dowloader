@@ -15,11 +15,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.store.FavoriteUpdateEvent
 import com.lorenzo.mangadownloader.data.store.groupEventsByDay
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.MangaRowCard
 import com.lorenzo.mangadownloader.ui.components.UnseenDot
@@ -48,10 +52,9 @@ fun UpdatesScreen(
         if (events.isEmpty() && !checkEnabled) {
             EmptyState(
                 icon = Icons.Outlined.NotificationsOff,
-                title = "Controllo spento",
-                description = "Per sapere quando esce un nuovo capitolo dei preferiti, " +
-                    "attiva le notifiche dei preferiti.",
-                actionLabel = "Attiva",
+                title = stringResource(R.string.updates_off_title),
+                description = stringResource(R.string.updates_off_description),
+                actionLabel = stringResource(R.string.updates_turn_on),
                 onAction = onEnableCheck,
             )
             return@Column
@@ -59,14 +62,15 @@ fun UpdatesScreen(
         if (events.isEmpty()) {
             EmptyState(
                 icon = Icons.Outlined.NotificationsNone,
-                title = "Nessun aggiornamento",
-                description = "Quando esce un nuovo capitolo di un preferito comparirà qui.",
-                actionLabel = "Vai ai preferiti",
+                title = stringResource(R.string.updates_empty_title),
+                description = stringResource(R.string.updates_empty_description),
+                actionLabel = stringResource(R.string.updates_go_to_favorites),
                 onAction = onOpenFavorites,
             )
             return@Column
         }
-        val days = remember(events) { groupEventsByDay(events) }
+        val resources = LocalResources.current
+        val days = remember(events, resources) { groupEventsByDay(events, resources) }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -112,9 +116,12 @@ internal fun FavoriteUpdateRow(
         coverModel = event.coverUrl,
         title = event.title,
         modifier = modifier,
-        subtitle = "Nuovo: ${event.chapterLabel}",
+        subtitle = stringResource(
+            R.string.updates_new_chapter,
+            localizedChapterLabel(event.chapterLabel, LocalResources.current),
+        ),
         onClick = onClick,
-        cardStateDescription = if (!event.seen) "Non letto" else null,
+        cardStateDescription = if (!event.seen) stringResource(R.string.updates_unread) else null,
         trailing = { if (!event.seen) UnseenDot() },
     )
 }

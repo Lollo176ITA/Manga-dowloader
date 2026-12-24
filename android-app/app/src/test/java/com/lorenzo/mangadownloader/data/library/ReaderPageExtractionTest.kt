@@ -7,6 +7,9 @@ import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +42,24 @@ class ReaderPageExtractionTest {
         assertEquals(2, pages.size)
         assertEquals("001.jpg", pages[0].name)
         assertEquals("002.jpg", pages[1].name)
+    }
+
+    /** Il capitolo preparato in anticipo e la sua apertura possono chiedere le pagine insieme. */
+    @Test
+    fun concurrentExtractions_ofTheSameChapter_bothGetEveryPage() {
+        val repo = LibraryRepository(application)
+        val chapter = chapterWithCbz(
+            zipBytes(*Array(40) { "p$it.jpg" to ByteArray(20_000) { b -> b.toByte() } }),
+        )
+
+        val results = runBlocking {
+            List(6) { async(Dispatchers.Default) { repo.extractReaderPages(chapter) } }.awaitAll()
+        }
+
+        results.forEach { pages ->
+            assertEquals(40, pages.size)
+            assertTrue(pages.all { it.length() == 20_000L })
+        }
     }
 
     @Test

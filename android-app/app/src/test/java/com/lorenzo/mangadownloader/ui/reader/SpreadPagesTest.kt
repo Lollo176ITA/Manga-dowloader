@@ -50,6 +50,19 @@ class SpreadPagesTest {
     }
 
     @Test
+    fun `una pagina streaming finita in cache resta la stessa pagina`() {
+        val remote = ReaderPage.Remote(url = "https://example.invalid/1.jpg", referer = "")
+        val cached = ReaderPage.Local(file = File("1.jpg"), remote = remote)
+        assertEquals(remote.stableKey, cached.stableKey)
+
+        // I frammenti di una striscia alta vengono dallo stesso URL: servono chiavi distinte.
+        val parts = (0..1).map {
+            ReaderPage.Local(file = File("1__part_000$it.webp"), remote = remote, remoteSegmentIndex = it)
+        }
+        assertEquals(2, parts.map { it.stableKey }.toSet().size)
+    }
+
+    @Test
     fun `senza pagine doppie l elenco resta identico`() {
         val expansion = expand(rightFirst = true, bounds = emptyMap())
 

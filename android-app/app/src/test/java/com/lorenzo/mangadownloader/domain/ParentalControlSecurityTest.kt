@@ -1,11 +1,20 @@
 package com.lorenzo.mangadownloader.domain
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ParentalControlSecurityTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun lockout_startsAfterFreeAttempts_doublesAndCaps() {
@@ -19,10 +28,10 @@ class ParentalControlSecurityTest {
 
     @Test
     fun lockoutLabel_roundsUp() {
-        assertEquals("1 secondo", parentalLockoutLabel(10))
-        assertEquals("30 secondi", parentalLockoutLabel(29_001))
-        assertEquals("1 minuto", parentalLockoutLabel(60_000))
-        assertEquals("2 minuti", parentalLockoutLabel(61_000))
+        assertEquals("1 secondo", parentalLockoutLabel(10, resources))
+        assertEquals("30 secondi", parentalLockoutLabel(29_001, resources))
+        assertEquals("1 minuto", parentalLockoutLabel(60_000, resources))
+        assertEquals("2 minuti", parentalLockoutLabel(61_000, resources))
     }
 
     @Test

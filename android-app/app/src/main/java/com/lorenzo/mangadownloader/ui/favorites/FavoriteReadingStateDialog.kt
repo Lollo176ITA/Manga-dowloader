@@ -1,5 +1,6 @@
 package com.lorenzo.mangadownloader.ui.favorites
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.components.iconTint
@@ -47,7 +50,7 @@ internal fun FavoriteReadingStateDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Stato di lettura") },
+        title = { Text(stringResource(R.string.favorites_reading_state_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             // Scorre: in orizzontale o con caratteri grandi le ultime voci non ci stanno.
@@ -65,8 +68,8 @@ internal fun FavoriteReadingStateDialog(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
                 ReadingStateOption(
-                    label = "Automatico",
-                    description = "Ora: ${autoState.label}",
+                    label = stringResource(R.string.favorites_automatic),
+                    description = stringResource(R.string.favorites_automatic_now, stringResource(autoState.labelRes)),
                     icon = Icons.Default.AutoMode,
                     iconTint = MaterialTheme.colorScheme.primary,
                     selected = manualState == null,
@@ -74,8 +77,8 @@ internal fun FavoriteReadingStateDialog(
                 )
                 FavoriteReadingState.entries.forEach { state ->
                     ReadingStateOption(
-                        label = state.label,
-                        description = state.manualHint(),
+                        label = stringResource(state.labelRes),
+                        description = state.manualHintRes()?.let { stringResource(it) },
                         icon = state.icon(),
                         iconTint = state.iconTint(),
                         selected = manualState == state,
@@ -85,14 +88,15 @@ internal fun FavoriteReadingStateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
 }
 
 /** Cosa succede dopo la scelta: "Da leggere" e "In pausa" tornano automatici leggendo. */
-private fun FavoriteReadingState.manualHint(): String? = when (this) {
-    FavoriteReadingState.TO_READ, FavoriteReadingState.PAUSED -> "Finché non riprendi a leggere"
+@StringRes
+private fun FavoriteReadingState.manualHintRes(): Int? = when (this) {
+    FavoriteReadingState.TO_READ, FavoriteReadingState.PAUSED -> R.string.favorites_until_resume
     else -> null
 }
 

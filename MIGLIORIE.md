@@ -10,13 +10,7 @@
 
 > Il codice è sano: i rischi veri oggi sono fuori dal codice (rilascio, fonti che cambiano, distribuzione). Ordine consigliato:
 
-1. **Hasta Team sul telefono** (qui sotto) e **P0 SMTP** (🔐, ora sbloccato) → **privacy e consenso** (🔐) → **verifica sviluppatori** (qui sotto) → **MangaDex** e **inglese** (✨).
-
-- [ ] **Hasta Team: provare il risolutore del challenge sul telefono** ✅ — Impatto Alto · Sforzo Basso
-  - Fatto nella 1.17.6 (d977283): [CloudflareInterceptor.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/network/CloudflareInterceptor.kt) apre una WebView invisibile con lo UA della WebView, aspetta il `cf_clearance` (timeout 25 s) e ripete la richiesta. `sources.json` tiene la manutenzione con `"fixed_by": "cloudflare-webview"`: le versioni con `APP_FIXES` la ignorano, le vecchie continuano a mostrare "Aggiorna l'app" ([RemoteSourceConfig.kt:37](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/sources/RemoteSourceConfig.kt#L37)).
-  - Provato sull'emulatore (Pixel_8, WebView 153) il 2026-12-05, partendo senza cookie: verifica superata in 10 s, e in 7 s in una seconda prova. Ricerca con copertine, scheda (160 capitoli con le date), lettura e download del capitolo 1 (61 file, 18,7 MB) funzionano. Dopo un riavvio a freddo il cookie salvato basta e la WebView non si riapre.
-  - Resta da provare sul telefono, su rete mobile: lì Cloudflare può essere più severo. Il caso "verifica fallita" non si è potuto simulare sull'emulatore (anche disattivata, la WebView di sistema si carica lo stesso): è coperto solo da `CloudflareInterceptorTest`, e il messaggio è quello di `challengeFailed()`.
-  - La voce di manutenzione in `sources.json` va lasciata finché girano versioni precedenti alla 1.17.6.
+1. **Verifiche sul telefono** (🔐: login AniList e blocco del PIN) → **verifica sviluppatori** (qui sotto) → **MangaDex** (✨).
 
 - [ ] **Verifica sviluppatori di Android** 🔎 — Impatto Alto · decisione, non codice
   - Dal 30 settembre 2026 in Brasile, Indonesia, Singapore e Thailandia, e nel resto del mondo nel 2027, sui telefoni certificati un APK di uno sviluppatore non registrato si installa solo col "percorso avanzato": avvisi, riavvio e 24 ore di attesa la prima volta. `adb` resta libero.
@@ -41,18 +35,8 @@
   - Le spunte della scheda vengono dalle chiavi `streaming_read*` di [LibraryRepository.kt:976](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L976), che [BackupManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/backup/BackupManager.kt) non esporta. Dopo un ripristino statistiche e cronologia tornano, le spunte no. Mancano anche i collegamenti tra fonti (`SeriesLinksStore`) e la modalità di lettura per serie.
   - Fix: campi additivi nel backup, come già fatto per gli scaffali.
 
-- [ ] **La modalità di lettura scelta per una serie si perde passando da streaming a scaricato** ✅ — Impatto Medio · Sforzo Basso-Medio
-  - Dove: [ReaderController.kt:259](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L259) usa `dl:<cartella>` per gli scaricati e `st:<fonte+URL>` per lo streaming. Lo stesso manga ha due preferenze (tre, cambiando fonte). Vale anche per le pagine doppie.
-  - Fix: chiave unica `seriesKey`, leggendo le vecchie come ripiego.
-
 - [ ] **I preferiti "Terminati" non si controllano mai più** 🔎 — Impatto Medio · Sforzo Basso
   - [FavoriteUpdatesStore.kt:59](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/FavoriteUpdatesStore.kt#L59) li salta per sempre. Se lo stato della fonte riguarda l'opera originale e la traduzione è ancora in corso, i capitoli nuovi non vengono notificati. Da confermare su qualche serie vera. Fix: controllarli una volta a settimana invece di mai.
-
-- [ ] **Dopo l'ultimo capitolo scaricato il lettore si ferma** ✅ — Impatto Medio-Alto · Sforzo Medio
-  - `withReaderAdjacency` ([ReaderController.kt:1213](android-app/app/src/main/java/com/lorenzo/mangadownloader/app/ReaderController.kt#L1213)) conosce solo i file in libreria: se il capitolo dopo esiste online, "Successivo" non c'è. Proposta: continuare in streaming.
-
-- [ ] **Scheda manga: mancano "Continua a leggere", trama e "segna come letto"** ✅ — Impatto Medio-Alto · Sforzo Medio
-  - [DetailScreen.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/ui/detail/DetailScreen.kt) ha solo "Scarica…" come azione principale; la trama viene scaricata ma si legge solo dal pulsante info della ricerca; il long-press "letto / letti fino a qui" esiste solo per i capitoli scaricati. Chi arriva da un'altra app non può segnare a che punto è senza scaricare.
 
 - [ ] **Zone di tocco nel lettore a pagine** ✅ — Impatto Medio · Sforzo Basso
   - Il tocco mostra o nasconde i controlli ovunque. Con tocco a destra/sinistra per girare pagina (invertito in modalità manga, disattivabile) si legge con un dito.
@@ -106,12 +90,7 @@
 
 ## 🔐 Sicurezza e distribuzione larga
 
-> Audit esterno verificato il 2026-10-26 sul branch `dev`. P0 → P3 è l'ordine consigliato prima di distribuire a molti utenti.
-
-- [ ] **P0 · Chiudere il vecchio canale SMTP** ✅ — Impatto Alto · Sforzo Basso *(passi manuali)*
-  - Fatto il 2026-10-26: le segnalazioni passano dal Worker [`report-relay/`](report-relay/README.md), che crea la card con l'API di Trello. Jakarta Mail, le regole ProGuard e la configurazione SMTP sono stati tolti dall'app e dalla CI.
-  - Verificato il 2026-12-05: il relay è nelle stabili dalla 1.17.1 (ora 1.17.6) e nessun workflow né `build.gradle.kts` nomina più `SMTP_*`/`REPORT_TO_EMAIL`. Il passo manuale si può fare ora.
-  - Resta da fare, a mano: revocare la app password di `mangapp.reports@gmail.com` (le versioni vecchie smettono di inviare) e cancellare i secret GitHub `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_TO_EMAIL`.
+> Audit esterno verificato il 2026-10-26 sul branch `dev`. Restano i P2.
 
 - [ ] **Da verificare sul telefono (fix del 2026-10-26)** ✅ — Impatto Alto · Sforzo Basso
   - Login AniList: il redirect deve riportare lo `state` passato in `authorizationUrl()` ([AniListTracking.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/anilist/AniListTracking.kt)). Se AniList non lo restituisce, il collegamento si rompe per tutti: va provato prima della release.
@@ -120,14 +99,11 @@
 - [ ] **P2 · Canale aggiornamenti legato al repo GitHub** 🔎 — Impatto Medio · Sforzo Medio
   - Il feed (`update-stable.json` / `update-preview.json`, asset della release `update-feed`) e gli APK stanno nel repo. Un'app di scraping molto diffusa può ricevere una segnalazione DMCA: se il repo sparisce, le app installate restano senza aggiornamenti. Far puntare l'URL del feed ([AppUpdateManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/update/AppUpdateManager.kt) `updateFeedUrl`) a un dominio proprio lascia una via d'uscita.
 
-- [ ] **P2 · Informativa privacy e consenso** 🔎 — Impatto Medio · Sforzo Basso
-  - Dal telefono escono dati: segnalazioni (email facoltativa, vocali, screenshot), crash (percorsi e titoli) e AniList. Distribuendo a molti serve un'informativa breve (nel README, con un link nelle Impostazioni) e un consenso esplicito prima di inviare un crash.
-
 ---
 
 ## ✨ Feature (ordinate per resa con tanti utenti)
 
-- [ ] **Lingua inglese** — Impatto Alto (6 fonti su 8 sono inglesi) · Sforzo Alto: tutte le stringhe sono nel codice (`strings.xml` ne ha 4). Spostarle nelle risorse Android (`values/` + `values-en/`), una schermata alla volta.
+- [ ] **Novità in inglese** ✅ — Impatto Medio · decisione. L'app è tradotta, ma chi la usa in inglese legge in italiano la schermata "Novità" e le note dell'aggiornamento, che vengono da `CHANGELOG.md`; i messaggi di manutenzione di `sources.json` gli appaiono generici. Serve un secondo changelog in inglese (e un campo in più in `update-stable.json` e `sources.json`) da scrivere a ogni release.
 - [ ] **MangaDex come fonte** — Impatto Alto (scan in italiano, API ufficiale) · Sforzo Medio (skill `add-manga-source`). Rispettare le regole dell'API: User-Agent identificabile e limiti di richiesta.
 - [ ] **Esporta in Download / cartella scelta con SAF** — Medio/Medio. Oggi i `.cbz` stanno in `Android/data` e si perdono disinstallando l'app.
 - [ ] **Download automatico dei nuovi capitoli dei preferiti** (solo Wi-Fi e in carica) — Medio/Medio, si appoggia a `FavoriteUpdatesWorker`.
@@ -147,8 +123,11 @@
 
 ## ⚡ Prestazioni
 
+> Analisi del 2026-12-22, letta sul codice: dove non c'è scritto "misurato" i tempi sono stime. Avvio, liste, rete e download sono già a posto; il margine è nel lettore. La prima voce trovata (le pagine che tornavano alle rotelle a capitolo salvato in cache) è stata riprodotta e corretta lo stesso giorno. Ordine consigliato: dall'alto in basso.
+
 - [ ] **Un solo file SharedPreferences per impostazioni, preferiti e memoria di lettura** ✅ — Impatto Medio · Sforzo Medio
   - Dove: 16 store del ViewModel condividono `SettingsStore.PREFS_NAME`, compreso [ReadingMemoryStore](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/ReadingMemoryStore.kt), che tiene un JSON con una voce per ogni capitolo mai letto, senza tetto. Ogni `apply()` (cambio di un'impostazione, preferito, feed) riscrive su disco l'intero file, memoria di lettura compresa.
+  - Misura stimata il 2026-12-22: circa 770 KB ogni 1.000 capitoli letti in streaming. Le scritture sono in background e non si sentono; il costo è all'avvio, dove il file si legge e decodifica sul main thread (60-150 ms ogni 1.000 capitoli). Separare il file da solo non basta: va anche letto fuori dal main thread.
   - Cosa fare: spostare memoria e diario di lettura in un file proprio (o in DataStore), con migrazione una tantum.
 
 ---
@@ -191,7 +170,7 @@
   - Riprovato il 2026-11-15 con la 4.18 e il 2026-11-30 con la 4.18.1 (`nativeruntime-dist-compat` 1.0.20): stesso crash `0xC0000409` su `TallPageNormalizerTest`.
   - Cosa fare: riprovare a ogni nuova versione. Per verificare basta lanciare `TallPageNormalizerTest` su Windows.
 
-- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · *dopo* l'informativa privacy (il Worker c'è già)
+- [ ] **Sentry per i crash** 🔎 — Impatto Alto con molti utenti · Sforzo Medio · l'informativa privacy e il consenso ci sono (`PRIVACY.md`, da aggiornare se si adotta)
   - `io.sentry:sentry-android` 8.61.1 + plugin Gradle (carica la mappa R8).
   - Cosa porta: crash raggruppati e deduplicati, stack trace decodificati, breadcrumb, versione e dispositivo. I crash mandati via Worker su Trello invece aprono una card ciascuno: con molti utenti la board si riempie di doppioni.
   - Condizioni: invio solo con consenso, regione dati UE, niente titoli o percorsi nei dati extra. Controllare la quota del piano gratuito prima di scegliere.

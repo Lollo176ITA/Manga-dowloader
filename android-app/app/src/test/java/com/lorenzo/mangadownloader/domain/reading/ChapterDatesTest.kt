@@ -1,16 +1,25 @@
 package com.lorenzo.mangadownloader.domain.reading
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Parsing e formattazione della data di pubblicazione dei capitoli. Logica pura: niente
  * Android, niente rete, niente dipendenza dal locale di sistema (i mesi italiani sono nostri).
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ChapterDatesTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private val rome: ZoneId = ZoneId.of("Europe/Rome")
 
@@ -97,30 +106,30 @@ class ChapterDatesTest {
     fun `formats today as Oggi`() {
         val now = millisAt("2026-01-11T09:00:00")
 
-        assertEquals("Oggi", formatChapterDate(millisAt("2026-01-11T02:00:00"), now, rome))
+        assertEquals("Oggi", formatChapterDate(millisAt("2026-01-11T02:00:00"), now, resources, rome))
     }
 
     @Test
     fun `formats yesterday as Ieri`() {
         val now = millisAt("2026-01-11T09:00:00")
 
-        assertEquals("Ieri", formatChapterDate(millisAt("2026-01-10T23:30:00"), now, rome))
+        assertEquals("Ieri", formatChapterDate(millisAt("2026-01-10T23:30:00"), now, resources, rome))
     }
 
     @Test
     fun `formats the last week in days`() {
         val now = millisAt("2026-01-11T09:00:00")
 
-        assertEquals("2 giorni fa", formatChapterDate(millisAt("2026-01-09T20:00:00"), now, rome))
-        assertEquals("6 giorni fa", formatChapterDate(millisAt("2026-01-05T00:10:00"), now, rome))
+        assertEquals("2 giorni fa", formatChapterDate(millisAt("2026-01-09T20:00:00"), now, resources, rome))
+        assertEquals("6 giorni fa", formatChapterDate(millisAt("2026-01-05T00:10:00"), now, resources, rome))
     }
 
     @Test
     fun `formats a week or more as an absolute short date`() {
         val now = millisAt("2026-01-11T09:00:00")
 
-        assertEquals("4 gen 2026", formatChapterDate(millisAt("2026-01-04T18:00:00"), now, rome))
-        assertEquals("3 mag 2022", formatChapterDate(millisAt("2022-05-03T00:00:00"), now, rome))
+        assertEquals("4 gen 2026", formatChapterDate(millisAt("2026-01-04T18:00:00"), now, resources, rome))
+        assertEquals("3 mag 2022", formatChapterDate(millisAt("2022-05-03T00:00:00"), now, resources, rome))
     }
 
     @Test
@@ -128,6 +137,6 @@ class ChapterDatesTest {
         // Orologi delle fonti sbilanciati o uscite programmate: mai "-1 giorni fa".
         val now = millisAt("2026-01-11T09:00:00")
 
-        assertEquals("Oggi", formatChapterDate(millisAt("2026-01-12T09:00:00"), now, rome))
+        assertEquals("Oggi", formatChapterDate(millisAt("2026-01-12T09:00:00"), now, resources, rome))
     }
 }

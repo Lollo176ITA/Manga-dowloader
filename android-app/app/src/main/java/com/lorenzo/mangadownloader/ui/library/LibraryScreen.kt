@@ -28,15 +28,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.domain.reading.mostRecentInProgressChapter
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
 import com.lorenzo.mangadownloader.ui.components.EmptyState
+import com.lorenzo.mangadownloader.ui.components.FittingLabels
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.SearchField
+import com.lorenzo.mangadownloader.ui.components.SegmentedIconSpace
+import com.lorenzo.mangadownloader.ui.components.SegmentedLabelPadding
 import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.home.ContinueReadingCard
 import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
@@ -89,7 +95,7 @@ fun LibraryScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             SearchField(
                 value = state.libraryQuery,
-                placeholder = "Cerca nella libreria",
+                placeholder = stringResource(R.string.library_search_placeholder),
                 onValueChange = onQueryChange,
             )
 
@@ -109,17 +115,17 @@ fun LibraryScreen(
                 rows.isEmpty() && state.library.isEmpty() && downloadStatuses.isEmpty() -> {
                     EmptyState(
                         icon = Icons.AutoMirrored.Filled.LibraryBooks,
-                        title = "Nessun manga scaricato",
-                        description = "Cerca un manga e scarica i capitoli per leggerli offline, anche senza connessione.",
-                        actionLabel = "Cerca manga",
+                        title = stringResource(R.string.library_empty_title),
+                        description = stringResource(R.string.library_empty_description),
+                        actionLabel = stringResource(R.string.library_empty_action),
                         onAction = onBrowse,
                     )
                 }
                 rows.isEmpty() -> {
                     EmptyState(
                         icon = Icons.Default.SearchOff,
-                        title = "Nessun manga corrisponde",
-                        actionLabel = "Cancella ricerca",
+                        title = stringResource(R.string.library_no_match_title),
+                        actionLabel = stringResource(R.string.library_clear_search),
                         onAction = { onQueryChange("") },
                     )
                 }
@@ -169,8 +175,12 @@ fun LibraryScreen(
         if (hasActiveDownloads) {
             ExtendedFloatingActionButton(
                 onClick = requestStopDownloads,
-                icon = { Icon(Icons.Default.Stop, contentDescription = null) },
-                text = { Text("Ferma download") },
+                // Il testo di questo FAB per TalkBack non esiste (Material 3 lo esclude, perché
+                // può richiudersi): il nome del pulsante è la descrizione dell'icona.
+                icon = {
+                    Icon(Icons.Default.Stop, contentDescription = stringResource(R.string.library_stop_downloads))
+                },
+                text = { Text(stringResource(R.string.library_stop_downloads)) },
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier
@@ -183,9 +193,9 @@ fun LibraryScreen(
     seriesToStop?.let { row ->
         val status = row.downloadStatus
         ConfirmationDialog(
-            title = "Ferma download",
-            text = "Vuoi fermare il download di ${row.title}? I capitoli già scaricati restano in libreria.",
-            confirmLabel = "Ferma",
+            title = stringResource(R.string.library_stop_dialog_title),
+            text = stringResource(R.string.library_stop_series_text, row.title),
+            confirmLabel = stringResource(R.string.library_stop_confirm),
             onDismiss = { seriesToStop = null },
             onConfirm = {
                 seriesToStop = null
@@ -196,14 +206,14 @@ fun LibraryScreen(
 
     if (showStopConfirm) {
         val text = if (activeSeriesCount > 1) {
-            "Vuoi fermare tutti i download in corso? Riguarda $activeSeriesCount serie in coda."
+            pluralStringResource(R.plurals.library_stop_all_text, activeSeriesCount, activeSeriesCount)
         } else {
-            "Vuoi fermare il download in corso?"
+            stringResource(R.string.library_stop_current_text)
         }
         ConfirmationDialog(
-            title = "Ferma download",
+            title = stringResource(R.string.library_stop_dialog_title),
             text = text,
-            confirmLabel = "Ferma",
+            confirmLabel = stringResource(R.string.library_stop_confirm),
             onDismiss = { showStopConfirm = false },
             onConfirm = {
                 showStopConfirm = false
@@ -219,21 +229,29 @@ private fun LibrarySortPicker(
     selected: LibrarySort,
     onSelect: (LibrarySort) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-    ) {
-        LibrarySort.entries.forEachIndexed { index, sort ->
-            SegmentedButton(
-                selected = selected == sort,
-                onClick = { onSelect(sort) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = LibrarySort.entries.size,
-                ),
-                label = { Text(sort.label, maxLines = 1) },
-            )
+    FittingLabels(
+        labels = LibrarySort.entries.map { stringResource(it.labelRes) },
+        style = MaterialTheme.typography.labelLarge,
+        iconSpace = SegmentedIconSpace,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) { showIcons, labelStyle ->
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            LibrarySort.entries.forEachIndexed { index, sort ->
+                val active = selected == sort
+                SegmentedButton(
+                    selected = active,
+                    onClick = { onSelect(sort) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = LibrarySort.entries.size,
+                    ),
+                    contentPadding = SegmentedLabelPadding,
+                    icon = { if (showIcons) SegmentedButtonDefaults.Icon(active = active) },
+                    label = {
+                        Text(stringResource(sort.labelRes), style = labelStyle, maxLines = 1, softWrap = false)
+                    },
+                )
+            }
         }
     }
 }

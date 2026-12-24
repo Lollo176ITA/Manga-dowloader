@@ -16,9 +16,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.ui.components.DeleteChapterDialog
 import com.lorenzo.mangadownloader.ui.components.DownloadedChapterRow
 import com.lorenzo.mangadownloader.ui.components.DownloadedSeriesActionBar
@@ -61,8 +66,12 @@ fun DownloadedSeriesScreen(
         SeriesHeader(
             coverModel = series.coverFile,
             title = series.title,
-            subtitle = "${series.chapters.size} capitoli scaricati",
-            status = if (isFullyRead) "Completato" else null,
+            subtitle = pluralStringResource(
+                R.plurals.library_downloaded_chapters,
+                series.chapters.size,
+                series.chapters.size,
+            ),
+            status = if (isFullyRead) stringResource(R.string.common_progress_completed) else null,
             statusColor = ReadGreen,
         )
 
@@ -104,7 +113,7 @@ fun DownloadedSeriesScreen(
 
     chapterPendingDelete?.let { chapter ->
         DeleteChapterDialog(
-            chapterTitle = chapter.title,
+            chapterTitle = localizedChapterLabel(chapter.title, LocalResources.current),
             onDismiss = { chapterPendingDelete = null },
             onConfirm = {
                 chapterPendingDelete = null

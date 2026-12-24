@@ -89,6 +89,16 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun crashReportsConsent_isUnansweredUntilTheUserChooses() {
+        assertEquals(null, store.read().crashReportsEnabled)
+
+        for (answer in listOf(true, false, null)) {
+            store.persist(store.read().copy(crashReportsEnabled = answer))
+            assertEquals(answer, store.read().crashReportsEnabled)
+        }
+    }
+
+    @Test
     fun read_migratesLegacyKeysOnceAndKeepsTheirValues() {
         prefs.edit()
             .putString(SettingsStore.KEY_SEARCH_SCOPE, SearchScope.ENG.name)

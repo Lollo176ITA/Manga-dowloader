@@ -12,6 +12,9 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.lorenzo.mangadownloader.BuildConfig
+import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.data.model.UserFacingIOException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.network.SharedHttpClient
 import com.lorenzo.mangadownloader.data.sources.RemoteSourceConfig
 import java.io.File
@@ -328,7 +331,11 @@ object AppUpdateInstaller {
         try {
             context.startActivity(intent)
         } catch (exc: ActivityNotFoundException) {
-            throw IOException("Nessuna app disponibile per installare l'APK", exc)
+            throw UserFacingIOException(
+                "Nessuna app disponibile per installare l'APK",
+                UserMessage(R.string.update_error_no_installer),
+                exc,
+            )
         }
     }
 
@@ -337,8 +344,9 @@ object AppUpdateInstaller {
         val installed = installedSignatureHashes(packageManager, context.packageName)
         val downloaded = archiveSignatureHashes(packageManager, apkFile.absolutePath)
         if (!signaturesTrusted(installed = installed, downloaded = downloaded)) {
-            throw IOException(
+            throw UserFacingIOException(
                 "Aggiornamento rifiutato: la firma dell'APK non corrisponde a quella dell'app installata.",
+                UserMessage(R.string.update_error_signature),
             )
         }
     }

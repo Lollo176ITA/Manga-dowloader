@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.domain.series
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
@@ -18,12 +20,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Fallback tra i mirror di una serie preferita: ordine dei tentativi, stop al primo successo,
  * e salute registrata. Tutto puro — il fetch è iniettato, nessuna rete.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FavoriteSourceFallbackTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private fun favorite(sourceId: String, url: String) = FavoriteManga(
         sourceId = sourceId,
@@ -222,8 +231,8 @@ class FavoriteSourceFallbackTest {
         val notice = favoriteSourceNotice(FavoriteSourceHealth(switchedToSourceId = "vymanga"))
         assertEquals(FavoriteNoticeKind.SOURCE_SWITCHED, notice?.kind)
         assertTrue(
-            "L'etichetta deve dire per esteso da dove si legge ora: ${notice?.label}",
-            notice?.label?.contains(MangaSourceCatalog.displayName("vymanga")) == true,
+            "L'etichetta deve dire per esteso da dove si legge ora: ${notice?.label(resources)}",
+            notice?.label(resources)?.contains(MangaSourceCatalog.displayName("vymanga")) == true,
         )
     }
 

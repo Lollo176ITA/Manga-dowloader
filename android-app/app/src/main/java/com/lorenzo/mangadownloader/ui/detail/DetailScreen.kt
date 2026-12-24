@@ -40,7 +40,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.SourceOptionUi
 import com.lorenzo.mangadownloader.data.anilist.AniListTracking
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
@@ -48,11 +52,17 @@ import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
 import com.lorenzo.mangadownloader.data.model.displayLabel
-import com.lorenzo.mangadownloader.data.model.readingUnitPlural
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
+import com.lorenzo.mangadownloader.domain.reading.chapterCountLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
+import com.lorenzo.mangadownloader.domain.reading.readingUnitCountLabel
+import com.lorenzo.mangadownloader.domain.series.DetailResume
 import com.lorenzo.mangadownloader.domain.series.isRead
 import com.lorenzo.mangadownloader.ui.anilist.AniListTrackingRow
 import com.lorenzo.mangadownloader.ui.components.ChapterRow
+import com.lorenzo.mangadownloader.ui.components.CoverAction
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.SeriesHeader
 import com.lorenzo.mangadownloader.ui.components.icon
@@ -86,6 +96,9 @@ fun DetailScreen(
      * qui non sappiamo (né vogliamo sapere) cosa c'è su disco.
      */
     onReadChapter: (MangaDetails, ChapterEntry) -> Unit,
+    /** Capitolo di "Continua a leggere", sulla copertina; `null` se si è in pari o non si sa ancora. */
+    resume: DetailResume?,
+    onSetChaptersRead: (MangaDetails, List<ChapterEntry>, Boolean) -> Unit,
     onEnableAutoDownload: () -> Unit,
 ) {
     var pendingStart by remember { mutableStateOf<ChapterEntry?>(null) }
@@ -95,6 +108,7 @@ fun DetailScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    val resources = LocalResources.current
     val chapters = details.chapters
     val chapterListItems = remember(chapters) { buildChapterListItems(chapters) }
     val hasChapters = chapters.isNotEmpty()
@@ -102,6 +116,7 @@ fun DetailScreen(
     // oppure il fondo della lista se non c'è ancora nulla di letto.
     val jumpTarget = remember(chapterListItems, readChapterIds) {
         chapterJumpTarget(chapterListItems, readChapterIds)
+            .let { it.copy(index = it.index + DETAIL_HEADER_ITEMS) }
     }
     val isAtJumpTarget by remember(jumpTarget.index) {
         derivedStateOf {
@@ -126,70 +141,87 @@ fun DetailScreen(
             .fillMaxSize()
             .padding(padding),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SeriesHeader(
-                coverModel = details.coverUrl,
-                title = details.title,
-                subtitle = "${chapters.size} ${readingUnitPlural(chapters)} disponibili",
-                status = details.status.displayLabel(),
-                statusColor = when (details.status) {
-                    MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
-                    MangaPublicationStatus.COMPLETED -> ReadGreen
-                    MangaPublicationStatus.DROPPED -> MaterialTheme.colorScheme.error
-                    MangaPublicationStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                belowStatus = if (showSourceSelector) {
-                    {
-                        SourceSelector(
-                            activeSourceId = details.sourceId,
-                            options = sourceOptions,
-                            onOpenMenu = onOpenSourceMenu,
-                            onSwitchSource = onSwitchSource,
+        // Intestazione e capitoli scorrono insieme: fissa in alto
+        // lascerebbe alla lista metà schermo.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item(key = "header", contentType = "header") {
+                Column {
+                    SeriesHeader(
+                        coverModel = details.coverUrl,
+                        title = details.title,
+                        subtitle = pluralStringResource(
+                            R.plurals.detail_available,
+                            chapters.size,
+                            readingUnitCountLabel(chapters, chapters.size, resources),
+                        ),
+                        status = details.status.displayLabel(resources),
+                        statusColor = when (details.status) {
+                            MangaPublicationStatus.ONGOING -> MaterialTheme.colorScheme.primary
+                            MangaPublicationStatus.COMPLETED -> ReadGreen
+                            MangaPublicationStatus.DROPPED -> MaterialTheme.colorScheme.error
+                            MangaPublicationStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        coverAction = resume?.let { target ->
+                            resumeCoverAction(target) { onReadChapter(details, target.chapter) }
+                        },
+                        belowStatus = if (showSourceSelector) {
+                            {
+                                SourceSelector(
+                                    activeSourceId = details.sourceId,
+                                    options = sourceOptions,
+                                    onOpenMenu = onOpenSourceMenu,
+                                    onSwitchSource = onSwitchSource,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                    if (showAniListTracking) {
+                        AniListTrackingRow(
+                            tracking = aniListTracking,
+                            onLink = onLinkAniList,
+                            onOpenTracker = onOpenAniListTracker,
                         )
                     }
-                } else {
-                    null
-                },
-            )
-
-            if (showAniListTracking) {
-                AniListTrackingRow(
-                    tracking = aniListTracking,
-                    onLink = onLinkAniList,
-                    onOpenTracker = onOpenAniListTracker,
-                )
+                }
             }
-
             if (isLoading && chapters.isEmpty()) {
-                FullScreenLoading()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    items(chapterListItems, key = { it.key }) { item ->
-                        when (item) {
-                            is ChapterListItem.VolumeHeader -> VolumeHeaderRow(item.title)
-                            is ChapterListItem.Chapter -> {
-                                val chapter = item.chapter
-                                val isDownloaded = chapter.isDownloaded(downloadedChapterKeys)
-                                ChapterRow(
-                                    chapter = chapter,
-                                    isDownloaded = isDownloaded,
-                                    isRead = chapter.isRead(readChapterIds),
-                                    // Un capitolo già scaricato non offre l'azione: al suo
-                                    // posto la riga mostra il badge "scaricato".
-                                    onDownload = if (isDownloaded) {
-                                        null
-                                    } else {
-                                        { onStart(details, chapter, chapter) }
-                                    },
-                                ) {
-                                    onReadChapter(details, chapter)
-                                }
-                            }
+                item(key = "loading") { FullScreenLoading(Modifier.fillParentMaxHeight(0.5f)) }
+            }
+            items(
+                chapterListItems,
+                key = { it.key },
+                contentType = { it is ChapterListItem.Chapter },
+            ) { item ->
+                when (item) {
+                    is ChapterListItem.VolumeHeader -> VolumeHeaderRow(item.title)
+                    is ChapterListItem.Chapter -> {
+                        val chapter = item.chapter
+                        val isDownloaded = chapter.isDownloaded(downloadedChapterKeys)
+                        ChapterRow(
+                            chapter = chapter,
+                            isDownloaded = isDownloaded,
+                            isRead = chapter.isRead(readChapterIds),
+                            // Un capitolo già scaricato non offre l'azione: al suo
+                            // posto la riga mostra il badge "scaricato".
+                            onDownload = if (isDownloaded) {
+                                null
+                            } else {
+                                { onStart(details, chapter, chapter) }
+                            },
+                            onSetRead = { read -> onSetChaptersRead(details, listOf(chapter), read) },
+                            onMarkReadUpTo = {
+                                val upTo = chapters.take(chapters.indexOf(chapter) + 1)
+                                onSetChaptersRead(details, upTo.filterNot { it.isRead(readChapterIds) }, true)
+                            },
+                        ) {
+                            onReadChapter(details, chapter)
                         }
                     }
                 }
@@ -220,11 +252,13 @@ fun DetailScreen(
                     } else {
                         Icons.Default.KeyboardDoubleArrowDown
                     },
-                    contentDescription = when {
-                        isAtJumpTarget -> "Vai in cima alla lista"
-                        jumpTarget.isLastRead -> "Vai all'ultimo capitolo letto"
-                        else -> "Vai in fondo alla lista"
-                    },
+                    contentDescription = stringResource(
+                        when {
+                            isAtJumpTarget -> R.string.detail_go_top_cd
+                            jumpTarget.isLastRead -> R.string.detail_go_last_read_cd
+                            else -> R.string.detail_go_bottom_cd
+                        },
+                    ),
                 )
             }
 
@@ -234,8 +268,12 @@ fun DetailScreen(
             // resta a un passo. Niente più due pulsanti separati.
             ExtendedFloatingActionButton(
                 onClick = startSelectRange,
-                icon = { Icon(Icons.Default.Download, contentDescription = null) },
-                text = { Text("Scarica…") },
+                // Il testo di questo FAB per TalkBack non esiste (Material 3 lo esclude, perché
+                // può richiudersi): il nome del pulsante è la descrizione dell'icona.
+                icon = {
+                    Icon(Icons.Default.Download, contentDescription = stringResource(R.string.detail_download_fab))
+                },
+                text = { Text(stringResource(R.string.detail_download_fab)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp)
@@ -304,6 +342,37 @@ fun DetailScreen(
     }
 }
 
+/** Righe della lista prima dei capitoli: l'intestazione della serie. */
+private const val DETAIL_HEADER_ITEMS = 1
+
+/** Continua a leggere, sulla copertina: in vista senza togliere righe all'elenco dei capitoli. */
+@Composable
+private fun resumeCoverAction(target: DetailResume, onClick: () -> Unit): CoverAction {
+    val chapter = target.chapter
+    val label = chapter.localizedShortLabel(LocalResources.current)
+    val page = target.pageIndex
+    val count = target.pageCount
+    val position = if (page != null && count != null && count > 0) {
+        stringResource(
+            R.string.detail_resume_position,
+            label,
+            stringResource(R.string.common_progress_page, (page + 1).coerceAtMost(count), count),
+        )
+    } else {
+        label
+    }
+    val action = stringResource(if (target.isStart) R.string.detail_start_reading else R.string.detail_continue_reading)
+    val isVolume = chapter.labelPrefix.trim().equals("volume", ignoreCase = true)
+    return CoverAction(
+        label = stringResource(
+            if (isVolume) R.string.detail_cover_volume else R.string.detail_cover_chapter,
+            chapter.displayNumber(),
+        ),
+        description = "$action: $position",
+        onClick = onClick,
+    )
+}
+
 /**
  * Selettore della fonte attiva, nell'header a destra della cover sotto lo stato.
  * Aprendo il menu si caricano (lazy) le info comparative per fonte: capitoli disponibili
@@ -319,6 +388,7 @@ private fun SourceSelector(
     onSwitchSource: (SourceOptionUi) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { open ->
@@ -335,7 +405,7 @@ private fun SourceSelector(
                 .fillMaxWidth(),
             readOnly = true,
             singleLine = true,
-            label = { Text("Fonte") },
+            label = { Text(stringResource(R.string.detail_source_label)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             shape = MaterialTheme.shapes.large,
         )
@@ -350,11 +420,18 @@ private fun SourceSelector(
                             )
                             Text(
                                 text = when {
-                                    option.isLoading -> "Carico…"
-                                    option.hasError -> "Non raggiungibile"
-                                    option.chapterCount != null ->
-                                        "${option.chapterCount} capitoli" +
-                                            (option.lastChapterLabel?.let { " · ultimo: $it" } ?: "")
+                                    option.isLoading -> stringResource(R.string.detail_source_loading)
+                                    option.hasError -> stringResource(R.string.common_source_unreachable)
+                                    option.chapterCount != null -> {
+                                        val count = chapterCountLabel(option.chapterCount, resources)
+                                        option.lastChapterLabel?.let {
+                                            stringResource(
+                                                R.string.detail_source_last_chapter,
+                                                count,
+                                                localizedChapterLabel(it, resources),
+                                            )
+                                        } ?: count
+                                    }
                                     else -> ""
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -495,9 +572,10 @@ private fun DownloadRangeDialog(
     onSelectEnd: (ChapterEntry) -> Unit,
     onConfirm: (ChapterEntry) -> Unit,
 ) {
+    val resources = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Seleziona intervallo download") },
+        title = { Text(stringResource(R.string.detail_range_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -506,14 +584,14 @@ private fun DownloadRangeDialog(
                     onExpandedChange = { if (it) onOpenStartMenu() else onDismissStartMenu() },
                 ) {
                     OutlinedTextField(
-                        value = startChapter.displayLabel(),
+                        value = startChapter.localizedLabel(resources),
                         onValueChange = {},
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Da") },
+                        label = { Text(stringResource(R.string.detail_range_from)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = startMenuExpanded)
                         },
@@ -525,7 +603,7 @@ private fun DownloadRangeDialog(
                     ) {
                         startOptions.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.displayLabel()) },
+                                text = { Text(candidate.localizedLabel(resources)) },
                                 onClick = { onSelectStart(candidate) },
                                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                             )
@@ -537,14 +615,14 @@ private fun DownloadRangeDialog(
                     onExpandedChange = { if (it) onOpenEndMenu() else onDismissEndMenu() },
                 ) {
                     OutlinedTextField(
-                        value = endChapter.displayLabel(),
+                        value = endChapter.localizedLabel(resources),
                         onValueChange = {},
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth(),
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("A") },
+                        label = { Text(stringResource(R.string.detail_range_to)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = endMenuExpanded)
                         },
@@ -556,7 +634,7 @@ private fun DownloadRangeDialog(
                     ) {
                         endOptions.forEach { candidate ->
                             DropdownMenuItem(
-                                text = { Text(candidate.displayLabel()) },
+                                text = { Text(candidate.localizedLabel(resources)) },
                                 onClick = { onSelectEnd(candidate) },
                                 contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                             )
@@ -565,13 +643,23 @@ private fun DownloadRangeDialog(
                 }
                 // Riepilogo live: quanti capitoli si scaricheranno davvero (i già presenti
                 // vengono saltati dal worker), così la conferma non è più un "Avvia" alla cieca.
-                val skipNote = if (alreadyDownloadedCount > 0) {
-                    " · $alreadyDownloadedCount già scaricati verranno saltati"
+                val selectedText =
+                    pluralStringResource(R.plurals.detail_range_selected, selectedCount, selectedCount)
+                val summaryText = if (alreadyDownloadedCount > 0) {
+                    stringResource(
+                        R.string.detail_range_summary_with_skipped,
+                        selectedText,
+                        pluralStringResource(
+                            R.plurals.detail_range_skipped,
+                            alreadyDownloadedCount,
+                            alreadyDownloadedCount,
+                        ),
+                    )
                 } else {
-                    ""
+                    selectedText
                 }
                 Text(
-                    text = "$selectedCount capitoli selezionati$skipNote",
+                    text = summaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -592,18 +680,18 @@ private fun DownloadRangeDialog(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Download automatico",
+                                    text = stringResource(R.string.detail_auto_download_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                                 Text(
-                                    text = "Scarica da solo i capitoli successivi mentre leggi.",
+                                    text = stringResource(R.string.detail_auto_download_description),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                             TextButton(onClick = onEnableAutoDownload) {
-                                Text("Attiva")
+                                Text(stringResource(R.string.detail_auto_download_enable))
                             }
                         }
                     }
@@ -616,12 +704,18 @@ private fun DownloadRangeDialog(
                 onClick = { onConfirm(endChapter) },
                 enabled = toDownload > 0,
             ) {
-                Text(if (toDownload > 0) "Scarica $toDownload" else "Già scaricati")
+                Text(
+                    if (toDownload > 0) {
+                        stringResource(R.string.detail_download_count, toDownload)
+                    } else {
+                        stringResource(R.string.detail_already_downloaded)
+                    },
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )

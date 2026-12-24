@@ -42,7 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.FavoriteManga
 import com.lorenzo.mangadownloader.data.anilist.UnmatchedAniListFavorite
 import com.lorenzo.mangadownloader.data.model.MangaPublicationStatus
@@ -140,7 +142,7 @@ fun FavoritesScreen(
     ) {
         SearchField(
             value = query,
-            placeholder = "Cerca nei preferiti",
+            placeholder = stringResource(R.string.favorites_search_placeholder),
             onValueChange = onQueryChange,
         )
 
@@ -166,7 +168,7 @@ fun FavoritesScreen(
                                 onSelectReadingState(null)
                                 onSelectShelf(null)
                             },
-                            label = { Text("Tutti", maxLines = 1) },
+                            label = { Text(stringResource(R.string.favorites_filter_all), maxLines = 1) },
                         )
                     }
                     val visibleStates = FavoriteReadingState.entries.filter {
@@ -182,7 +184,7 @@ fun FavoritesScreen(
                             },
                             label = {
                                 Text(
-                                    "${readingState.shortLabel} · ${readingStateCounts[readingState] ?: 0}",
+                                    "${stringResource(readingState.shortLabelRes)} · ${readingStateCounts[readingState] ?: 0}",
                                     maxLines = 1,
                                 )
                             },
@@ -209,7 +211,7 @@ fun FavoritesScreen(
                     IconButton(onClick = { sortMenuExpanded = true }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = "Ordina preferiti e scaffali",
+                            contentDescription = stringResource(R.string.favorites_sort_cd),
                         )
                     }
                     DropdownMenu(
@@ -218,7 +220,7 @@ fun FavoritesScreen(
                     ) {
                         FavoriteSort.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option.menuLabel) },
+                                text = { Text(stringResource(option.labelRes)) },
                                 trailingIcon = if (option == sort) {
                                     { Icon(Icons.Default.Check, contentDescription = null) }
                                 } else {
@@ -232,7 +234,7 @@ fun FavoritesScreen(
                         }
                         HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text("Gestisci scaffali") },
+                            text = { Text(stringResource(R.string.favorites_manage_shelves)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
                             onClick = {
                                 sortMenuExpanded = false
@@ -249,17 +251,17 @@ fun FavoritesScreen(
                 favorites.isEmpty() -> {
                     EmptyState(
                         icon = Icons.Outlined.StarBorder,
-                        title = "Nessun preferito",
-                        description = "Aggiungi un manga ai preferiti toccando la stella nella ricerca.",
-                        actionLabel = "Cerca manga",
+                        title = stringResource(R.string.favorites_empty_title),
+                        description = stringResource(R.string.favorites_empty_description),
+                        actionLabel = stringResource(R.string.favorites_empty_action),
                         onAction = onBrowse,
                     )
                 }
                 displayed.isEmpty() -> {
                     EmptyState(
                         icon = Icons.Default.SearchOff,
-                        title = "Nessun preferito corrisponde",
-                        actionLabel = "Azzera filtri",
+                        title = stringResource(R.string.favorites_no_match_title),
+                        actionLabel = stringResource(R.string.favorites_reset_filters),
                         onAction = {
                             onQueryChange("")
                             onSelectReadingState(null)
@@ -302,8 +304,8 @@ fun FavoritesScreen(
                                         coverModel = entry.coverUrl,
                                         title = entry.displayTitle(),
                                         onClick = { onPickUnmatched(entry) },
-                                        onClickLabel = "Cerca sulle fonti",
-                                        cardStateDescription = "Senza scan",
+                                        onClickLabel = stringResource(R.string.favorites_unmatched_click_label),
+                                        cardStateDescription = stringResource(R.string.favorites_unmatched_state),
                                     )
                                 }
                             }
@@ -330,7 +332,7 @@ fun FavoritesScreen(
             shelvesSummary = shelves.shelfIdsOf(favorite)
                 .mapNotNull { shelves.shelf(it)?.name }
                 .joinToString(", ")
-                .ifEmpty { "Su nessuno scaffale" },
+                .ifEmpty { stringResource(R.string.favorites_no_shelves_summary) },
             onEditShelves = {
                 shelvesFor = favorite
                 actionsFor = null
@@ -400,18 +402,19 @@ private fun UnmatchedAniListHeader(count: Int, expanded: Boolean, onToggle: () -
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Senza scan · $count",
+                text = stringResource(R.string.favorites_unmatched_header, count),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = if (expanded) "Comprimi" else "Espandi",
+                contentDescription = stringResource(
+                    if (expanded) R.string.favorites_collapse else R.string.favorites_expand,
+                ),
             )
         }
         Text(
-            text = "Preferiti del tuo account AniList che nessuna fonte attiva ha. " +
-                "Tocca un titolo per cercarlo di nuovo.",
+            text = stringResource(R.string.favorites_unmatched_description),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -432,5 +435,9 @@ private fun manualReadingState(
     return override.state.takeIf { it == shownByKey[favorite.canonicalKey()] }
 }
 
+@Composable
 private fun readingStateSummary(shown: FavoriteReadingState, manual: FavoriteReadingState?): String =
-    if (manual != null) "${shown.label} · scelto da te" else "${shown.label} · automatico"
+    stringResource(
+        if (manual != null) R.string.favorites_reading_state_manual else R.string.favorites_reading_state_auto,
+        stringResource(shown.labelRes),
+    )

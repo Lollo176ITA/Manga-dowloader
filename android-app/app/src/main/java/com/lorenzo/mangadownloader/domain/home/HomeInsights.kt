@@ -1,15 +1,15 @@
 package com.lorenzo.mangadownloader.domain.home
 
+import android.content.res.Resources
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
+import com.lorenzo.mangadownloader.domain.dayLabel
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
 import com.lorenzo.mangadownloader.domain.reading.seedReadingMemory
 import java.math.BigDecimal
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Calcoli puri dei blocchi Home "Statistiche", "Letti di recente" e "Da finire" (pattern
@@ -147,28 +147,21 @@ fun computeReadingHistory(
 }
 
 /** Etichetta di avanzamento di un record: "Completato", "pagina X di Y" o "In corso". */
-fun ReadChapterMemory.progressLabel(): String = when {
-    isRead -> "Completato"
+fun ReadChapterMemory.progressLabel(resources: Resources): String = when {
+    isRead -> resources.getString(R.string.common_progress_completed)
     pageCount != null && pageCount > 0 && pagesRead > 0 ->
-        "pagina ${pagesRead.coerceAtMost(pageCount)} di $pageCount"
-    else -> "In corso"
+        resources.getString(R.string.common_progress_page, pagesRead.coerceAtMost(pageCount), pageCount)
+    else -> resources.getString(R.string.common_progress_reading)
 }
 
 /** Etichetta del gruppo-giorno nella pagina Cronologia: "Oggi", "Ieri" o data estesa. */
 fun historyDayLabel(
     lastReadAtMillis: Long,
     nowMillis: Long,
+    resources: Resources,
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): String {
     val day = Instant.ofEpochMilli(lastReadAtMillis).atZone(zoneId).toLocalDate()
     val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-    return when (day) {
-        today -> "Oggi"
-        today.minusDays(1) -> "Ieri"
-        else -> day.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN))
-    }
+    return dayLabel(day, today, resources)
 }
-
-/** Numeri delle tile Statistiche con separatore migliaia italiano (4.820). */
-fun formatStatNumber(value: Int): String =
-    NumberFormat.getIntegerInstance(Locale.ITALIAN).format(value.toLong())

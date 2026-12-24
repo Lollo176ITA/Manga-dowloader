@@ -4,11 +4,17 @@ import android.content.Context
 import android.os.Environment
 import android.os.StatFs
 import androidx.core.content.edit
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.DownloadPlan
+import com.lorenzo.mangadownloader.data.model.UserFacingIOException
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.identityKey
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -113,7 +119,7 @@ object DownloadStorage {
 
     fun libraryRoot(context: Context): File {
         val root = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: throw IllegalStateException("Cartella download dell'app non disponibile")
+            ?: throw UserFacingStateException("Cartella download dell'app non disponibile", UserMessage(R.string.error_storage_unavailable))
         return File(root, LIBRARY_FOLDER_NAME).apply { mkdirs() }
     }
 
@@ -615,6 +621,45 @@ class LibraryRepository(
         return chapterId
     }
 
+    /**
+     * Letto/non letto a mano dalla scheda, senza scaricare i capitoli: aggiorna in un colpo solo
+     * gli stessi set di [markStreamingChapterRead].
+     */
+    fun setStreamingChaptersRead(
+        seriesKey: String,
+        sourceId: String,
+        mangaUrl: String,
+        chapters: List<ChapterEntry>,
+        read: Boolean,
+    ) {
+        val ids = chapters.mapTo(HashSet()) { DownloadStorage.stableChapterId(it) }
+        val numbers = chapters.mapTo(HashSet()) { DownloadStorage.chapterNumberKey(it.displayNumber(), it.variantTag) }
+        prefs.edit {
+            listOf(
+                streamingReadPrefKey(sourceId, mangaUrl) to ids,
+                streamingReadSeriesPrefKey(seriesKey) to ids + numbers,
+            ).forEach { (key, changed) ->
+                val current = prefs.getStringSet(key, emptySet()).orEmpty()
+                putStringSet(key, if (read) current + changed else current - changed)
+            }
+        }
+    }
+
+    /** Toglie dai letti della serie anche i capitoli che non hanno più un file (letti e poi eliminati). */
+    suspend fun forgetReadChapterIds(series: DownloadedSeries, chapterIds: Set<String>) = withContext(Dispatchers.IO) {
+        updateSeriesMetadata(series.directory) { it.copy(readChapterIds = it.readChapterIds - chapterIds) }
+        invalidateCache()
+    }
+
+    /** Dimentica la pagina a cui si era arrivati: il capitolo riparte dall'inizio. */
+    fun clearReaderPagePosition(relativePath: String) {
+        prefs.edit {
+            remove(readerPageIndexPrefKey(relativePath))
+            remove(readerPageCountPrefKey(relativePath))
+            remove(readerReadAtPrefKey(relativePath))
+        }
+    }
+
     /** Sposta il set streaming per-serie da una chiave all'altra (promozione title:→anilist:). */
     fun migrateStreamingSeriesKey(oldKey: String, newKey: String) {
         val oldPrefKey = streamingReadSeriesPrefKey(oldKey)
@@ -726,7 +771,14 @@ class LibraryRepository(
         }
     }
 
+    /** Una alla volta: il capitolo preparato in anticipo e la sua apertura userebbero la stessa `.tmp`. */
+    private val readerExtractionMutex = Mutex()
+
     suspend fun extractReaderPages(chapter: DownloadedChapter): List<File> = withContext(Dispatchers.IO) {
+        readerExtractionMutex.withLock { extractReaderPagesLocked(chapter) }
+    }
+
+    private fun extractReaderPagesLocked(chapter: DownloadedChapter): List<File> {
         val cacheRoot = File(context.cacheDir, "reader-pages").apply { mkdirs() }
         val cacheDir = File(cacheRoot, DownloadStorage.readerCacheDirectoryName(chapter.relativePath))
         val existing = cacheDir.listFiles()
@@ -739,7 +791,7 @@ class LibraryRepository(
         if (existing.isNotEmpty() && existing.all { it.length() > 0L }) {
             // Rinfresca il timestamp: per l'eviction LRU questo capitolo è appena stato usato.
             cacheDir.setLastModified(System.currentTimeMillis())
-            return@withContext existing
+            return existing
         }
 
         if (cacheDir.exists()) {
@@ -799,12 +851,19 @@ class LibraryRepository(
         } catch (e: IOException) {
             // Un .cbz corrotto/troncato non deve lasciare residui su disco.
             tempDir.deleteRecursively()
-            throw IOException("Capitolo scaricato corrotto o illeggibile", e)
+            throw UserFacingIOException(
+                "Capitolo scaricato corrotto o illeggibile",
+                UserMessage(R.string.error_chapter_corrupted),
+                e,
+            )
         }
 
         if (extracted.isEmpty()) {
             tempDir.deleteRecursively()
-            throw IOException("Nessuna pagina trovata nel capitolo scaricato")
+            throw UserFacingIOException(
+                "Nessuna pagina trovata nel capitolo scaricato",
+                UserMessage(R.string.error_chapter_empty),
+            )
         }
         if (!tempDir.renameTo(cacheDir)) {
             tempDir.deleteRecursively()
@@ -813,7 +872,7 @@ class LibraryRepository(
 
         cacheDir.setLastModified(System.currentTimeMillis())
         evictOldReaderPageCaches(cacheRoot, justExtracted = cacheDir)
-        extracted
+        return extracted
             .map { File(cacheDir, it.name) }
             .sortedBy { it.name }
     }

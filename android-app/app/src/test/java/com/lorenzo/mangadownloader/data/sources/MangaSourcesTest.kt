@@ -834,6 +834,77 @@ class MangaSourcesTest {
     }
 
     @Test
+    fun vyMangaSearchResults_mapsRedesignedCards() {
+        // Markup reale di mangavyvy.com dopo il restyling (2026-12).
+        val results = VyMangaSource.parseSearchResults(
+            """
+            <div class="row book-list">
+              <div class="col-lg-2 col-md-3  col-4 ">
+                <article class="comic-card tw:group">
+                  <a href="/manga/one-piece-lqj66v1" class="tw:block">
+                    <div class="tw:relative">
+                      <img class=" v2-cover" src="https://pvzcdelcc.xyz/web/cover/55/thumbnail.png" data-loaded="true" title="One Piece" alt="One Piece">
+                      <span class="v2-card-updated" title="Updated 1mo ago">1mo</span>
+                    </div>
+                    <h3 class="tw:mt-2">One Piece</h3>
+                    <p class="tw:mt-0.5">Ch. 1199</p>
+                  </a>
+                </article>
+              </div>
+            </div>
+            """.trimIndent(),
+            "https://mangavyvy.com/search?q=one+piece",
+        )
+
+        val result = results.single()
+        assertEquals("One Piece", result.title)
+        assertEquals("https://vymanga.com/manga/one-piece-lqj66v1", result.mangaUrl)
+        assertEquals("https://pvzcdelcc.xyz/web/cover/55/thumbnail.png", result.coverUrl)
+    }
+
+    @Test
+    fun vyMangaMangaDetails_readsRedesignedPage() {
+        val details = VyMangaSource.parseMangaDetails(
+            """
+            <html><head>
+              <meta property="og:image" content="https://pvzcdelcc.xyz/og.png">
+              <meta property="og:description" content="Read One Piece Chapter 1199 online free. Gol D. Roger, a man...">
+            </head><body>
+              <div class="v2-manga-hero">
+                <img class="manga-cover-bg" src="https://pvzcdelcc.xyz/web/cover/55/bg.png">
+                <img class="manga-cover-main tw:relative" src="https://pvzcdelcc.xyz/web/cover/55/thumbnail.png">
+                <div class="v2-hero-head">
+                  <h1 class="title tw:m-0">One Piece</h1>
+                  <div>
+                    <span><i class="fas fa-bookmark"></i> 6,735 followers</span>
+                    <span><span class="tw:rounded-full">Ongoing</span></span>
+                  </div>
+                </div>
+              </div>
+              <div class="summary"><p class="title">Summary</p><div class="content"> Gol D. Roger, a man referred to as the "Pirate King". </div></div>
+              <div class="div-chapter mt-5" id="v2-chapters"><div class="list-group v2-ch-list">
+                <a class="list-group-item list-chapter" href="https://aovheroes.com/rds/br/rdsd?data=B" id="chapter-2"><span class="v2-ch-name"><b>Chapter 2</b>: May 5, 2020 </span> <span class="v2-ch-date">Nov 19, 2026</span></a>
+                <a class="list-group-item list-chapter v2-ch-extra" href="https://aovheroes.com/rds/br/rdsd?data=A" id="chapter-1"><span class="v2-ch-name"><b>Chapter 1</b>: Romance Dawn </span> <span class="v2-ch-date">Dec 26, 2021</span></a>
+              </div></div>
+            </body></html>
+            """.trimIndent(),
+            "https://vymanga.com/manga/one-piece-lqj66v1",
+        )
+
+        assertEquals("One Piece", details.title)
+        assertEquals("https://pvzcdelcc.xyz/web/cover/55/thumbnail.png", details.coverUrl)
+        assertEquals(MangaPublicationStatus.ONGOING, details.status)
+        assertEquals("Gol D. Roger, a man referred to as the \"Pirate King\".", details.description)
+        assertEquals(listOf("1", "2"), details.chapters.map { it.numberText })
+        // La data è quella della colonna, non quella che compare nel titolo del capitolo.
+        assertEquals(
+            java.time.LocalDate.of(2026, 11, 19).atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli(),
+            details.chapters.last().publishedAtMillis,
+        )
+    }
+
+    @Test
     fun vyMangaMangaDetails_sortsChaptersAscendingAndBuildsSyntheticUrls() {
         val details = VyMangaSource.parseMangaDetails(
             """

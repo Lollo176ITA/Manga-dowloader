@@ -5,7 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +18,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -41,12 +44,14 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
@@ -80,23 +85,35 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.work.WorkInfo
 import coil3.compose.AsyncImage
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.FavoriteManga
+import com.lorenzo.mangadownloader.app.MangaInfoDialogState
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.model.ReaderChapter
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
+import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.reading.formatChapterDate
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
+import com.lorenzo.mangadownloader.domain.reading.localizedShortLabel
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.ui.library.SeriesDownloadStatus
 import com.lorenzo.mangadownloader.ui.library.hasReaderProgress
@@ -158,7 +175,7 @@ fun SearchField(
         trailingIcon = {
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onValueChange("") }) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Pulisci")
+                    Icon(imageVector = Icons.Default.Close, contentDescription = stringResource(R.string.app_clear))
                 }
             }
         },
@@ -280,13 +297,13 @@ fun RecentSearches(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Ricerche recenti",
+                text = stringResource(R.string.app_recent_searches),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onClear) {
-                Text("Cancella")
+                Text(stringResource(R.string.app_recent_searches_clear))
             }
         }
         queries.forEach { query ->
@@ -325,6 +342,8 @@ fun SeriesHeader(
     // Slot opzionale renderizzato nella colonna a destra della cover, sotto lo stato
     // (es. il selettore fonte nella schermata dettaglio).
     belowStatus: (@Composable () -> Unit)? = null,
+    // Azione sulla copertina (es. "Continua a leggere"): non toglie spazio alla lista sotto.
+    coverAction: CoverAction? = null,
 ) {
     Row(
         modifier = Modifier
@@ -332,14 +351,22 @@ fun SeriesHeader(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(
-            model = coverModel,
-            title = title,
+        Box(
             modifier = Modifier
                 .width(104.dp)
                 .height(156.dp)
-                .clip(MaterialTheme.shapes.extraLarge),
-        )
+                .clip(MaterialTheme.shapes.extraLarge)
+                .then(
+                    coverAction?.let { action ->
+                        Modifier
+                            .clickable(role = Role.Button, onClick = action.onClick)
+                            .semantics { contentDescription = action.description }
+                    } ?: Modifier,
+                ),
+        ) {
+            CoverImage(model = coverModel, title = title, modifier = Modifier.fillMaxSize())
+            coverAction?.let { CoverActionStrip(it.label, Modifier.align(Alignment.BottomCenter)) }
+        }
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -372,10 +399,42 @@ fun SeriesHeader(
             IconButton(onClick = downloadAll) {
                 Icon(
                     imageVector = Icons.Default.Download,
-                    contentDescription = "Scarica tutto il manga",
+                    contentDescription = stringResource(R.string.app_download_whole_manga),
                 )
             }
         }
+    }
+}
+
+/** Azione della copertina in [SeriesHeader]: [label] è la striscia, [description] la legge TalkBack. */
+data class CoverAction(val label: String, val description: String, val onClick: () -> Unit)
+
+@Composable
+private fun CoverActionStrip(label: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelLarge
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Default.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(18.dp),
+        )
+        // La copertina è stretta: coi testi grandi o i numeri lunghi si rimpicciolisce, non si taglia.
+        Text(
+            text = label,
+            style = style,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+        )
     }
 }
 
@@ -442,7 +501,7 @@ internal fun InfoBadge(
     ) {
         Icon(
             imageVector = Icons.Default.Info,
-            contentDescription = "Informazioni su $title",
+            contentDescription = stringResource(R.string.app_info_about, title),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -480,7 +539,9 @@ fun FavoriteToggleBadge(
     ) {
         Icon(
             imageVector = if (isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
-            contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+            contentDescription = stringResource(
+                if (isFavorite) R.string.app_favorite_remove else R.string.app_favorite_add,
+            ),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -502,9 +563,9 @@ fun FavoriteCard(
         coverModel = favorite.coverUrl,
         title = favorite.title,
         onClick = onClick,
-        onClickLabel = "Apri",
+        onClickLabel = stringResource(R.string.app_open),
         onLongClick = onLongClick,
-        onLongClickLabel = "Altre azioni",
+        onLongClickLabel = stringResource(R.string.app_more_actions),
         bottomStartBadge = notice?.let { { FavoriteNoticeBadge(notice = it) } },
         topEndBadge = onMoreActions?.let { actions ->
             {
@@ -519,7 +580,7 @@ fun FavoriteCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Altre azioni",
+                        contentDescription = stringResource(R.string.app_more_actions),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
@@ -533,7 +594,7 @@ fun FavoriteCard(
             val state = readingState ?: FavoriteReadingState.TO_READ
             Icon(
                 imageVector = state.icon(),
-                contentDescription = state.label,
+                contentDescription = stringResource(state.labelRes),
                 tint = state.iconTint(),
                 modifier = Modifier.size(16.dp),
             )
@@ -569,7 +630,7 @@ fun FavoriteNoticeBadge(
     ) {
         Icon(
             imageVector = notice.icon(),
-            contentDescription = notice.label,
+            contentDescription = notice.label(LocalResources.current),
             tint = content,
             modifier = Modifier.size(14.dp),
         )
@@ -611,8 +672,9 @@ fun FavoriteReadingState.iconTint(): Color = when (this) {
  */
 @Composable
 private fun ChapterDateLabel(publishedAtMillis: Long?) {
+    val resources = LocalResources.current
     val label = publishedAtMillis?.let { millis ->
-        remember(millis) { formatChapterDate(millis, System.currentTimeMillis()) }
+        remember(millis, resources) { formatChapterDate(millis, System.currentTimeMillis(), resources) }
     } ?: return
     Text(
         text = label,
@@ -638,27 +700,49 @@ fun ChapterRow(
     isDownloaded: Boolean = false,
     isRead: Boolean = false,
     onDownload: (() -> Unit)? = null,
+    onSetRead: ((Boolean) -> Unit)? = null,
+    onMarkReadUpTo: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    var readMenuExpanded by remember(chapter.url) { mutableStateOf(false) }
     val containerColor = if (isDownloaded || isRead) {
         MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
+    val readChapterLabel = stringResource(R.string.app_read_chapter)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClickLabel = "Leggi il capitolo", onClick = onClick),
+            .combinedClickable(
+                onClickLabel = readChapterLabel,
+                onClick = onClick,
+                onLongClickLabel = stringResource(R.string.app_read_state_options),
+                onLongClick = if (onSetRead != null) {
+                    { readMenuExpanded = true }
+                } else {
+                    null
+                },
+            ),
         color = containerColor,
     ) {
+        if (onSetRead != null) {
+            ReadStateMenu(
+                expanded = readMenuExpanded,
+                isRead = isRead,
+                onDismiss = { readMenuExpanded = false },
+                onSetRead = onSetRead,
+                onMarkReadUpTo = onMarkReadUpTo,
+            )
+        }
         Row(
             modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = chapter.displayShortLabel(),
+                text = chapter.localizedShortLabel(LocalResources.current),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
@@ -667,7 +751,7 @@ fun ChapterRow(
             if (isRead) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Capitolo letto",
+                    contentDescription = stringResource(R.string.app_chapter_read),
                     tint = ReadGreen,
                     modifier = Modifier
                         .padding(start = 8.dp)
@@ -675,19 +759,20 @@ fun ChapterRow(
                 )
             }
             when {
+                // Stesso ingombro del pulsante di download: a fine download la riga non si accorcia.
                 isDownloaded -> Icon(
                     imageVector = Icons.Default.DownloadDone,
-                    contentDescription = "Capitolo scaricato",
+                    contentDescription = stringResource(R.string.app_chapter_downloaded),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .padding(start = 8.dp, end = 12.dp)
+                        .minimumInteractiveComponentSize()
                         .size(22.dp),
                 )
 
                 onDownload != null -> IconButton(onClick = onDownload) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Scarica il capitolo",
+                        contentDescription = stringResource(R.string.app_download_chapter),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
@@ -695,6 +780,39 @@ fun ChapterRow(
 
                 else -> Spacer(modifier = Modifier.width(12.dp))
             }
+        }
+    }
+}
+
+/** Menu del tocco prolungato su un capitolo: letto o non letto a mano, senza aprirlo. */
+@Composable
+private fun ReadStateMenu(
+    expanded: Boolean,
+    isRead: Boolean,
+    onDismiss: () -> Unit,
+    onSetRead: (Boolean) -> Unit,
+    onMarkReadUpTo: (() -> Unit)?,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (isRead) R.string.app_mark_unread else R.string.app_mark_read)) },
+            leadingIcon = {
+                Icon(if (isRead) Icons.Default.RemoveDone else Icons.Default.Done, contentDescription = null)
+            },
+            onClick = {
+                onDismiss()
+                onSetRead(!isRead)
+            },
+        )
+        if (onMarkReadUpTo != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.app_mark_read_up_to)) },
+                leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onMarkReadUpTo()
+                },
+            )
         }
     }
 }
@@ -722,6 +840,7 @@ fun DownloadedChapterRow(
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(
                 onClick = onOpen,
+                onLongClickLabel = stringResource(R.string.app_read_state_options),
                 onLongClick = if (onSetRead != null) {
                     { readMenuExpanded = true }
                 } else {
@@ -731,47 +850,20 @@ fun DownloadedChapterRow(
         color = containerColor,
     ) {
         if (onSetRead != null) {
-            DropdownMenu(
+            ReadStateMenu(
                 expanded = readMenuExpanded,
-                onDismissRequest = { readMenuExpanded = false },
-            ) {
-                if (chapter.isRead) {
-                    DropdownMenuItem(
-                        text = { Text("Segna come non letto") },
-                        leadingIcon = { Icon(Icons.Default.RemoveDone, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onSetRead(false)
-                        },
-                    )
-                } else {
-                    DropdownMenuItem(
-                        text = { Text("Segna come letto") },
-                        leadingIcon = { Icon(Icons.Default.Done, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onSetRead(true)
-                        },
-                    )
-                }
-                if (onMarkReadUpTo != null) {
-                    DropdownMenuItem(
-                        text = { Text("Segna come letti fino a qui") },
-                        leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
-                        onClick = {
-                            readMenuExpanded = false
-                            onMarkReadUpTo()
-                        },
-                    )
-                }
-            }
+                isRead = chapter.isRead,
+                onDismiss = { readMenuExpanded = false },
+                onSetRead = onSetRead,
+                onMarkReadUpTo = onMarkReadUpTo,
+            )
         }
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = chapter.title,
+                text = localizedChapterLabel(chapter.title, LocalResources.current),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
@@ -785,7 +877,7 @@ fun DownloadedChapterRow(
                     chapter.isReaderCompleted() -> {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Completato",
+                            contentDescription = stringResource(R.string.common_progress_completed),
                             tint = ReadGreen,
                             modifier = Modifier.size(22.dp),
                         )
@@ -793,7 +885,7 @@ fun DownloadedChapterRow(
                     chapter.hasReaderProgress() -> {
                         Icon(
                             imageVector = Icons.Default.Bookmark,
-                            contentDescription = chapter.readerProgressDescription(),
+                            contentDescription = chapter.readerProgressDescription(LocalResources.current),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
@@ -804,7 +896,7 @@ fun DownloadedChapterRow(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Elimina capitolo",
+                    contentDescription = stringResource(R.string.app_delete_chapter),
                 )
             }
         }
@@ -834,13 +926,13 @@ fun ReaderChapterNavigationRow(
                 contentDescription = null,
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Precedente")
+            Text(stringResource(R.string.app_previous))
         }
         TextButton(
             onClick = onOpenNext,
             enabled = nextChapter != null,
         ) {
-            Text("Successivo")
+            Text(stringResource(R.string.app_next))
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
@@ -870,10 +962,24 @@ fun DownloadedSeriesActionBar(
         ) {
             Text(
                 text = when {
-                    totalCount == 0 -> "Nessun capitolo disponibile"
-                    readCount == 0 -> "$totalCount capitoli scaricati"
-                    readCount >= totalCount -> "Completato · $readCount / $totalCount capitoli"
-                    else -> "$readCount / $totalCount capitoli letti"
+                    totalCount == 0 -> stringResource(R.string.app_no_chapters_available)
+                    readCount == 0 -> pluralStringResource(
+                        R.plurals.app_chapters_downloaded,
+                        totalCount,
+                        totalCount,
+                    )
+                    readCount >= totalCount -> pluralStringResource(
+                        R.plurals.app_series_completed,
+                        totalCount,
+                        readCount,
+                        totalCount,
+                    )
+                    else -> pluralStringResource(
+                        R.plurals.app_chapters_read,
+                        totalCount,
+                        readCount,
+                        totalCount,
+                    )
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -888,7 +994,7 @@ fun DownloadedSeriesActionBar(
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Inizio")
+                    Text(stringResource(R.string.app_start_from_beginning))
                 }
                 FilledTonalButton(
                     onClick = { resumeChapter?.let(onOpenChapter) },
@@ -896,7 +1002,7 @@ fun DownloadedSeriesActionBar(
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large,
                 ) {
-                    Text("Riprendi")
+                    Text(stringResource(R.string.app_resume))
                 }
             }
         }
@@ -942,7 +1048,7 @@ fun SeriesActionsMenu(
         IconButton(onClick = onExpand) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = "Azioni manga",
+                contentDescription = stringResource(R.string.app_manga_actions),
             )
         }
         DropdownMenu(
@@ -950,26 +1056,26 @@ fun SeriesActionsMenu(
             onDismissRequest = onDismiss,
         ) {
             DropdownMenuItem(
-                text = { Text("Info") },
+                text = { Text(stringResource(R.string.app_info)) },
                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                 onClick = onShowInfo,
             )
             if (onMarkAllRead != null) {
                 DropdownMenuItem(
-                    text = { Text("Segna tutti come letti") },
+                    text = { Text(stringResource(R.string.app_mark_all_read)) },
                     leadingIcon = { Icon(Icons.Default.DoneAll, contentDescription = null) },
                     onClick = onMarkAllRead,
                 )
             }
             if (onDeleteReadChapters != null) {
                 DropdownMenuItem(
-                    text = { Text("Elimina capitoli letti") },
+                    text = { Text(stringResource(R.string.app_delete_read_chapters)) },
                     leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
                     onClick = onDeleteReadChapters,
                 )
             }
             DropdownMenuItem(
-                text = { Text("Elimina") },
+                text = { Text(stringResource(R.string.common_delete)) },
                 leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                 onClick = onDelete,
             )
@@ -984,9 +1090,18 @@ fun SeriesDownloadSummary(
 ) {
     val supporting = when {
         status.state == WorkInfo.State.RUNNING && status.totalChapters > 0 ->
-            "${status.doneChapters} / ${status.totalChapters} capitoli"
+            pluralStringResource(
+                R.plurals.app_download_progress,
+                status.totalChapters,
+                status.doneChapters,
+                status.totalChapters,
+            )
         status.state == WorkInfo.State.ENQUEUED || status.state == WorkInfo.State.BLOCKED ->
-            if (status.requestCount > 1) "In coda (${status.requestCount})" else "In coda"
+            if (status.requestCount > 1) {
+                stringResource(R.string.app_queued_count, status.requestCount)
+            } else {
+                stringResource(R.string.app_queued)
+            }
         else -> null
     }
 
@@ -1024,9 +1139,50 @@ fun SeriesDownloadSummary(
         ) {
             Icon(
                 imageVector = Icons.Default.Stop,
-                contentDescription = "Ferma download",
+                contentDescription = stringResource(R.string.app_stop_download),
                 modifier = Modifier.size(18.dp),
             )
         }
     }
+}
+
+/** Finestra con la trama: dalla "i" delle card di ricerca e della barra della scheda. */
+@Composable
+internal fun MangaInfoDialog(
+    info: MangaInfoDialogState,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(info.title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                when {
+                    info.isLoading -> {
+                        AppLoadingIndicator(modifier = Modifier.padding(vertical = 16.dp))
+                        Text(stringResource(R.string.search_info_loading))
+                    }
+                    !info.errorMessage.isNullOrBlank() -> {
+                        Text(info.errorMessage)
+                    }
+                    info.description.isNullOrBlank() -> {
+                        Text(stringResource(R.string.search_info_unavailable))
+                    }
+                    else -> {
+                        Text(remember(info.description) { plainSynopsis(info.description) }.orEmpty())
+                    }
+                }
+            }
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
+            }
+        },
+    )
 }

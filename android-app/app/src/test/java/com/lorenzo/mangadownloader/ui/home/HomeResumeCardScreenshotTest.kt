@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 /** La card "Riprendi" della Home, nelle due taglie: riferimento visivo per il widget. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w320dp-h400dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "it-w320dp-h400dp-xxhdpi")
 class HomeResumeCardScreenshotTest {
 
     @get:Rule

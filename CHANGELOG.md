@@ -6,19 +6,38 @@
 
 ## 2026-12-22
 
+### Aggiunto
+
+- Nella scheda del manga la copertina indica il capitolo da cui riprendere: toccala per continuare dalla pagina a cui eri arrivato. La "i" in alto apre la trama.
+- Tieni premuto un capitolo nella scheda per segnarlo come letto o non letto, o per segnare come letti tutti quelli fino a lì, anche senza scaricarli.
+- Finito l'ultimo capitolo scaricato, "Successivo" continua online.
+- L'app è disponibile anche in inglese. Segue la lingua del telefono; da Android 13 puoi sceglierla in Impostazioni > Aspetto > Lingua.
+- L'app chiede il permesso prima di inviare la segnalazione di un crash. Puoi cambiare idea in Impostazioni > Privacy e controllo genitori, dove trovi anche l'informativa privacy.
+
 ### Migliorato
 
 - "Leggi" nel menu di un preferito apre subito il capitolo successivo all'ultimo che hai letto, scaricato o in streaming. Prima scaricava sempre i primi tre capitoli. Senza connessione apre il prossimo capitolo già scaricato.
 - La pagina Aggiornamenti avvisa quando il controllo dei nuovi capitoli è spento e permette di attivarlo da lì.
 - Il controllo dei nuovi capitoli è più affidabile con molti preferiti: un sito che non risponde non rallenta più tutti gli altri, e si parte dai preferiti che aspettano da più tempo.
 - L'app si avvia più rapidamente.
+- Girare pagina è più fluido con tanti preferiti e capitoli letti, soprattutto con il filtro per adulti acceso.
+- Il capitolo scaricato successivo si apre subito, anche quando è molto pesante.
 
 ### Corretto
 
+- VyManga funziona di nuovo: il sito ha cambiato aspetto e la ricerca non trovava più niente.
+- A schermo intero la barra col titolo non lampeggia più quando cambi capitolo.
+- Leggendo online, le pagine non spariscono più per un attimo quando il capitolo finisce di caricarsi.
+- "Precedente" e "Successivo" non spariscono più se un download finisce mentre leggi online.
+- La modalità di lettura scelta per un manga resta la stessa tra capitoli scaricati e online.
+- Le trame non mostrano più pezzi di codice.
+- Nella scheda del manga i capitoli scaricati hanno righe alte come gli altri.
 - Il backup automatico di Android non si blocca più quando hai capitoli scaricati: salva preferiti, impostazioni e progressi, senza i file dei capitoli.
 - Download automatico e pulizia intelligente funzionano anche aprendo il capitolo da "Riprendi", dal widget, dalla cronologia o dalla scheda del manga.
 - Scaricare la stessa serie da due fonti diverse non confonde più la fonte della serie. Le serie già interessate si sistemano da sole.
 - "Vai ai preferiti" nella pagina Aggiornamenti apre i preferiti invece della ricerca.
+- Con i caratteri grandi, o su un telefono stretto, i pulsanti delle impostazioni, del pannello del lettore e dell'ordinamento della Libreria non tagliano più le parole.
+- TalkBack legge il nome dei pulsanti "Scarica…" nella scheda del manga e "Ferma download" in Libreria.
 
 ## 2026-12-16
 

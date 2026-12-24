@@ -1,47 +1,46 @@
 package com.lorenzo.mangadownloader.ui.search
 
-import androidx.compose.foundation.rememberScrollState
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.lorenzo.mangadownloader.app.MangaInfoDialogState
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
 import com.lorenzo.mangadownloader.data.sources.MangaSourceLanguage
 import com.lorenzo.mangadownloader.data.sources.SearchScope
 import com.lorenzo.mangadownloader.domain.series.GroupedSearchResult
-import com.lorenzo.mangadownloader.ui.components.AppLoadingIndicator
 import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
+import com.lorenzo.mangadownloader.ui.components.MangaInfoDialog
 import com.lorenzo.mangadownloader.ui.components.RecentSearches
 import com.lorenzo.mangadownloader.ui.components.ResultCard
 import com.lorenzo.mangadownloader.ui.components.SearchField
@@ -84,7 +83,7 @@ fun SearchScreen(
     ) {
         SearchField(
             value = state.query,
-            placeholder = "Cerca manga",
+            placeholder = stringResource(R.string.search_placeholder),
             onValueChange = onQueryChange,
             modifier = tutorialAnchorFor(TutorialAnchor.SEARCH_BAR),
             // Invio dalla tastiera = conferma subito: bypassa il debounce e libera lo schermo.
@@ -119,9 +118,9 @@ fun SearchScreen(
                     state.searchError != null && state.groupedResults.isEmpty() -> {
                         EmptyState(
                             icon = Icons.Default.CloudOff,
-                            title = "Ricerca non riuscita",
+                            title = stringResource(R.string.search_failed_title),
                             description = state.searchError,
-                            actionLabel = "Riprova",
+                            actionLabel = stringResource(R.string.common_retry),
                             onAction = onRefresh,
                         )
                     }
@@ -130,7 +129,11 @@ fun SearchScreen(
                         val firstKey = state.groupedResults.first().seriesKey
                         Column(modifier = Modifier.fillMaxSize()) {
                             Text(
-                                text = "${state.groupedResults.size} risultati ${scope.resultsCaption()}",
+                                text = pluralStringResource(
+                                    scope.resultsCaptionRes(),
+                                    state.groupedResults.size,
+                                    state.groupedResults.size,
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 16.dp, top = 4.dp),
@@ -163,7 +166,11 @@ fun SearchScreen(
                                             // il badge dice quante, altrimenti la sigla fonte
                                             // come prima (due edizioni diverse restano distinte).
                                             sourceLabel = if (group.results.size > 1) {
-                                                "${group.results.size} fonti"
+                                                pluralStringResource(
+                                                    R.plurals.search_source_count,
+                                                    group.results.size,
+                                                    group.results.size,
+                                                )
                                             } else {
                                                 MangaSourceCatalog.shortDisplayName(primary.sourceId)
                                             },
@@ -183,18 +190,17 @@ fun SearchScreen(
                         } else {
                             EmptyState(
                                 icon = Icons.Default.Search,
-                                title = "Cerca un manga",
-                                description = "Digita il titolo nella barra qui sopra per trovare manga da leggere o scaricare.",
+                                title = stringResource(R.string.search_start_title),
+                                description = stringResource(R.string.search_start_description),
                             )
                         }
                     }
                     scope == SearchScope.ALL -> {
                         EmptyState(
                             icon = Icons.Default.SearchOff,
-                            title = "Nessun risultato",
-                            description = "Nessun manga trovato per \"$trimmed\" su nessuna fonte. " +
-                                "Prova con un altro titolo.",
-                            actionLabel = "Cancella ricerca",
+                            title = stringResource(R.string.search_no_results_title),
+                            description = stringResource(R.string.search_no_results_any, trimmed),
+                            actionLabel = stringResource(R.string.search_clear),
                             onAction = { onQueryChange("") },
                         )
                     }
@@ -204,12 +210,11 @@ fun SearchScreen(
                         // la ricerca a tutte in 1 tap.
                         EmptyState(
                             icon = Icons.Default.SearchOff,
-                            title = "Nessun risultato",
-                            description = "Nessun manga trovato per \"$trimmed\" " +
-                                "${scope.emptyResultsPlace()}.",
-                            actionLabel = "Cerca su tutte le fonti",
+                            title = stringResource(R.string.search_no_results_title),
+                            description = stringResource(scope.emptyResultsRes(), trimmed),
+                            actionLabel = stringResource(R.string.search_all_sources),
                             onAction = onSelectAllSources,
-                            secondaryActionLabel = "Cancella ricerca",
+                            secondaryActionLabel = stringResource(R.string.search_clear),
                             onSecondaryAction = { onQueryChange("") },
                         )
                     }
@@ -226,18 +231,20 @@ fun SearchScreen(
     }
 }
 
-/** Complemento per la caption "N risultati …" della ricerca aggregata. */
-private fun SearchScope.resultsCaption(): String = when (language) {
-    MangaSourceLanguage.ITA -> "dalle fonti in italiano"
-    MangaSourceLanguage.ENG -> "dalle fonti in inglese"
-    null -> "da tutte le fonti"
+/** Caption "N risultati …" della ricerca aggregata. */
+@PluralsRes
+private fun SearchScope.resultsCaptionRes(): Int = when (language) {
+    MangaSourceLanguage.ITA -> R.plurals.search_results_ita
+    MangaSourceLanguage.ENG -> R.plurals.search_results_eng
+    null -> R.plurals.search_results_all
 }
 
-/** Complemento di luogo per lo stato vuoto "Nessun manga trovato per \"q\" …". */
-private fun SearchScope.emptyResultsPlace(): String = when (language) {
-    MangaSourceLanguage.ITA -> "sulle fonti in italiano"
-    MangaSourceLanguage.ENG -> "sulle fonti in inglese"
-    null -> "su tutte le fonti"
+/** Descrizione dello stato vuoto "Nessun manga trovato per \"q\" …". */
+@StringRes
+private fun SearchScope.emptyResultsRes(): Int = when (language) {
+    MangaSourceLanguage.ITA -> R.string.search_no_results_ita
+    MangaSourceLanguage.ENG -> R.string.search_no_results_eng
+    null -> R.string.search_no_results_all
 }
 
 /**
@@ -260,7 +267,7 @@ private fun SearchScopeChips(
             FilterChip(
                 selected = scope == SearchScope.ALL,
                 onClick = onSelectAllSources,
-                label = { Text("Tutte") },
+                label = { Text(stringResource(R.string.search_scope_all)) },
             )
         }
         items(languages, key = { "lang_${it.name}" }) { language ->
@@ -273,54 +280,14 @@ private fun SearchScopeChips(
     }
 }
 
-@Composable
-private fun MangaInfoDialog(
-    info: MangaInfoDialogState,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(info.title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                when {
-                    info.isLoading -> {
-                        AppLoadingIndicator(modifier = Modifier.padding(vertical = 16.dp))
-                        Text("Caricamento trama...")
-                    }
-                    !info.errorMessage.isNullOrBlank() -> {
-                        Text(info.errorMessage)
-                    }
-                    info.description.isNullOrBlank() -> {
-                        Text("Trama non disponibile.")
-                    }
-                    else -> {
-                        Text(info.description)
-                    }
-                }
-            }
-        },
-        shape = MaterialTheme.shapes.extraLarge,
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Chiudi")
-            }
-        },
-    )
-}
-
 /** Al posto della ricerca, sotto controllo parentale e prima del PIN. */
 @Composable
 fun SearchLockedContent(padding: PaddingValues, onUnlock: () -> Unit) {
     EmptyState(
         icon = Icons.Default.Lock,
-        title = "Ricerca protetta",
-        description = "Il controllo genitori chiede il PIN per cercare nuovi manga.",
-        actionLabel = "Sblocca",
+        title = stringResource(R.string.search_locked_title),
+        description = stringResource(R.string.search_locked_description),
+        actionLabel = stringResource(R.string.search_unlock),
         onAction = onUnlock,
         modifier = Modifier.padding(padding),
     )

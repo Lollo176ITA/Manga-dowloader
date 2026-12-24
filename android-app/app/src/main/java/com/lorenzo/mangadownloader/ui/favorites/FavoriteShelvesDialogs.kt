@@ -29,8 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.domain.series.FavoriteShelf
 import com.lorenzo.mangadownloader.domain.series.MAX_SHELF_NAME_LENGTH
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
@@ -61,10 +64,10 @@ internal fun ShelfNameDialog(
                     rejected = false
                 },
                 singleLine = true,
-                label = { Text("Nome") },
+                label = { Text(stringResource(R.string.favorites_shelf_name_label)) },
                 isError = rejected,
                 supportingText = if (rejected) {
-                    { Text("Scegli un nome non vuoto e non già usato") }
+                    { Text(stringResource(R.string.favorites_shelf_name_error)) }
                 } else {
                     null
                 },
@@ -77,7 +80,7 @@ internal fun ShelfNameDialog(
             ) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annulla") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
 }
@@ -96,7 +99,7 @@ internal fun ShelfPickerDialog(
     var creating by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Scaffali") },
+        title = { Text(stringResource(R.string.favorites_shelves_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(
@@ -131,22 +134,22 @@ internal fun ShelfPickerDialog(
                 TextButton(onClick = { creating = true }) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Nuovo scaffale")
+                    Text(stringResource(R.string.favorites_new_shelf))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(selected) }) { Text("Salva") }
+            TextButton(onClick = { onConfirm(selected) }) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annulla") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
     if (creating) {
         ShelfNameDialog(
-            title = "Nuovo scaffale",
+            title = stringResource(R.string.favorites_new_shelf),
             initialName = "",
-            confirmLabel = "Crea",
+            confirmLabel = stringResource(R.string.favorites_create),
             onConfirm = { name ->
                 val id = onCreateShelf(name) ?: return@ShelfNameDialog false
                 // Chi crea uno scaffale da qui ci vuole mettere proprio questo preferito.
@@ -174,7 +177,7 @@ internal fun ShelvesManageDialog(
     var deleting by remember { mutableStateOf<FavoriteShelf?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Scaffali") },
+        title = { Text(stringResource(R.string.favorites_shelves_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(
@@ -184,8 +187,7 @@ internal fun ShelvesManageDialog(
             ) {
                 if (shelves.isEmpty()) {
                     Text(
-                        text = "Gli scaffali raccolgono i preferiti come vuoi tu. " +
-                            "Un preferito può stare su più scaffali.",
+                        text = stringResource(R.string.favorites_shelves_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -196,18 +198,18 @@ internal fun ShelvesManageDialog(
                             Text(shelf.name, style = MaterialTheme.typography.bodyLarge)
                             val count = countsByShelf[shelf.id] ?: 0
                             Text(
-                                text = if (count == 1) "1 preferito" else "$count preferiti",
+                                text = pluralStringResource(R.plurals.favorites_count, count, count),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         IconButton(onClick = { renaming = shelf }) {
-                            Icon(Icons.Outlined.Edit, contentDescription = "Rinomina ${shelf.name}")
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.favorites_rename_cd, shelf.name))
                         }
                         IconButton(onClick = { deleting = shelf }) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                contentDescription = "Elimina ${shelf.name}",
+                                contentDescription = stringResource(R.string.favorites_delete_cd, shelf.name),
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -216,19 +218,19 @@ internal fun ShelvesManageDialog(
                 TextButton(onClick = { creating = true }) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Nuovo scaffale")
+                    Text(stringResource(R.string.favorites_new_shelf))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
     if (creating) {
         ShelfNameDialog(
-            title = "Nuovo scaffale",
+            title = stringResource(R.string.favorites_new_shelf),
             initialName = "",
-            confirmLabel = "Crea",
+            confirmLabel = stringResource(R.string.favorites_create),
             onConfirm = { name ->
                 (onCreateShelf(name) != null).also { if (it) creating = false }
             },
@@ -237,9 +239,9 @@ internal fun ShelvesManageDialog(
     }
     renaming?.let { shelf ->
         ShelfNameDialog(
-            title = "Rinomina scaffale",
+            title = stringResource(R.string.favorites_rename_shelf_title),
             initialName = shelf.name,
-            confirmLabel = "Rinomina",
+            confirmLabel = stringResource(R.string.favorites_rename),
             onConfirm = { name ->
                 onRenameShelf(shelf.id, name).also { if (it) renaming = null }
             },
@@ -248,9 +250,9 @@ internal fun ShelvesManageDialog(
     }
     deleting?.let { shelf ->
         ConfirmationDialog(
-            title = "Elimina scaffale",
-            text = "Eliminare \"${shelf.name}\"? I preferiti restano, perdono solo questa etichetta.",
-            confirmLabel = "Elimina",
+            title = stringResource(R.string.favorites_delete_shelf_title),
+            text = stringResource(R.string.favorites_delete_shelf_text, shelf.name),
+            confirmLabel = stringResource(R.string.common_delete),
             onDismiss = { deleting = null },
             onConfirm = {
                 onDeleteShelf(shelf.id)

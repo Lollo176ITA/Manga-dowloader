@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,17 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.ParentalPinEntryState
 import com.lorenzo.mangadownloader.app.ParentalPinSetupMode
 import com.lorenzo.mangadownloader.app.ParentalPinSetupState
 import com.lorenzo.mangadownloader.data.store.FavoriteNoticeKind
 import com.lorenzo.mangadownloader.data.store.FavoriteSourceNotice
 import com.lorenzo.mangadownloader.data.update.AppUpdateInfo
+import com.lorenzo.mangadownloader.domain.reading.localizedChapterLabel
 import com.lorenzo.mangadownloader.domain.sanitizeParentalPin
 import com.lorenzo.mangadownloader.ui.library.formatBytes
 
@@ -58,10 +64,11 @@ fun DeleteChapterDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val title = localizedChapterLabel(chapterTitle, LocalResources.current)
     ConfirmationDialog(
-        title = "Elimina capitolo",
-        text = "Vuoi eliminare $chapterTitle?",
-        confirmLabel = "Elimina",
+        title = stringResource(R.string.app_delete_chapter),
+        text = stringResource(R.string.app_delete_chapter_text, title),
+        confirmLabel = stringResource(R.string.common_delete),
         onDismiss = onDismiss,
         onConfirm = onConfirm,
     )
@@ -80,13 +87,16 @@ fun DeleteReadChaptersDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val capitoli = if (readCount == 1) "1 capitolo letto" else "$readCount capitoli letti"
     ConfirmationDialog(
-        title = "Elimina capitoli letti",
-        text = "Eliminerai $capitoli di $seriesTitle, liberando ${formatBytes(freedBytes)}. " +
-            "Restano segnati come letti e potrai riscaricarli; il capitolo in corso e quelli " +
-            "non ancora letti non vengono toccati.",
-        confirmLabel = "Elimina letti",
+        title = stringResource(R.string.app_delete_read_chapters),
+        text = pluralStringResource(
+            R.plurals.app_delete_read_text,
+            readCount,
+            readCount,
+            seriesTitle,
+            formatBytes(freedBytes, LocalResources.current),
+        ),
+        confirmLabel = stringResource(R.string.app_delete_read_confirm),
         onDismiss = onDismiss,
         onConfirm = onConfirm,
     )
@@ -112,19 +122,51 @@ fun NotificationPermissionRationaleDialog(
                 tint = MaterialTheme.colorScheme.primary,
             )
         },
-        title = { Text("Attiva le notifiche") },
+        title = { Text(stringResource(R.string.app_notifications_rationale_title)) },
         text = {
-            Text(
-                "Per avvisarti quando escono nuovi capitoli dei tuoi preferiti e per " +
-                    "non interrompere i download lunghi ci serve il permesso di inviarti " +
-                    "notifiche. Puoi cambiare idea in qualsiasi momento dalle impostazioni.",
-            )
+            Text(stringResource(R.string.app_notifications_rationale_text))
         },
         confirmButton = {
-            TextButton(onClick = onAccept) { Text("Attiva") }
+            TextButton(onClick = onAccept) { Text(stringResource(R.string.app_turn_on)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Non ora") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.app_not_now)) }
+        },
+    )
+}
+
+/** Primo crash dopo l'installazione: chiede se mandare questo e i prossimi in automatico. */
+@Composable
+fun CrashReportConsentDialog(
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.app_crash_consent_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.app_crash_consent_text))
+                // Senza rientro laterale: il link resta allineato al testo.
+                TextButton(
+                    onClick = onOpenPrivacyPolicy,
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.settings_privacy_policy))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAccept) { Text(stringResource(R.string.app_crash_consent_send)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDecline) { Text(stringResource(R.string.app_crash_consent_decline)) }
         },
     )
 }
@@ -156,14 +198,14 @@ fun AvailableUpdateDialog(
             dismissOnBackPress = !isInstalling,
             dismissOnClickOutside = false,
         ),
-        title = { Text("Aggiornamento disponibile") },
+        title = { Text(stringResource(R.string.app_update_available)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(scrollState),
             ) {
-                Text("È disponibile la versione ${update.versionName}")
+                Text(stringResource(R.string.app_update_version, update.versionName))
                 if (releaseNotes.isNotEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -175,7 +217,7 @@ fun AvailableUpdateDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "Novità",
+                                text = stringResource(R.string.changelog_title),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -193,7 +235,7 @@ fun AvailableUpdateDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppLoadingIndicator(modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("Scaricamento installer...")
+                        Text(stringResource(R.string.app_update_downloading))
                     }
                 }
             }
@@ -203,7 +245,7 @@ fun AvailableUpdateDialog(
                 onClick = onConfirm,
                 enabled = !isInstalling,
             ) {
-                Text("Aggiorna")
+                Text(stringResource(R.string.app_update_confirm))
             }
         },
         dismissButton = {
@@ -211,7 +253,7 @@ fun AvailableUpdateDialog(
                 onClick = onDismiss,
                 enabled = !isInstalling,
             ) {
-                Text("Più tardi")
+                Text(stringResource(R.string.app_update_later))
             }
         },
     )
@@ -226,9 +268,9 @@ fun ParentalPinSetupDialog(
     onConfirm: () -> Unit,
 ) {
     val title = if (state.mode == ParentalPinSetupMode.CHANGE) {
-        "Cambia PIN parental"
+        stringResource(R.string.app_pin_change_title)
     } else {
-        "Configura parental control"
+        stringResource(R.string.app_pin_setup_title)
     }
 
     AlertDialog(
@@ -237,16 +279,16 @@ fun ParentalPinSetupDialog(
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Scegli un PIN numerico di 6 cifre per proteggere Cerca.")
+                Text(stringResource(R.string.app_pin_setup_text))
                 PinTextField(
                     value = state.pin,
                     onValueChange = onPinChange,
-                    label = "PIN",
+                    label = stringResource(R.string.app_pin_label),
                 )
                 PinTextField(
                     value = state.confirmPin,
                     onValueChange = onConfirmPinChange,
-                    label = "Conferma PIN",
+                    label = stringResource(R.string.app_pin_confirm_label),
                 )
                 state.errorMessage?.let { message ->
                     Text(text = message)
@@ -255,12 +297,12 @@ fun ParentalPinSetupDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Salva")
+                Text(stringResource(R.string.common_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )
@@ -275,15 +317,15 @@ fun ParentalPinEntryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Inserisci PIN") },
+        title = { Text(stringResource(R.string.app_pin_entry_title)) },
         shape = MaterialTheme.shapes.extraLarge,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Inserisci il PIN parental di 6 cifre.")
+                Text(stringResource(R.string.app_pin_entry_text))
                 PinTextField(
                     value = state.pin,
                     onValueChange = onPinChange,
-                    label = "PIN",
+                    label = stringResource(R.string.app_pin_label),
                 )
                 state.errorMessage?.let { message ->
                     Text(text = message)
@@ -292,12 +334,12 @@ fun ParentalPinEntryDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Conferma")
+                Text(stringResource(R.string.app_confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )
@@ -327,7 +369,7 @@ fun ConfirmationDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Annulla")
+                Text(stringResource(R.string.common_cancel))
             }
         },
     )
@@ -359,7 +401,7 @@ fun FavoriteActionsDialog(
             Column {
                 notice?.let {
                     Text(
-                        text = it.label,
+                        text = it.label(LocalResources.current),
                         style = MaterialTheme.typography.bodyMedium,
                         color = when (it.kind) {
                             FavoriteNoticeKind.UNREACHABLE -> MaterialTheme.colorScheme.error
@@ -371,14 +413,14 @@ fun FavoriteActionsDialog(
                 }
                 FavoriteActionRow(
                     icon = Icons.Default.PlayArrow,
-                    title = "Leggi",
+                    title = stringResource(R.string.app_read),
                     description = null,
                     onClick = onRead,
                 )
                 if (onEditReadingState != null && readingStateIcon != null) {
                     FavoriteActionRow(
                         icon = readingStateIcon,
-                        title = "Stato",
+                        title = stringResource(R.string.app_reading_state),
                         description = readingStateSummary,
                         onClick = onEditReadingState,
                     )
@@ -386,7 +428,7 @@ fun FavoriteActionsDialog(
                 onEditShelves?.let { onEdit ->
                     FavoriteActionRow(
                         icon = Icons.AutoMirrored.Outlined.Label,
-                        title = "Scaffali",
+                        title = stringResource(R.string.app_shelves),
                         description = shelvesSummary,
                         onClick = onEdit,
                     )
@@ -395,7 +437,7 @@ fun FavoriteActionsDialog(
                 // il ripensamento passa dalla snackbar "Annulla" mostrata dal chiamante.
                 FavoriteActionRow(
                     icon = Icons.Outlined.StarBorder,
-                    title = "Rimuovi dai preferiti",
+                    title = stringResource(R.string.app_favorite_remove),
                     description = null,
                     onClick = onRemoveFromFavorites,
                     tint = MaterialTheme.colorScheme.error,
@@ -403,7 +445,7 @@ fun FavoriteActionsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Chiudi") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
 }

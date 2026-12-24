@@ -1,5 +1,7 @@
 package com.lorenzo.mangadownloader.data.store
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.data.model.identityKey
 import java.time.Instant
 import java.time.ZoneId
@@ -7,12 +9,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Logica pura del feed "Aggiornamenti": append/de-dup/cap, conteggio non visti, mark-all-seen
  * e raggruppamento per giorno. Tutto testabile su JVM (niente Android/rete).
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FavoriteUpdatesFeedLogicTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private fun event(
         key: String = "k1",
@@ -103,7 +112,7 @@ class FavoriteUpdatesFeedLogicTest {
         val yesterday = event(key = "y1", chapter = "3", ts = Instant.parse("2026-05-30T20:00:00Z").toEpochMilli())
         val older = event(key = "o1", chapter = "4", ts = Instant.parse("2026-05-20T10:00:00Z").toEpochMilli())
 
-        val days = groupEventsByDay(listOf(today1, yesterday, older, today2), zone, now)
+        val days = groupEventsByDay(listOf(today1, yesterday, older, today2), resources, zone, now)
 
         assertEquals(listOf("Oggi", "Ieri", "20 maggio 2026"), days.map { it.dayLabel })
         // Dentro "Oggi", ordine decrescente: il delle 11:00 prima del delle 09:00.
@@ -112,6 +121,6 @@ class FavoriteUpdatesFeedLogicTest {
 
     @Test
     fun groupEventsByDay_emptyForNoEvents() {
-        assertTrue(groupEventsByDay(emptyList()).isEmpty())
+        assertTrue(groupEventsByDay(emptyList(), resources).isEmpty())
     }
 }

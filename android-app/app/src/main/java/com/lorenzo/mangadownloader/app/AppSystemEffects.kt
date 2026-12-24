@@ -8,12 +8,14 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
+import com.lorenzo.mangadownloader.R
 
 /** Effetti legati all'Activity, separati dalla composizione e dalla navigazione dell'app. */
 @Composable
@@ -62,11 +64,15 @@ private fun BiometricPromptEffect(
     onUsePinInstead: (Long) -> Unit,
     onCancelled: (Long, String?) -> Unit,
 ) {
+    val resources = LocalResources.current
     LaunchedEffect(request?.requestId) {
         val currentRequest = request ?: return@LaunchedEffect
         val hostActivity = activity
         if (hostActivity == null) {
-            onCancelled(currentRequest.requestId, "Biometria non disponibile su questo dispositivo")
+            onCancelled(
+                currentRequest.requestId,
+                resources.getString(R.string.app_biometric_unavailable),
+            )
             return@LaunchedEffect
         }
 
@@ -93,7 +99,7 @@ private fun BiometricPromptEffect(
                 .setTitle(currentRequest.title)
                 .setSubtitle(currentRequest.subtitle)
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
-                .setNegativeButtonText("Usa PIN")
+                .setNegativeButtonText(resources.getString(R.string.app_use_pin))
                 .build(),
         )
     }

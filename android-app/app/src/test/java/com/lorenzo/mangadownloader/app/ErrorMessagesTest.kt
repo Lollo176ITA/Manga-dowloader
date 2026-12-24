@@ -1,22 +1,31 @@
 package com.lorenzo.mangadownloader.app
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * I messaggi mostrati in snackbar: con e senza il nome della fonte. Le frasi devono reggere
  * entrambi i soggetti ("Il sito" / "VyManga") senza diventare sgrammaticate.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ErrorMessagesTest {
+
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun senzaNomeFonteRestaIlSoggettoGenerico() {
         assertEquals(
             "Il sito ha un problema: riprova tra poco.",
-            userFacingErrorMessage(IOException("HTTP 522 su https://vymanga.com/"), "boh"),
+            userFacingErrorMessage(resources, IOException("HTTP 522 su https://vymanga.com/"), "boh"),
         )
     }
 
@@ -37,7 +46,7 @@ class ErrorMessagesTest {
         )
 
         cases.forEach { (exc, expected) ->
-            assertEquals(expected, userFacingErrorMessage(exc, "boh", sourceName = "VyManga"))
+            assertEquals(expected, userFacingErrorMessage(resources, exc, "boh", sourceName = "VyManga"))
         }
     }
 
@@ -47,7 +56,7 @@ class ErrorMessagesTest {
         // dell'utente, e dare la colpa alla fonte sbagliata gli farebbe spegnere quella buona.
         assertEquals(
             "Problema di rete: controlla la connessione e riprova.",
-            userFacingErrorMessage(IOException(), "boh", sourceName = "VyManga"),
+            userFacingErrorMessage(resources, IOException(), "boh", sourceName = "VyManga"),
         )
     }
 }

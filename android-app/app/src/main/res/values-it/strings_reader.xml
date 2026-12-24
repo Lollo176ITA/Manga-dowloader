@@ -1,0 +1,34 @@
+<resources>
+    <string name="reader_empty_title">Nessuna pagina disponibile</string>
+    <string name="reader_empty_description">Potrebbe essere un problema di rete o della fonte.</string>
+    <string name="reader_page_failed">Pagina non caricata</string>
+    <string name="reader_tap_to_retry">Tocca per riprovare</string>
+    <string name="reader_title_fallback">Lettore</string>
+    <string name="reader_save_chapter">Salva il capitolo in libreria</string>
+    <string name="reader_previous_chapter">Capitolo precedente</string>
+    <string name="reader_next_chapter">Capitolo successivo</string>
+    <string name="reader_page_scrubber">Scorrimento rapido pagine</string>
+    <string name="reader_close_settings">Chiudi impostazioni lettore</string>
+    <string name="reader_settings">Impostazioni lettore</string>
+    <string name="reader_reading_mode">Modalità di lettura</string>
+    <string name="reader_double_pages">Pagine doppie</string>
+    <string name="reader_brightness">Luminosità lettore</string>
+    <string name="reader_brightness_off" formatted="false">100% (Off)</string>
+    <string name="reader_page_spacing">Spazio tra le pagine</string>
+    <string name="reader_spacing_zero">Zero</string>
+    <string name="reader_spacing_small">Poco</string>
+    <string name="reader_spacing_medium">Medio</string>
+    <string name="reader_spacing_large">Tanto</string>
+    <string name="reader_double_tap">Doppio tap</string>
+    <string name="reader_screen_on">Schermo on</string>
+    <string name="reader_rotation">Rotazione</string>
+    <string name="reader_series_only">Solo questa serie</string>
+    <string name="reader_back_to_page">Torna a pagina %1$d</string>
+    <string name="reader_page_short">Pag. %1$d</string>
+    <string name="reader_error_open">Impossibile aprire il reader</string>
+    <string name="reader_error_open_online">Impossibile aprire il reader online</string>
+    <string name="reader_error_delete_chapter">Errore eliminazione capitolo</string>
+    <string name="reader_error_delete_read">Errore eliminazione capitoli letti</string>
+    <string name="reader_error_delete_manga">Errore eliminazione manga</string>
+    <string name="reader_error_load_library">Errore caricamento libreria</string>
+</resources>

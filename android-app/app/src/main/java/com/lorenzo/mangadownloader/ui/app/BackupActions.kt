@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.data.backup.BackupRestoreMode
 import com.lorenzo.mangadownloader.ui.components.ConfirmationDialog
@@ -36,9 +38,9 @@ internal fun rememberBackupActions(viewModel: MangaViewModel): BackupActions {
 
     if (showReplaceConfirm) {
         ConfirmationDialog(
-            title = "Sostituisci dati",
-            text = "I preferiti e le impostazioni attuali verranno rimpiazzati con quelli del backup. Continuare?",
-            confirmLabel = "Sostituisci",
+            title = stringResource(R.string.settings_backup_replace_title),
+            text = stringResource(R.string.settings_backup_replace_text),
+            confirmLabel = stringResource(R.string.settings_backup_replace_confirm),
             onDismiss = { showReplaceConfirm = false },
             onConfirm = {
                 showReplaceConfirm = false

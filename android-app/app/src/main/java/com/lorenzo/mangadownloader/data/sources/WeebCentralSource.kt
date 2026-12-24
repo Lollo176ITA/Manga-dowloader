@@ -1,12 +1,15 @@
 package com.lorenzo.mangadownloader.data.sources
 
 import android.content.Context
+import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.hidesAdultContent
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.model.MangaSearchResult
+import com.lorenzo.mangadownloader.data.model.UserFacingStateException
+import com.lorenzo.mangadownloader.data.model.UserMessage
 import com.lorenzo.mangadownloader.data.model.mangaStatusFromText
 import com.lorenzo.mangadownloader.data.network.MangaNetworkClient
 import com.lorenzo.mangadownloader.data.store.SettingsStore
@@ -263,7 +266,7 @@ class WeebCentralSource(
                 )
             }
             if (parsed.isEmpty()) {
-                throw IllegalStateException("Nessun capitolo trovato sulla pagina manga")
+                throw UserFacingStateException("Nessun capitolo trovato sulla pagina manga", UserMessage(R.string.error_no_chapters))
             }
             // Il sito elenca dal più recente: si ordina per numero crescente. Se due voci
             // condividono il numero (es. "Chapter 1" e "Volume 1"), la prima tenuta resta il
@@ -299,7 +302,7 @@ class WeebCentralSource(
                 .filter { it.startsWith("http", ignoreCase = true) && "/static/images/" !in it }
                 .distinct()
             if (urls.isEmpty()) {
-                throw IllegalStateException("Nessuna immagine trovata per il capitolo")
+                throw UserFacingStateException("Nessuna immagine trovata per il capitolo", UserMessage(R.string.error_no_images))
             }
             return urls
         }

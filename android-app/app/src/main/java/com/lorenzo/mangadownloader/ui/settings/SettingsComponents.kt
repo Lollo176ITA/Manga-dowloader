@@ -58,12 +58,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.ui.components.FittingLabels
+import com.lorenzo.mangadownloader.ui.components.SegmentedIconSpace
+import com.lorenzo.mangadownloader.ui.components.SegmentedLabelPadding
 import com.lorenzo.mangadownloader.ui.components.appCardColors
 import com.lorenzo.mangadownloader.ui.widget.ReadingWidgetPinning
 import kotlinx.coroutines.delay
@@ -155,14 +160,14 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) {
         value = query,
         onValueChange = onQueryChange,
         modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text("Cerca nelle impostazioni") },
+        placeholder = { Text(stringResource(R.string.settings_search_placeholder)) },
         singleLine = true,
         shape = CircleShape,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Cancella la ricerca")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_search_clear))
                 }
             }
         } else {
@@ -347,14 +352,15 @@ private fun NavRow(title: String, onClick: (() -> Unit)?, description: String?, 
 /**
  * Scelta singola tra poche opzioni (tema, densità, animazioni, modalità di lettura, …): titolo
  * piccolo sopra, bottoni a segmenti, nota sotto che spiega l'effetto della scelta corrente.
- * Il segmento scelto mostra la spunta al posto della sua icona.
+ * Il segmento scelto mostra la spunta al posto della sua icona; se le etichette non ci stanno
+ * le icone spariscono (vedi [FittingLabels]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 fun <T> SettingsCardScope.choiceItem(
     title: String,
     options: List<T>,
     selected: T,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     icon: ((T) -> ImageVector)? = null,
     footer: String? = null,
@@ -366,22 +372,31 @@ fun <T> SettingsCardScope.choiceItem(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, option ->
-                val active = option == selected
-                SegmentedButton(
-                    selected = active,
-                    onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    icon = {
-                        if (icon != null && !active) {
-                            Icon(icon(option), contentDescription = null, modifier = Modifier.size(18.dp))
-                        } else {
-                            SegmentedButtonDefaults.Icon(active = active)
-                        }
-                    },
-                    label = { Text(label(option), maxLines = 1, softWrap = false) },
-                )
+        FittingLabels(
+            labels = options.map { label(it) },
+            style = MaterialTheme.typography.labelLarge,
+            iconSpace = SegmentedIconSpace,
+        ) { showIcons, labelStyle ->
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, option ->
+                    val active = option == selected
+                    SegmentedButton(
+                        selected = active,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                        contentPadding = SegmentedLabelPadding,
+                        icon = {
+                            if (!showIcons) {
+                                // Niente icona: l'opzione scelta resta riconoscibile dal riempimento.
+                            } else if (icon != null && !active) {
+                                Icon(icon(option), contentDescription = null, modifier = Modifier.size(18.dp))
+                            } else {
+                                SegmentedButtonDefaults.Icon(active = active)
+                            }
+                        },
+                        label = { Text(label(option), style = labelStyle, maxLines = 1, softWrap = false) },
+                    )
+                }
             }
         }
         if (footer != null) {
@@ -421,7 +436,7 @@ fun SettingsCardScope.stepperItem(
         FilledTonalIconButton(
             onClick = { onValueChange((value - 1).coerceAtLeast(min)) },
             enabled = enabled && value > min,
-        ) { Icon(Icons.Default.Remove, contentDescription = "Diminuisci: $title") }
+        ) { Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.settings_decrease, title)) }
         Text(
             text = value.toString(),
             style = MaterialTheme.typography.titleMedium,
@@ -433,7 +448,7 @@ fun SettingsCardScope.stepperItem(
         FilledTonalIconButton(
             onClick = { onValueChange((value + 1).coerceAtMost(max)) },
             enabled = enabled && value < max,
-        ) { Icon(Icons.Default.Add, contentDescription = "Aumenta: $title") }
+        ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.settings_increase, title)) }
     }
 }
 
@@ -442,11 +457,12 @@ fun SettingsCardScope.stepperItem(
  * delle singole serie vive nel dettaglio del manga (vedi `AniListTrackingRow`).
  */
 fun SettingsCardScope.aniListAccountItem(
+    title: String,
     viewerName: String?,
     isConnecting: Boolean,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-) = item(key = "Account AniList") {
+) = item(key = title) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -465,11 +481,11 @@ fun SettingsCardScope.aniListAccountItem(
         )
         Spacer(modifier = Modifier.width(12.dp))
         RowTexts(
-            title = "Account AniList",
+            title = title,
             description = when {
-                isConnecting -> "Collegamento in corso…"
-                viewerName != null -> "Connesso come $viewerName"
-                else -> "Collega il tuo account per segnare su AniList ciò che leggi"
+                isConnecting -> stringResource(R.string.settings_anilist_connecting)
+                viewerName != null -> stringResource(R.string.settings_connected_as, viewerName)
+                else -> stringResource(R.string.settings_anilist_account_desc)
             },
             modifier = Modifier.weight(1f),
         )
@@ -477,9 +493,9 @@ fun SettingsCardScope.aniListAccountItem(
         if (viewerName == null) {
             // Tonale: con il contorno, in Material 1.5 il testo è grigio e l'unica azione
             // della pagina sembrava spenta.
-            FilledTonalButton(onClick = onConnect, enabled = !isConnecting) { Text("Connetti") }
+            FilledTonalButton(onClick = onConnect, enabled = !isConnecting) { Text(stringResource(R.string.settings_connect)) }
         } else {
-            OutlinedButton(onClick = onDisconnect) { Text("Disconnetti") }
+            OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.settings_disconnect)) }
         }
     }
 }
@@ -502,16 +518,18 @@ private fun ReadingWidgetRow() {
     val placed = remember(refreshTick) { ReadingWidgetPinning.isPlaced(context) }
     val canPin = remember { ReadingWidgetPinning.canRequestPin(context) }
     NavRow(
-        title = if (canPin && !placed) "Aggiungi il widget alla Home" else "Widget \"Continua a leggere\"",
+        title = stringResource(
+            if (canPin && !placed) R.string.settings_widget_add else R.string.settings_widget_title,
+        ),
         onClick = if (canPin && !placed) {
             { ReadingWidgetPinning.requestPin(context) }
         } else {
             null
         },
         description = when {
-            placed -> "È già nella schermata Home. Riprendi l'ultima lettura con un tocco."
-            canPin -> "Una striscia 4×1 nella schermata Home con l'ultima lettura: un tocco la riapre."
-            else -> "Tieni premuto su uno spazio vuoto della schermata Home, scegli Widget e cerca MangApp."
+            placed -> stringResource(R.string.settings_widget_placed_desc)
+            canPin -> stringResource(R.string.settings_widget_pin_desc)
+            else -> stringResource(R.string.settings_widget_manual_desc)
         },
     )
 }

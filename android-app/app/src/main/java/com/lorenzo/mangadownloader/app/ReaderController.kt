@@ -3,6 +3,7 @@ package com.lorenzo.mangadownloader.app
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -47,6 +48,7 @@ import com.lorenzo.mangadownloader.ui.reader.ReaderPageExpansion
 import com.lorenzo.mangadownloader.ui.reader.SpreadPageMode
 import com.lorenzo.mangadownloader.ui.reader.expandSpreadPages
 import com.lorenzo.mangadownloader.ui.reader.readPageBounds
+import com.lorenzo.mangadownloader.ui.reader.splitTallReaderPages
 import com.lorenzo.mangadownloader.ui.reader.unexpandedReaderPages
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -54,6 +56,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -61,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Reader e memoria di lettura estratti da [MangaViewModel]: apertura dei capitoli (scaricati
@@ -573,6 +577,9 @@ class ReaderController(
 
                 streamingCacheJob = scope.launch {
                     try {
+                        awaitFirstPagesLoaded(
+                            pageUrls.drop(restored).take(STREAMING_CACHE_AWAITED_PAGES),
+                        )
                         val completed = withContext(Dispatchers.IO) {
                             streamingCacheRepository.cacheCompleteChapter(
                                 key = cacheKey,
@@ -634,6 +641,26 @@ class ReaderController(
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    /**
+     * Aspetta che Coil abbia scaricato le pagine [urls] che sta per mostrare: salvare il capitolo
+     * insieme alla lettura le farebbe viaggiare due volte, dopo si copiano dalla sua cache.
+     * Con un limite: una pagina che non arriva non deve impedire il salvataggio.
+     */
+    @OptIn(ExperimentalCoilApi::class)
+    private suspend fun awaitFirstPagesLoaded(urls: List<String>) {
+        delay(STREAMING_CACHE_START_DELAY_MS)
+        val diskCache = context.imageLoader.diskCache ?: return
+        withTimeoutOrNull(STREAMING_CACHE_MAX_WAIT_MS) {
+            while (
+                !withContext(Dispatchers.IO) {
+                    urls.all { url -> diskCache.openSnapshot(url)?.use { true } ?: false }
+                }
+            ) {
+                delay(STREAMING_CACHE_POLL_MS)
             }
         }
     }
@@ -741,11 +768,14 @@ class ReaderController(
     private fun warmImageCache(urls: List<String>, referer: String) {
         val context = context
         val headers = NetworkHeaders.Builder().set("Referer", referer).build()
+        // Come le chiederà il lettore, altrimenti la copia in memoria non verrebbe riusata.
+        val splitTallPages = !state.value.readerReadingMode.isPaged
         urls.forEach { url ->
             context.imageLoader.enqueue(
                 ImageRequest.Builder(context)
                     .data(url)
                     .httpHeaders(headers)
+                    .apply { if (splitTallPages) splitTallReaderPages() }
                     .build(),
             )
         }
@@ -1588,6 +1618,14 @@ class ReaderController(
 
         /** Quante pagine del capitolo successivo si scaldano in cache immagini. */
         const val STREAMING_PREFETCH_WARM_PAGES = 3
+
+        /** Attesa prima di salvare in cache un capitolo appena aperto in streaming. */
+        const val STREAMING_CACHE_START_DELAY_MS = 3_000L
+        const val STREAMING_CACHE_MAX_WAIT_MS = 15_000L
+        const val STREAMING_CACHE_POLL_MS = 500L
+
+        /** La pagina aperta e le tre che il lettore scarica in anticipo. */
+        const val STREAMING_CACHE_AWAITED_PAGES = 4
     }
 }
 

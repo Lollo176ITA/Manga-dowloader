@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -518,7 +520,13 @@ private fun VerticalReader(
                 }
                 onCurrentPageChange(reachedPageIndex)
                 onPageVisible(reachedPageIndex, pages.size, allowCompletion)
-                prefetchReaderPages(context, latestPages, reachedPageIndex, spreadRotation)
+                prefetchReaderPages(
+                    context = context,
+                    pages = latestPages,
+                    fromIndex = reachedPageIndex,
+                    spreadRotation = spreadRotation,
+                    splitTallPages = true,
+                )
             }
     }
 
@@ -731,6 +739,7 @@ private fun VerticalReader(
                     contentDescription = pageDescription,
                     contentScale = ContentScale.FillWidth,
                     spreadRotation = spreadRotation,
+                    splitTallPages = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = if (index > 0 && !continuesTallPage) pageSpacing else 0.dp),
@@ -834,7 +843,13 @@ private fun PagedReader(
                 onCurrentPageChange(pageIndex)
                 onPageVisible(pageIndex, pages.size, hasMoved)
                 onAtLastPageChange(pageIndex == pages.lastIndex)
-                prefetchReaderPages(context, latestPages, pageIndex, spreadRotation)
+                prefetchReaderPages(
+                    context = context,
+                    pages = latestPages,
+                    fromIndex = pageIndex,
+                    spreadRotation = spreadRotation,
+                    splitTallPages = false,
+                )
             }
     }
 
@@ -1041,6 +1056,7 @@ private fun ZoomablePage(
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
             spreadRotation = spreadRotation,
+            splitTallPages = false,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -1065,6 +1081,8 @@ private fun ZoomablePage(
  * Prima di mostrare la card, un fallimento passa dal recupero "striscia webtoon"
  * ([decodeTallReaderPageChunks]): le pagine più alte del limite texture della GPU
  * non sono decodificabili intere, ma spezzate a blocchi si mostrano senza problemi.
+ * Con [splitTallPages] ci passano anche quelle che Coil mostrerebbe rimpicciolite
+ * (vedi [splitTallReaderPages]).
  */
 @Composable
 private fun ReaderPageImage(
@@ -1072,10 +1090,16 @@ private fun ReaderPageImage(
     contentDescription: String,
     contentScale: ContentScale,
     spreadRotation: SpreadRotation?,
+    splitTallPages: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var retryAttempt by remember(page.stableKey) { mutableIntStateOf(0) }
     var tallPageChunks by remember(page.stableKey) { mutableStateOf<List<ImageBitmap>?>(null) }
+    // Blocchi non decodificabili (memoria finita): meglio la pagina ridotta da Coil che nessuna.
+    var tallSplitFailed by remember(page.stableKey) { mutableStateOf(false) }
+    // Sopravvive all'uscita dallo schermo: tornando indietro la striscia, che va ridecodificata,
+    // occupa subito la sua altezza vera e non fa saltare lo scorrimento.
+    var tallPageAspectRatio by rememberSaveable(page.stableKey) { mutableFloatStateOf(0f) }
     val context = LocalContext.current
 
     val chunks = tallPageChunks
@@ -1100,40 +1124,59 @@ private fun ReaderPageImage(
     // non cambia); una che dalla rete era fallita invece sì, dal file appena salvato.
     var remoteFailed by remember(page.stableKey) { mutableStateOf(false) }
     val recoveredFromDisk = remoteFailed && page is ReaderPage.Local
-    val model = remember(page.stableKey, retryAttempt, spreadRotation, recoveredFromDisk) {
-        readerImageRequest(context, page, retryAttempt, spreadRotation)
+    val splitIfTall = splitTallPages && !tallSplitFailed
+    val model = remember(
+        page.stableKey,
+        retryAttempt,
+        spreadRotation,
+        recoveredFromDisk,
+        splitIfTall,
+    ) {
+        readerImageRequest(context, page, retryAttempt, spreadRotation, splitIfTall)
+    }
+    val placeholderModifier = if (tallPageAspectRatio > 0f) {
+        Modifier.fillMaxWidth().aspectRatio(tallPageAspectRatio)
+    } else {
+        Modifier.fillMaxWidth().heightIn(min = ReaderPagePlaceholderMinHeight)
     }
     SubcomposeAsyncImage(
         model = model,
-        onError = { if (page is ReaderPage.Remote) remoteFailed = true },
+        onError = { state ->
+            if (page is ReaderPage.Remote && state.result.throwable !is TallReaderPageException) {
+                remoteFailed = true
+            }
+        },
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
         loading = {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ReaderPagePlaceholderMinHeight),
+                modifier = placeholderModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 AppLoadingIndicator()
             }
         },
-        error = {
+        error = { state ->
             // Tentativo di recupero a blocchi (una volta per caricamento fallito):
             // finché è in corso mostra lo spinner, la card compare solo se anche
             // questo non produce nulla.
             var tallAttemptDone by remember(page.stableKey, retryAttempt) { mutableStateOf(false) }
             LaunchedEffect(page.stableKey, retryAttempt) {
                 if (!tallAttemptDone) {
-                    tallPageChunks = decodeTallReaderPageChunks(context, page)
+                    val decoded = decodeTallReaderPageChunks(context, page)
+                    if (decoded != null) {
+                        tallPageAspectRatio = decoded.first().width.toFloat() /
+                            decoded.sumOf(ImageBitmap::height)
+                        tallPageChunks = decoded
+                    } else if (state.result.throwable is TallReaderPageException) {
+                        tallSplitFailed = true
+                    }
                     tallAttemptDone = true
                 }
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ReaderPagePlaceholderMinHeight),
+                modifier = placeholderModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 if (!tallAttemptDone) {
@@ -1185,8 +1228,10 @@ private fun readerImageRequest(
     page: ReaderPage,
     retryAttempt: Int = 0,
     spreadRotation: SpreadRotation? = null,
+    splitTallPages: Boolean = false,
 ): ImageRequest {
     val builder = ImageRequest.Builder(context)
+    if (splitTallPages) builder.splitTallReaderPages()
     when (page) {
         is ReaderPage.Local -> {
             val remote = page.remote
@@ -1230,6 +1275,7 @@ private fun prefetchReaderPages(
     pages: List<ReaderPage>,
     fromIndex: Int,
     spreadRotation: SpreadRotation?,
+    splitTallPages: Boolean,
 ) {
     val first = fromIndex + 1
     val last = (fromIndex + ReaderPrefetchPagesAhead).coerceAtMost(pages.lastIndex)
@@ -1238,7 +1284,12 @@ private fun prefetchReaderPages(
         context.imageLoader.enqueue(
             // Stessa richiesta che farà la pagina quando toccherà a lei, rotazione compresa:
             // con parametri diversi la cache non verrebbe riusata e il prefetch sarebbe sprecato.
-            readerImageRequest(context, page, spreadRotation = spreadRotation),
+            readerImageRequest(
+                context = context,
+                page = page,
+                spreadRotation = spreadRotation,
+                splitTallPages = splitTallPages,
+            ),
         )
     }
 }

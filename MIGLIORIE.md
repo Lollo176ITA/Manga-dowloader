@@ -125,13 +125,6 @@
 
 > Analisi del 2026-12-22, letta sul codice: dove non c'è scritto "misurato" i tempi sono stime. Avvio, liste, rete e download sono già a posto; il margine è nel lettore. La prima voce trovata (le pagine che tornavano alle rotelle a capitolo salvato in cache) è stata riprodotta e corretta lo stesso giorno. Ordine consigliato: dall'alto in basso.
 
-- [ ] **Webtoon alti sfocati in streaming** ✅ — Impatto Alto su quelle serie · Sforzo Medio
-  - Riprodotto il 2026-12-22 su emulatore (VyManga, "Solo Leveling: Ragnarok", capitolo 1): pagine larghe 720 px e alte circa 13.000 arrivano allo schermo a 218-231×4096 e vengono stirate a 1080, coi bordi delle scritte impastati. Coil 3 riduce le immagini più alte di 4096 px invece di fallire, quindi il recupero a blocchi di `ReaderTallPage.kt` non parte.
-  - Vale in streaming fino al salvataggio in cache, e per VyManga anche dopo (dal codice), perché lì le pagine non vengono spezzate. Fix: in `onSuccess`, se l'immagine è alta quanto il limite, usare `decodeTallReaderPageChunks`. Costa memoria: provarlo su un telefono con poca RAM.
-
-- [ ] **Le prime pagine in streaming si scaricano due volte** ✅ — Impatto Basso-Medio · Sforzo Basso
-  - Il salvataggio in cache parte insieme alla lettura e chiede le stesse pagine di Coil. Misurato il 2026-12-22 su un capitolo di Mangapill da 23 pagine: 4 pagine doppie, 610 KB. Fix: farlo partire 2-3 secondi dopo.
-
 - [ ] **Un solo file SharedPreferences per impostazioni, preferiti e memoria di lettura** ✅ — Impatto Medio · Sforzo Medio
   - Dove: 16 store del ViewModel condividono `SettingsStore.PREFS_NAME`, compreso [ReadingMemoryStore](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/store/ReadingMemoryStore.kt), che tiene un JSON con una voce per ogni capitolo mai letto, senza tetto. Ogni `apply()` (cambio di un'impostazione, preferito, feed) riscrive su disco l'intero file, memoria di lettura compresa.
   - Misura stimata il 2026-12-22: circa 770 KB ogni 1.000 capitoli letti in streaming. Le scritture sono in background e non si sentono; il costo è all'avvio, dove il file si legge e decodifica sul main thread (60-150 ms ogni 1.000 capitoli). Separare il file da solo non basta: va anche letto fuori dal main thread.

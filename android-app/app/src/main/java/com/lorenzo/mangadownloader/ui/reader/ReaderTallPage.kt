@@ -37,9 +37,9 @@ import kotlinx.coroutines.withContext
  * la striscia a blocchi orizzontali con [BitmapRegionDecoder] e impilarli in colonna.
  *
  * I blocchi sono alti al massimo [TallPageNormalizationChunkHeightPx] (ben sotto ogni limite
- * texture) e restano a piena risoluzione e profondità colore. Questo percorso è solo
- * il fallback per capitoli vecchi e streaming non ancora normalizzato: i nuovi download
- * salvano già blocchi persistenti e non arrivano qui.
+ * texture) e restano a piena risoluzione e profondità colore finché la memoria basta. Questo
+ * percorso serve ai capitoli vecchi, allo streaming non ancora normalizzato e a VyManga, le
+ * cui pagine non vengono mai divise: gli altri download salvano già blocchi persistenti.
  */
 /**
  * Prova a decodificare a blocchi la pagina fallita. Torna `null` se la pagina non è
@@ -171,7 +171,8 @@ private suspend fun decodeTallPageChunks(
             }
             val selectedHeight = selectedRanges.sumOf { it.count() }
             val memoryBudget = runtimeTallPageMemoryBudgetBytes()
-            val useReducedMemoryFallback = !useLegacyVyMangaQuality &&
+            // 16 bit di colore solo se la memoria non basta: sulle sfumature si vedono le bande.
+            val useReducedMemoryFallback =
                 !tallReaderPageFitsMemoryBudget(width, selectedHeight, memoryBudget)
             val sampleSize = when {
                 useLegacyVyMangaQuality -> legacyVyMangaTallPageSampleSize(width)
@@ -188,7 +189,7 @@ private suspend fun decodeTallPageChunks(
             try {
                 val options = BitmapFactory.Options().apply {
                     inSampleSize = sampleSize
-                    inPreferredConfig = if (useLegacyVyMangaQuality || useReducedMemoryFallback) {
+                    inPreferredConfig = if (useReducedMemoryFallback) {
                         Bitmap.Config.RGB_565
                     } else {
                         Bitmap.Config.ARGB_8888

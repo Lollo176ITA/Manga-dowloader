@@ -675,7 +675,8 @@ private fun VerticalReader(
                         }
                 }
             }
-            .pointerInput(chapterKey) {
+            // Il doppio tap è tra le chiavi: i gesti già avviati terrebbero il valore vecchio.
+            .pointerInput(chapterKey, doubleTapZoomEnabled) {
                 detectTapGestures(
                     onTap = { onToggleFullscreen() },
                     // Quando il doppio-tap è disattivato passiamo null: così onTap non
@@ -685,9 +686,13 @@ private fun VerticalReader(
                     } else {
                         { tapOffset ->
                             if (readerScale > minScale) {
-                                readerScale = minScale
-                                readerOffsetX = 0f
-                                readerOffsetY = 0f
+                                // Come il pizzico: la lista compensa, o la lettura si sposta.
+                                val target = zoomedOffset(
+                                    offset = Offset(readerOffsetX, readerOffsetY),
+                                    zoomChange = minScale / readerScale,
+                                    focus = viewportSize.focusOf(tapOffset),
+                                )
+                                settleToMinScale(target.y)
                             } else {
                                 val nextScale = 2f
                                 val target = zoomedOffset(
@@ -1023,7 +1028,7 @@ private fun ZoomablePage(
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .pointerInput(page.stableKey) {
+            .pointerInput(page.stableKey, doubleTapZoomEnabled) {
                 detectTapGestures(
                     onTap = { onToggleFullscreen() },
                     // Con doppio-tap disattivato passiamo null così il tap singolo

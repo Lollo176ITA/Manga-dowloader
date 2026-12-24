@@ -10,6 +10,7 @@
 
 - I webtoon con pagine molto lunghe non sono più sfocati nella lettura in verticale: le scritte restano nitide.
 - Leggendo online si consumano meno dati: le prime pagine di un capitolo non vengono più scaricate due volte.
+- "Doppio tap" acceso dal pannello del lettore funziona subito, senza cambiare capitolo. In verticale, il doppio tap per tornare alla grandezza normale non sposta più la lettura.
 
 ## 2026-12-22
 

@@ -78,19 +78,65 @@ data class ReaderPageExpansion(
         originalIndexByPage.indexOf(originalIndex).takeIf { it >= 0 } ?: 0
 
     /**
-     * L'indice da cui riprendere, interpretando un progresso salvato che può venire da una
-     * modalità diversa da quella attuale. [savedCount] è il numero di pagine con cui era stato
-     * salvato: se combacia con l'elenco attuale l'indice è già buono, se combacia con
-     * l'originale va tradotto, altrimenti resta solo da tenerlo nei limiti.
+     * L'indice da cui riprendere, interpretando un progresso salvato su un elenco che può
+     * essere diverso da quello attuale: online le pagine della fonte, in cache o scaricate
+     * anche i frammenti delle strisce, e in più le doppie divise.
+     *
+     * [savedSourcePage] è la pagina della fonte (vedi [sourcePageIndexes]) e toglie ogni dubbio.
+     * I progressi vecchi non ce l'hanno: lì l'elenco si riconosce da [savedCount], e se non
+     * combacia con nessuno si converte in proporzione.
      */
-    fun restoredIndex(savedIndex: Int, savedCount: Int?): Int {
-        val lastIndex = pages.lastIndex.coerceAtLeast(0)
+    fun restoredIndex(savedIndex: Int, savedCount: Int?, savedSourcePage: Int? = null): Int {
+        if (pages.isEmpty()) return 0
+        val sourcePages = sourcePageIndexes(pages)
+        val sourceCount = sourcePages.last() + 1
+        if (savedSourcePage != null) {
+            val sameList = savedCount == pages.size && sourcePages.getOrNull(savedIndex) == savedSourcePage
+            return if (sameList) savedIndex else sourcePages.indexOf(savedSourcePage.coerceIn(0, sourceCount - 1))
+        }
         if (savedIndex <= 0) return 0
         return when (savedCount) {
-            pages.size -> savedIndex
+            null, pages.size -> savedIndex
             originalCount -> readerIndexForOriginalPage(savedIndex)
-            else -> savedIndex
-        }.coerceIn(0, lastIndex)
+            sourceCount -> sourcePages.indexOf(savedIndex)
+            else -> (savedIndex.toLong() * pages.size / savedCount).toInt()
+        }.coerceIn(0, pages.lastIndex)
+    }
+
+    /**
+     * Se questo elenco può sostituire a capitolo aperto quello di [currentCount] pagine ancora
+     * remote senza spostare la lettura. A parità di pagine sempre; altrimenti solo sfogliando
+     * ([paged]: la lista verticale tornerebbe in cima alla pagina) e se la prima doppia divisa
+     * sta oltre [furthestPage] e la pagina dopo, che il lettore ha già preparato.
+     */
+    fun canReplaceWhileReading(currentCount: Int, furthestPage: Int, paged: Boolean): Boolean {
+        if (pages.size == currentCount) return true
+        if (!paged || originalCount != currentCount) return false
+        val firstSplit = originalIndexByPage.zipWithNext().indexOfFirst { (page, next) -> page == next }
+        return firstSplit > furthestPage + 1
+    }
+}
+
+/**
+ * Per ogni pagina del lettore, l'indice della pagina della fonte da cui viene: i frammenti di una
+ * striscia e le due metà di una doppia ne condividono uno. È l'unica numerazione che resta la
+ * stessa tra online, cache e scaricati, e in ogni modalità.
+ */
+fun sourcePageIndexes(pages: List<ReaderPage>): List<Int> {
+    var sourceIndex = -1
+    var previous: ReaderPage? = null
+    var previousGroup: String? = null
+    return pages.map { page ->
+        val group = page.persistedTallPageGroupKey()
+        val local = page as? ReaderPage.Local
+        val before = previous as? ReaderPage.Local
+        val continues = (group != null && group == previousGroup) ||
+            (local?.remoteSegmentIndex ?: 0) > 0 ||
+            (local?.half != null && before?.half != null && local.file == before.file && local.half != before.half)
+        if (!continues || sourceIndex < 0) sourceIndex++
+        previous = page
+        previousGroup = group
+        sourceIndex
     }
 }
 

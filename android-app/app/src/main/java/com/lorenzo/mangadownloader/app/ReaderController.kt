@@ -14,6 +14,7 @@ import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
 import com.lorenzo.mangadownloader.data.library.LibraryRepository
+import com.lorenzo.mangadownloader.data.library.ReaderPagePosition
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCacheKey
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCacheRepository
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
@@ -23,7 +24,7 @@ import com.lorenzo.mangadownloader.data.model.ReaderPage
 import com.lorenzo.mangadownloader.data.model.ReadingMode
 import com.lorenzo.mangadownloader.data.model.StreamingReaderChapter
 import com.lorenzo.mangadownloader.data.model.identityKey
-import com.lorenzo.mangadownloader.data.model.restoreReaderPageIndex
+import com.lorenzo.mangadownloader.data.model.readerPath
 import com.lorenzo.mangadownloader.data.model.toReaderChapter
 import com.lorenzo.mangadownloader.data.model.toReaderPages
 import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
@@ -48,8 +49,10 @@ import com.lorenzo.mangadownloader.ui.reader.ReaderPageExpansion
 import com.lorenzo.mangadownloader.ui.reader.SpreadPageMode
 import com.lorenzo.mangadownloader.ui.reader.expandSpreadPages
 import com.lorenzo.mangadownloader.ui.reader.readPageBounds
+import com.lorenzo.mangadownloader.ui.reader.sourcePageIndexes
 import com.lorenzo.mangadownloader.ui.reader.splitTallReaderPages
 import com.lorenzo.mangadownloader.ui.reader.unexpandedReaderPages
+import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -115,11 +119,16 @@ class ReaderController(
     private var preparedChapterPath: String? = null
 
     /**
-     * Seguito online dell'ultimo capitolo scaricato, per percorso del capitolo (vedi
-     * [resolveOnlineNext]). Sta qui e non solo nello stato perché i vicini si ricalcolano a ogni
-     * aggiornamento della libreria.
+     * Scheda online dell'ultima serie scaricata aperta, per cartella della serie: da qui vengono i
+     * capitoli vicini che non sono scaricati (vedi [resolveOnlineNeighbours]).
      */
-    private var onlineNext: Pair<String, ReaderChapter>? = null
+    private var onlineSeries: Pair<String, MangaDetails>? = null
+
+    /**
+     * Pagina visibile da cui ripartire riaprendo il capitolo (vedi [reopenCurrentChapter]), per
+     * percorso del capitolo: serve se lo si riapre di nuovo prima che le pagine siano pronte.
+     */
+    private var reopenPosition: Pair<String, ReaderPagePosition>? = null
 
     // Scritture di memoria e diario di lettura: fuori dal main thread ma in fila (FIFO), così
     // l'ultima versione accodata è anche l'ultima scritta. Scope non legato a quello del
@@ -186,7 +195,7 @@ class ReaderController(
         updateState { copy(readerSpreadPageMode = mode) }
         // Il capitolo aperto è già stato espanso (o no) secondo la modalità precedente:
         // ricaricarlo è l'unico modo perché il cambio si veda subito invece che al prossimo.
-        current.readerChapter?.let(::openReaderChapter)
+        reopenCurrentChapter()
     }
 
     /**
@@ -199,9 +208,9 @@ class ReaderController(
         storeForSeries(KEY_SPREAD_PAGE_MODE_SERIES_PREFIX, seriesKey, mode.name)
         if (mode == current.readerSpreadPageMode) return
         updateState { copy(readerSpreadPageMode = mode) }
-        // Riaprire il capitolo lo ri-espande con la nuova modalità; il segno di lettura è
-        // salvato con il numero di pagine di allora, quindi restoredIndex lo ritraduce.
-        current.readerChapter?.let(::openReaderChapter)
+        // Riaprire il capitolo lo ri-espande con la nuova modalità; pagina visibile e segno di
+        // lettura li ritraduce restoredIndex.
+        reopenCurrentChapter()
     }
 
     private fun resolveSpreadPageMode(seriesKey: String): SpreadPageMode {
@@ -252,10 +261,8 @@ class ReaderController(
         val current = state.value
         val seriesKey = current.readerSeriesKey ?: return
         storeForSeries(KEY_READING_MODE_SERIES_PREFIX, seriesKey, mode.name)
-        // Riparte dalla pagina corrente così il cambio modalità non perde il segno.
-        val currentPage = (current.readerChapter?.readerPageIndex ?: current.readerInitialPageIndex)
-            .coerceAtLeast(0)
-        updateState { copy(readerReadingMode = mode, readerInitialPageIndex = currentPage) }
+        // Si riparte da readerInitialPageIndex, che segue già la pagina visibile.
+        updateState { copy(readerReadingMode = mode) }
         reopenIfSpreadsAreSplit(seriesKey)
     }
 
@@ -267,7 +274,41 @@ class ReaderController(
      */
     private fun reopenIfSpreadsAreSplit(seriesKey: String) {
         if (resolveSpreadPageMode(seriesKey) != SpreadPageMode.SPLIT) return
-        state.value.readerChapter?.let(::openReaderChapter)
+        reopenCurrentChapter()
+    }
+
+    /**
+     * Riapre il capitolo del lettore dalla pagina visibile, non dalla più avanzata: chi era
+     * tornato indietro e cambia modalità non deve ritrovarsi altrove.
+     */
+    private fun reopenCurrentChapter() {
+        val current = state.value
+        val chapter = current.readerChapter ?: return
+        val visible = if (current.readerPages.isNotEmpty()) {
+            positionIn(current.readerPages, current.readerInitialPageIndex)
+        } else {
+            reopenPosition?.takeIf { (path, _) -> path == chapter.relativePath }?.second
+        }
+        openReaderChapter(chapter, resumeAt = visible)
+    }
+
+    private fun positionIn(pages: List<ReaderPage>, pageIndex: Int) = ReaderPagePosition(
+        pageIndex = pageIndex,
+        pageCount = pages.size,
+        sourcePageIndex = sourcePageIndexes(pages).getOrNull(pageIndex),
+    )
+
+    private fun ReaderPageExpansion.indexOf(position: ReaderPagePosition?): Int =
+        position?.let { restoredIndex(it.pageIndex, it.pageCount, it.sourcePageIndex) } ?: 0
+
+    private fun persistPosition(relativePath: String, pages: List<ReaderPage>, pageIndex: Int) {
+        val position = positionIn(pages, pageIndex)
+        libraryRepository.saveReaderPagePosition(
+            relativePath = relativePath,
+            pageIndex = position.pageIndex,
+            pageCount = position.pageCount,
+            sourcePageIndex = position.sourcePageIndex,
+        )
     }
 
     /**
@@ -310,20 +351,27 @@ class ReaderController(
             ?: state.value.settings.readingMode
     }
 
-    /** [knownDetails]: la scheda della serie, se chi apre ce l'ha già (vedi [resolveOnlineNext]). */
-    fun openReader(chapter: DownloadedChapter, knownDetails: MangaDetails? = null) {
+    /** [knownDetails]: la scheda della serie, se chi apre ce l'ha già (vedi [resolveOnlineNeighbours]). */
+    fun openReader(chapter: DownloadedChapter, knownDetails: MangaDetails? = null) =
+        openReader(chapter, knownDetails, resumeAt = null)
+
+    /** [resumeAt]: pagina da mostrare, se diversa dal progresso salvato (vedi [reopenCurrentChapter]). */
+    private fun openReader(chapter: DownloadedChapter, knownDetails: MangaDetails?, resumeAt: ReaderPagePosition?) {
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
         preparedChapterPath = null
-        val savedPagePosition = libraryRepository.readerPagePosition(chapter.relativePath)
-        val savedPageIndex = savedPagePosition?.pageIndex
-            ?: chapter.readerPageIndex
-            ?: 0
-        val savedPageCount = savedPagePosition?.pageCount ?: chapter.readerPageCount
+        reopenPosition = resumeAt?.let { chapter.relativePath to it }
+        val savedPosition = libraryRepository.readerPagePosition(chapter.relativePath)
+            ?: chapter.readerPageIndex?.let { ReaderPagePosition(it, chapter.readerPageCount) }
+            ?: streamingPositionOf(chapter)
+        val savedPageIndex = savedPosition?.pageIndex ?: 0
         val initialReaderChapter = chapter.copy(readerPageIndex = savedPageIndex).toReaderChapter()
         val seriesKey = seriesKeyForDownloaded(chapter.relativePath)
-        val readerSourceId = state.value.downloadedSeriesOf(chapter.relativePath)?.sourceId
+        val series = state.value.downloadedSeriesOf(chapter.relativePath)
+        val readerSourceId = series?.sourceId
+        val online = (knownDetails ?: series?.let(::openDetailOf))?.takeIf { it.chapters.isNotEmpty() }
+        if (online != null) onlineSeries = seriesKeyOf(chapter.relativePath) to online
 
         updateState {
             copy(
@@ -331,14 +379,14 @@ class ReaderController(
                 readerPreviousChapter = null,
                 readerNextChapter = null,
                 readerPages = emptyList(),
-                readerInitialPageIndex = savedPageIndex,
+                readerInitialPageIndex = resumeAt?.pageIndex ?: savedPageIndex,
                 readerSeriesKey = seriesKey,
                 readerReadingMode = resolveReadingMode(seriesKey),
                 readerSpreadPageMode = resolveSpreadPageMode(seriesKey),
                 isLoadingReader = true,
                 errorMessage = null,
             )
-                .withReaderProgress(chapter.relativePath, pageIndex = savedPageIndex, pageCount = chapter.readerPageCount)
+                .withReaderProgress(chapter.relativePath, pageIndex = savedPageIndex, pageCount = savedPosition?.pageCount)
                 .withReaderAdjacency(chapter.relativePath)
         }
 
@@ -349,16 +397,12 @@ class ReaderController(
                     pages = pages.map { ReaderPage.Local(file = it, sourceId = readerSourceId) },
                     seriesKey = seriesKey,
                 )
-                val restoredPageIndex = expansion.restoredIndex(savedPageIndex, savedPageCount)
-                libraryRepository.saveReaderPagePosition(
-                    chapter.relativePath,
-                    restoredPageIndex,
-                    expansion.pages.size,
-                )
+                val restoredPageIndex = expansion.indexOf(savedPosition)
+                persistPosition(chapter.relativePath, expansion.pages, restoredPageIndex)
                 updateState {
                     copy(
                         readerPages = expansion.pages,
-                        readerInitialPageIndex = restoredPageIndex,
+                        readerInitialPageIndex = resumeAt?.let { expansion.indexOf(it) } ?: restoredPageIndex,
                         isLoadingReader = false,
                     )
                         .withReaderProgress(
@@ -371,40 +415,63 @@ class ReaderController(
             } catch (e: CancellationException) {
                 throw e
             } catch (exc: Exception) {
-                updateState {
-                    copy(
-                        isLoadingReader = false,
-                        errorMessage = userFacingErrorMessage(
-                            resources = context.resources,
-                            exc = exc,
-                            fallback = context.resources.getString(R.string.reader_error_open),
-                        ),
-                    )
-                }
+                ensureActive()
+                showOpenError(
+                    relativePath = chapter.relativePath,
+                    message = userFacingErrorMessage(
+                        resources = context.resources,
+                        exc = exc,
+                        fallback = context.resources.getString(R.string.reader_error_open),
+                    ),
+                )
             }
         }
 
-        resolveOnlineNext(chapter, knownDetails)
+        if (online != null) onlineNextJob?.cancel() else resolveOnlineNeighbours(chapter)
         maybeTriggerAutoDownload(chapter)
         maybePerformSmartCleanup(chapter)
     }
 
     /**
-     * All'ultimo capitolo scaricato "Successivo" prosegue in streaming, invece di sparire. Se la
-     * scheda non è già nota la si scarica in silenzio; senza rete il lettore resta com'era.
+     * Errore di apertura, solo se il capitolo è ancora quello nel lettore: una richiesta annullata
+     * può fallire più tardi, quando si sta già leggendo altro.
      */
-    private fun resolveOnlineNext(chapter: DownloadedChapter, knownDetails: MangaDetails?) {
-        onlineNextJob?.cancel()
-        if (onlineNext?.first != chapter.relativePath) onlineNext = null
-        val current = state.value
-        if (current.readerNextChapter != null) return
-        val series = current.downloadedSeriesOf(chapter.relativePath) ?: return
-        val known = knownDetails?.takeIf { it.chapters.isNotEmpty() }
-        if (known != null) {
-            showOnlineNext(chapter, known)
-            return
+    private fun showOpenError(relativePath: String, message: String) = updateState {
+        if (readerChapter?.relativePath != relativePath) {
+            this
+        } else {
+            copy(isLoadingReader = false, errorMessage = message)
         }
+    }
+
+    /** Dove si era arrivati leggendo online il capitolo poi scaricato, dalla stessa fonte. */
+    private fun streamingPositionOf(chapter: DownloadedChapter): ReaderPagePosition? {
+        val series = state.value.downloadedSeriesOf(chapter.relativePath) ?: return null
+        val mangaUrl = series.mangaUrl ?: return null
+        val chapterUrl = chapter.chapterId.removePrefix("url:").takeIf { it != chapter.chapterId } ?: return null
+        val key = StreamingReaderCacheKey(series.sourceId, mangaUrl, chapterUrl)
+        return libraryRepository.readerPagePosition(key.readerPath())
+    }
+
+    /** La scheda aperta sotto il lettore, se è quella di [series]. */
+    private fun openDetailOf(series: DownloadedSeries): MangaDetails? = state.value.selected?.takeIf {
+        LibraryMatching.matchingDownloadedSeries(it, listOf(series), linkedSourcesOf(it)) != null
+    }
+
+    /**
+     * "Precedente" e "Successivo" proseguono online dove i file scaricati finiscono o hanno un
+     * buco. Se la scheda della serie non è già nota la si scarica in silenzio; senza rete restano
+     * i vicini scaricati.
+     */
+    private fun resolveOnlineNeighbours(chapter: DownloadedChapter) {
+        onlineNextJob?.cancel()
+        val current = state.value
+        val series = current.downloadedSeriesOf(chapter.relativePath) ?: return
         val mangaUrl = series.mangaUrl ?: return
+        val seriesKey = seriesKeyOf(chapter.relativePath)
+        // Senza un successivo si chiede comunque: la fonte può averne pubblicato uno nuovo.
+        val known = onlineSeries?.first == seriesKey || !series.hasGapAround(chapter)
+        if (current.readerNextChapter != null && known) return
         onlineNextJob = scope.launch {
             val details = try {
                 withContext(Dispatchers.IO) {
@@ -415,26 +482,25 @@ class ReaderController(
             } catch (_: Exception) {
                 return@launch
             }
-            showOnlineNext(chapter, details)
+            if (details.chapters.isEmpty()) return@launch
+            onlineSeries = seriesKey to details
+            updateState {
+                if (readerChapter?.relativePath == chapter.relativePath) {
+                    withReaderAdjacency(chapter.relativePath)
+                } else {
+                    this
+                }
+            }
         }
     }
 
-    private fun showOnlineNext(chapter: DownloadedChapter, details: MangaDetails) {
-        val next = onlineChapterAfter(chapter, details.chapters) ?: return
-        onlineNext = chapter.relativePath to StreamingReaderChapter(
-            sourceId = details.sourceId,
-            mangaTitle = details.title,
-            mangaUrl = details.mangaUrl,
-            chapter = next,
-            chapters = details.chapters,
-        ).toReaderChapter()
-        updateState {
-            if (readerChapter?.relativePath == chapter.relativePath) {
-                withReaderAdjacency(chapter.relativePath)
-            } else {
-                this
-            }
-        }
+    /** Se accanto a [chapter] sembrano mancare capitoli: numeri saltati, o il primo che non è l'1. */
+    private fun DownloadedSeries.hasGapAround(chapter: DownloadedChapter): Boolean {
+        val number = chapter.numberValue ?: return false
+        val index = chapters.indexOfFirst { it.relativePath == chapter.relativePath }
+        val previous = chapters.getOrNull(index - 1)?.numberValue ?: BigDecimal.ZERO
+        val next = chapters.getOrNull(index + 1)?.numberValue ?: number
+        return number - previous > BigDecimal.ONE || next - number > BigDecimal.ONE
     }
 
     /**
@@ -482,7 +548,7 @@ class ReaderController(
         )
     }
 
-    private fun openStreamingReader(streamingChapter: StreamingReaderChapter) {
+    private fun openStreamingReader(streamingChapter: StreamingReaderChapter, resumeAt: ReaderPagePosition? = null) {
         readerJob?.cancel()
         streamingCacheJob?.cancel()
         streamingPrefetchJob?.cancel()
@@ -496,8 +562,9 @@ class ReaderController(
             mangaUrl = streamingChapter.mangaUrl,
             chapterUrl = streamingChapter.chapter.url,
         )
-        val savedPagePosition = libraryRepository.readerPagePosition(readerChapter.relativePath)
-        val savedPageIndex = savedPagePosition?.pageIndex ?: 0
+        reopenPosition = resumeAt?.let { readerChapter.relativePath to it }
+        val savedPosition = libraryRepository.readerPagePosition(readerChapter.relativePath)
+        val savedPageIndex = savedPosition?.pageIndex ?: 0
         val seriesKey = seriesKeyForStreaming(streamingChapter.sourceId, streamingChapter.mangaUrl)
         updateState {
             copy(
@@ -505,7 +572,7 @@ class ReaderController(
                 readerPreviousChapter = null,
                 readerNextChapter = null,
                 readerPages = emptyList(),
-                readerInitialPageIndex = savedPageIndex,
+                readerInitialPageIndex = resumeAt?.pageIndex ?: savedPageIndex,
                 readerSeriesKey = seriesKey,
                 readerReadingMode = resolveReadingMode(seriesKey),
                 readerSpreadPageMode = resolveSpreadPageMode(seriesKey),
@@ -526,21 +593,15 @@ class ReaderController(
                 }
                 if (cached != null) {
                     val expansion = expandedReaderPages(cached.toReaderPages(), seriesKey)
-                    val restored = expansion.restoredIndex(
-                        savedIndex = cached.restoreReaderPageIndex(savedPagePosition),
-                        savedCount = expansion.originalCount,
-                    )
-                    libraryRepository.saveReaderPagePosition(
-                        readerChapter.relativePath,
-                        restored,
-                        expansion.pages.size,
-                    )
+                    val restored = expansion.indexOf(savedPosition)
+                    persistPosition(readerChapter.relativePath, expansion.pages, restored)
                     updateState {
                         withStreamingReaderPayload(
                             expectedRelativePath = readerChapter.relativePath,
                             streamingChapter = streamingChapter,
                             pages = expansion.pages,
                             restoredPageIndex = restored,
+                            visiblePageIndex = resumeAt?.let { expansion.indexOf(it) },
                         )
                     }
                     return@launch
@@ -558,27 +619,32 @@ class ReaderController(
                     throw IllegalStateException("Nessuna pagina trovata per il capitolo")
                 }
 
-                val restored = savedPageIndex.coerceIn(0, pageUrls.lastIndex.coerceAtLeast(0))
-                libraryRepository.saveReaderPagePosition(readerChapter.relativePath, restored, pageUrls.size)
+                val remote = unexpandedReaderPages(
+                    pageUrls.map { url ->
+                        ReaderPage.Remote(
+                            url = url,
+                            referer = streamingChapter.chapter.url,
+                            sourceId = streamingChapter.sourceId,
+                        )
+                    },
+                )
+                val restored = remote.indexOf(savedPosition)
+                val visible = resumeAt?.let { remote.indexOf(it) } ?: restored
+                persistPosition(readerChapter.relativePath, remote.pages, restored)
                 updateState {
                     withStreamingReaderPayload(
                         expectedRelativePath = readerChapter.relativePath,
                         streamingChapter = streamingChapter,
-                        pages = pageUrls.map { url ->
-                                ReaderPage.Remote(
-                                    url = url,
-                                    referer = streamingChapter.chapter.url,
-                                    sourceId = streamingChapter.sourceId,
-                                )
-                        },
+                        pages = remote.pages,
                         restoredPageIndex = restored,
+                        visiblePageIndex = visible,
                     )
                 }
 
                 streamingCacheJob = scope.launch {
                     try {
                         awaitFirstPagesLoaded(
-                            pageUrls.drop(restored).take(STREAMING_CACHE_AWAITED_PAGES),
+                            pageUrls.drop(visible).take(STREAMING_CACHE_AWAITED_PAGES),
                         )
                         val completed = withContext(Dispatchers.IO) {
                             streamingCacheRepository.cacheCompleteChapter(
@@ -588,36 +654,29 @@ class ReaderController(
                                 referer = streamingChapter.chapter.url,
                             )
                         }
-                        val currentOriginalPage = state.value.readerChapter
+                        val expansion = expandedReaderPages(completed.toReaderPages(), seriesKey)
+                        val current = state.value
+                        val furthestPage = current.readerChapter
                             ?.takeIf { it.relativePath == readerChapter.relativePath }
-                            ?.readerPageIndex
-                        if (currentOriginalPage != null) {
-                            val expansion = expandedReaderPages(completed.toReaderPages(), seriesKey)
-                            val cachedPageIndex = completed
-                                .readerPageIndexForOriginalPage(currentOriginalPage)
-                                ?.coerceIn(0, completed.pages.lastIndex.coerceAtLeast(0))
-                                ?: currentOriginalPage.coerceIn(
-                                    0,
-                                    completed.pages.lastIndex.coerceAtLeast(0),
-                                )
-                            val mappedPageIndex = expansion.restoredIndex(
-                                savedIndex = cachedPageIndex,
-                                savedCount = expansion.originalCount,
+                            ?.let { maxOf(it.readerPageIndex ?: 0, current.readerInitialPageIndex) }
+                        // Se la lettura si sposterebbe (strisce spezzate, doppie già passate)
+                        // restano le pagine remote: la copia su disco serve alla riapertura.
+                        if (furthestPage != null && expansion.canReplaceWhileReading(
+                                currentCount = pageUrls.size,
+                                furthestPage = furthestPage,
+                                paged = current.readerReadingMode.isPaged,
                             )
-                            libraryRepository.saveReaderPagePosition(
+                        ) {
+                            persistPosition(
                                 readerChapter.relativePath,
-                                mappedPageIndex,
-                                expansion.pages.size,
+                                expansion.pages,
+                                current.readerChapter.readerPageIndex ?: 0,
                             )
                             updateState {
                                 withStreamingReaderPayload(
                                     expectedRelativePath = readerChapter.relativePath,
                                     streamingChapter = streamingChapter,
                                     pages = expansion.pages,
-                                    // Stesse pagine, solo lette dal disco: riposizionare il
-                                    // lettore lo farebbe saltare mentre si legge.
-                                    restoredPageIndex = mappedPageIndex
-                                        .takeIf { expansion.pages.size != pageUrls.size },
                                 )
                             }
                         }
@@ -630,17 +689,16 @@ class ReaderController(
             } catch (e: CancellationException) {
                 throw e
             } catch (exc: Exception) {
-                updateState {
-                    copy(
-                        isLoadingReader = false,
-                        errorMessage = userFacingErrorMessage(
-                            resources = context.resources,
-                            exc = exc,
-                            fallback = context.resources.getString(R.string.reader_error_open_online),
-                            sourceName = MangaSourceCatalog.displayName(streamingChapter.sourceId),
-                        ),
-                    )
-                }
+                ensureActive()
+                showOpenError(
+                    relativePath = readerChapter.relativePath,
+                    message = userFacingErrorMessage(
+                        resources = context.resources,
+                        exc = exc,
+                        fallback = context.resources.getString(R.string.reader_error_open_online),
+                        sourceName = MangaSourceCatalog.displayName(streamingChapter.sourceId),
+                    ),
+                )
             }
         }
     }
@@ -781,8 +839,15 @@ class ReaderController(
         }
     }
 
+    /**
+     * [pageIndex] è la pagina visibile: da lì riparte il lettore se viene ricreato o cambia
+     * modalità. Il progresso salvato e il "letto" restano invece sulla pagina più avanzata.
+     */
     fun saveReaderPagePosition(pageIndex: Int, pageCount: Int, allowCompletion: Boolean) {
+        val pages = state.value.readerPages
         val chapter = state.value.readerChapter ?: return
+        // Una chiamata in ritardo, su un elenco che non è più quello aperto: l'indice non vale.
+        if (pages.isNotEmpty() && pages.size != pageCount) return
         val safePageCount = pageCount.coerceAtLeast(1)
         val safePageIndex = pageIndex.coerceIn(0, safePageCount - 1)
         val currentPageIndex = chapter.readerPageIndex ?: -1
@@ -791,7 +856,12 @@ class ReaderController(
         } else {
             currentPageIndex.coerceAtLeast(0).coerceIn(0, safePageCount - 1)
         }
-        if (chapter.readerPageIndex == nextPageIndex && chapter.readerPageCount == safePageCount) {
+        // Prima dell'uscita anticipata: un capitolo di una pagina è già all'ultima appena aperto.
+        val newlyRead = allowCompletion && nextPageIndex >= safePageCount - 1 && !chapter.isRead
+        if (!newlyRead && chapter.readerPageIndex == nextPageIndex && chapter.readerPageCount == safePageCount) {
+            if (state.value.readerInitialPageIndex != safePageIndex) {
+                updateState { copy(readerInitialPageIndex = safePageIndex) }
+            }
             return
         }
 
@@ -805,11 +875,11 @@ class ReaderController(
             pageIndex = nextPageIndex,
             pageCount = safePageCount,
             lastReadAtMillis = System.currentTimeMillis(),
+            sourcePageIndex = sourcePageIndexes(pages).getOrNull(nextPageIndex),
         )
 
         // A fine capitolo marca "letto" nello store giusto (metadata per gli scaricati,
         // prefs streaming per l'online).
-        val newlyRead = allowCompletion && nextPageIndex >= safePageCount - 1 && !chapter.isRead
         var streamingReadId: String? = null
         if (newlyRead) {
             val downloaded = chapter.downloadedChapter
@@ -859,7 +929,7 @@ class ReaderController(
                 } else {
                     current
                 }
-            }.withReaderMemoryUpdate(memoryUpdate)
+            }.withReaderMemoryUpdate(memoryUpdate).copy(readerInitialPageIndex = safePageIndex)
         }
         if (memoryUpdate?.persistNow == true) {
             persistReadingMemory()
@@ -1210,7 +1280,7 @@ class ReaderController(
 
     /** Riapre il capitolo corrente del reader: CTA "Riprova" quando il fetch delle pagine fallisce. */
     fun retryReaderLoad() {
-        state.value.readerChapter?.let(::openReaderChapter)
+        reopenCurrentChapter()
     }
 
     /** Passando a un altro capitolo vale la copia scaricata, se c'è, anche arrivando dallo streaming. */
@@ -1244,12 +1314,12 @@ class ReaderController(
             streaming.mangaUrl,
         )
 
-    private fun openReaderChapter(chapter: ReaderChapter) {
+    private fun openReaderChapter(chapter: ReaderChapter, resumeAt: ReaderPagePosition? = null) {
         chapter.downloadedChapter?.let {
-            openReader(it)
+            openReader(it, knownDetails = null, resumeAt = resumeAt)
             return
         }
-        chapter.streamingChapter?.let(::openStreamingReader)
+        chapter.streamingChapter?.let { openStreamingReader(it, resumeAt) }
     }
 
 
@@ -1275,7 +1345,12 @@ class ReaderController(
             library = rehydrated,
             readingMemory = seededMemory,
             selectedDownloadedSeries = updatedSelected,
-            readerChapter = updatedReader?.toReaderChapter() ?: readerChapter,
+            // La pagina resta quella del lettore: la scansione può essere più vecchia, e un
+            // indice più basso farebbe arretrare il progresso al prossimo salvataggio.
+            readerChapter = updatedReader?.toReaderChapter()?.copy(
+                readerPageIndex = readerChapter.readerPageIndex,
+                readerPageCount = readerChapter.readerPageCount,
+            ) ?: readerChapter,
         ).let { updated ->
             // In streaming i vicini vengono dall'elenco online: la libreria non li conosce, e
             // ricalcolarli da lì toglieva "Precedente" e "Successivo" a fine download.
@@ -1486,23 +1561,44 @@ class ReaderController(
             .firstOrNull { series -> series.chapters.any { it.relativePath == relativePath } }
 
     private fun MangaUiState.withReaderAdjacency(relativePath: String?): MangaUiState {
-        val chapters = relativePath?.let { downloadedSeriesOf(it) }?.chapters.orEmpty()
-        val currentIndex = relativePath?.let { path ->
-            chapters.indexOfFirst { it.relativePath == path }
-        } ?: -1
-
-        if (currentIndex < 0) {
-            return copy(
-                readerPreviousChapter = null,
-                readerNextChapter = null,
-            )
-        }
-
+        val series = relativePath?.let { downloadedSeriesOf(it) }
+        val chapter = series?.chapters?.firstOrNull { it.relativePath == relativePath }
+            ?: return copy(readerPreviousChapter = null, readerNextChapter = null)
         return copy(
-            readerPreviousChapter = chapters.getOrNull(currentIndex - 1)?.toReaderChapter(),
-            readerNextChapter = chapters.getOrNull(currentIndex + 1)?.toReaderChapter()
-                ?: onlineNext?.takeIf { (path, _) -> path == relativePath }?.second,
+            readerPreviousChapter = series.neighbourOf(chapter, forward = false),
+            readerNextChapter = series.neighbourOf(chapter, forward = true),
         )
+    }
+
+    /**
+     * Il capitolo accanto a [current]: quello dell'elenco online se è noto, nella copia scaricata
+     * se c'è. Un capitolo scaricato che la fonte non elenca più non viene saltato.
+     */
+    private fun DownloadedSeries.neighbourOf(current: DownloadedChapter, forward: Boolean): ReaderChapter? {
+        val index = chapters.indexOf(current)
+        val ahead = if (forward) chapters.drop(index + 1) else chapters.take(index).asReversed()
+        val online = onlineSeries?.takeIf { (key, _) -> key == seriesKeyOf(current.relativePath) }?.second
+        val entry = online?.let {
+            if (forward) onlineChapterAfter(current, it.chapters) else onlineChapterBefore(current, it.chapters)
+        } ?: return ahead.firstOrNull()?.toReaderChapter()
+
+        val unlisted = ahead.firstOrNull { candidate ->
+            val number = candidate.numberValue
+            val from = current.numberValue
+            number != null && from != null &&
+                if (forward) number > from && number < entry.numberValue else number < from && number > entry.numberValue
+        }
+        val versions = online.chapters.filter { it.numberValue.compareTo(entry.numberValue) == 0 }
+        val downloaded = unlisted
+            ?: LibraryMatching.downloadedChaptersFor(this, listOf(entry)).firstOrNull()
+            ?: LibraryMatching.downloadedChaptersFor(this, versions).firstOrNull()
+        return downloaded?.toReaderChapter() ?: StreamingReaderChapter(
+            sourceId = online.sourceId,
+            mangaTitle = online.title,
+            mangaUrl = online.mangaUrl,
+            chapter = entry,
+            chapters = online.chapters,
+        ).toReaderChapter()
     }
 
     private fun MangaUiState.withStreamingReaderAdjacency(
@@ -1536,12 +1632,16 @@ class ReaderController(
         )
     }
 
-    /** Applica pagine cache/remoto solo se il reader richiesto è ancora quello visibile. */
+    /**
+     * Applica pagine cache/remoto solo se il reader richiesto è ancora quello visibile. Senza
+     * indici la posizione non si tocca: le pagine cambiano sotto a chi sta già leggendo.
+     */
     private fun MangaUiState.withStreamingReaderPayload(
         expectedRelativePath: String,
         streamingChapter: StreamingReaderChapter,
         pages: List<ReaderPage>,
         restoredPageIndex: Int? = null,
+        visiblePageIndex: Int? = null,
     ): MangaUiState {
         val currentChapter = readerChapter
             ?.takeIf { it.relativePath == expectedRelativePath }
@@ -1552,7 +1652,7 @@ class ReaderController(
                 readerPageCount = pages.size,
             ),
             readerPages = pages,
-            readerInitialPageIndex = restoredPageIndex ?: readerInitialPageIndex,
+            readerInitialPageIndex = visiblePageIndex ?: restoredPageIndex ?: readerInitialPageIndex,
             isLoadingReader = false,
         ).withStreamingReaderAdjacency(streamingChapter)
     }
@@ -1656,6 +1756,27 @@ internal fun PrefetchedStreamingChapter?.pagesFor(sourceId: String, chapterUrl: 
     return prefetched.pageUrls.takeIf {
         prefetched.sourceId == sourceId && prefetched.chapterUrl == chapterUrl
     }
+}
+
+/**
+ * Il capitolo prima di [current] nell'elenco online: il gemello di [onlineChapterAfter], con le
+ * stesse regole su versioni dello stesso numero e capitoli che la fonte non ha più. Pura.
+ */
+internal fun onlineChapterBefore(current: DownloadedChapter, chapters: List<ChapterEntry>): ChapterEntry? {
+    val numberKey = DownloadStorage.chapterNumberKey(current.numberText, current.variantTag)
+    val index = chapters.indexOfFirst { DownloadStorage.stableChapterId(it) == current.chapterId }
+        .takeIf { it >= 0 }
+        ?: chapters.indexOfFirst { DownloadStorage.chapterNumberKey(it.displayNumber(), it.variantTag) == numberKey }
+    val before = if (index >= 0) {
+        val number = chapters[index].numberValue
+        chapters.take(index).dropLastWhile { it.numberValue.compareTo(number) == 0 }
+    } else {
+        val number = current.numberValue ?: return null
+        chapters.filter { it.numberValue < number }.sortedBy { it.numberValue }
+    }
+    // Delle versioni dello stesso numero vale la prima, come andando avanti.
+    val number = before.lastOrNull()?.numberValue ?: return null
+    return before.takeLastWhile { it.numberValue.compareTo(number) == 0 }.first()
 }
 
 /**

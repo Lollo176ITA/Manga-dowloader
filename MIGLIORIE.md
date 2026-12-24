@@ -112,6 +112,16 @@
 
 ---
 
+## 🔴 Lettore: limiti rimasti
+
+> Dal controllo del 2026-12-24: gli 11 bug trovati sono corretti, questi sono i casi rimasti fuori.
+
+- [ ] **Webtoon online usciti dalla cache** 🔎 — Basso/Medio. Si riaprono dall'inizio della striscia, non dal punto esatto (il segno salvato è la pagina della fonte).
+- [ ] **Conteggio delle pagine lette più alto del totale** 🔎 — Basso/Basso. La memoria di lettura tiene il massimo: se il capitolo passa da 101 a 21 pagine può mostrare "45 di 21".
+- [ ] **Capitoli di poche pagine che stanno tutte nello schermo, in verticale** 🔎 — Basso/Basso. Con 2 o più pagine, senza scorrere restano non letti.
+
+---
+
 ## 🟡 Affidabilità & test mancanti
 
 - [ ] **Alimentare il `CrashReporter`/log sugli errori di parsing** 🔎

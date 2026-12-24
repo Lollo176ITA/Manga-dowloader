@@ -43,10 +43,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
@@ -66,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -82,6 +84,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -93,6 +96,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import coil3.imageLoader
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -115,9 +119,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 @Composable
 fun ReaderScreen(
@@ -156,7 +162,7 @@ fun ReaderScreen(
     // In modalità a pagine il salto di capitolo vive nel dock in basso, nascosto in
     // fullscreen: quando il pager si assesta sull'ultima pagina i controlli riappaiono da soli,
     // così il passaggio al capitolo successivo non richiede tap + tap.
-    var pagedAtLastPage by remember(chapter?.relativePath, readingMode) { mutableStateOf(false) }
+    var pagedAtLastPage by remember(chapter?.relativePath) { mutableStateOf(false) }
     var settingsExpanded by remember(chapter?.relativePath) { mutableStateOf(false) }
     var currentPageIndex by remember(chapter?.relativePath, pages.size) {
         mutableIntStateOf(initialPageIndex.coerceIn(0, pages.lastIndex.coerceAtLeast(0)))
@@ -165,6 +171,10 @@ fun ReaderScreen(
     var scrubJumpRequest by remember(chapter?.relativePath) {
         mutableStateOf<Pair<Int, Int>?>(null)
     }
+
+    val latestChapterPath by rememberUpdatedState(chapter?.relativePath)
+    // Segue la pagina in vista: passata come funzione non ricompone il lettore a ogni pagina.
+    val latestInitialPageIndex by rememberUpdatedState(initialPageIndex)
 
     LaunchedEffect(fullscreen) {
         if (fullscreen) {
@@ -217,29 +227,39 @@ fun ReaderScreen(
             },
             label = "readerChapterTransition",
         ) { targetChapterPath ->
+            // Il capitolo che esce scivola via con le sue pagine e non conta più: con quelle del
+            // nuovo, dalla sua ultima pagina, segnava letto il capitolo appena aperto.
+            val isCurrent = targetChapterPath == chapter?.relativePath
+            val ifCurrent: (() -> Unit) -> Unit = { action ->
+                if (targetChapterPath == latestChapterPath) action()
+            }
             ReaderContent(
                 chapterKey = targetChapterPath,
-                chapter = chapter,
+                chapter = rememberWhileCurrent(isCurrent, chapter),
                 previousChapter = previousChapter,
                 nextChapter = nextChapter,
-                pages = pages,
-                isLoading = isLoading,
+                pages = rememberWhileCurrent(isCurrent, pages),
+                isLoading = rememberWhileCurrent(isCurrent, isLoading),
                 readingMode = readingMode,
                 doubleTapZoomEnabled = doubleTapZoomEnabled,
                 spreadRotation = spreadRotation,
                 pageSpacing = readerPageSpacingDp.dp,
-                initialPageIndex = initialPageIndex,
+                initialPageIndex = { latestInitialPageIndex },
                 topBarVisible = topBarVisible,
                 bottomHudVisible = bottomHudVisible,
                 settingsExpanded = settingsExpanded,
-                scrubJumpRequest = scrubJumpRequest,
-                onOpenPrevious = onOpenPrevious,
-                onOpenNext = onOpenNext,
-                onPageVisible = onPageVisible,
-                onCurrentPageChange = { currentPageIndex = it },
+                scrubJumpRequest = scrubJumpRequest.takeIf { isCurrent },
+                // Un salto vale una volta sola, o lo rifarebbe il lettore dell'altra modalità.
+                onScrubJumpDone = { done -> if (scrubJumpRequest == done) scrubJumpRequest = null },
+                onOpenPrevious = { ifCurrent(onOpenPrevious) },
+                onOpenNext = { ifCurrent(onOpenNext) },
+                onPageVisible = { pageIndex, pageCount, allowCompletion ->
+                    ifCurrent { onPageVisible(pageIndex, pageCount, allowCompletion) }
+                },
+                onCurrentPageChange = { ifCurrent { currentPageIndex = it } },
                 onToggleFullscreen = handlePageTap,
                 onRetry = onRetry,
-                onAtLastPageChange = { pagedAtLastPage = it },
+                onAtLastPageChange = { ifCurrent { pagedAtLastPage = it } },
             )
         }
 
@@ -288,6 +308,68 @@ fun ReaderScreen(
     }
 }
 
+/** [value] finché [isCurrent]; dopo resta l'ultimo valore di allora. */
+@Composable
+private fun <T> rememberWhileCurrent(isCurrent: Boolean, value: T): T {
+    val latest = remember { mutableStateOf(value) }
+    if (isCurrent) latest.value = value
+    return latest.value
+}
+
+/**
+ * Segno di lettura che sopravvive alla ricreazione dell'Activity (rotazione, cambio di tema).
+ * [topItemIndex] e [topItemFraction] dicono quale elemento della lista verticale era in cima e
+ * quanta parte ne era già passata: in pixel non basterebbe, girando il telefono le altezze cambiano.
+ */
+private class ReaderPosition(
+    visiblePageIndex: Int,
+    furthestPageIndex: Int = visiblePageIndex,
+    val topItemIndex: Int = -1,
+    val topItemFraction: Float = 0f,
+) {
+    var visiblePageIndex by mutableIntStateOf(visiblePageIndex)
+    var furthestPageIndex by mutableIntStateOf(furthestPageIndex)
+
+    /** Vero finché la lista non è tornata al punto salvato. */
+    var isRestoring = topItemIndex >= 0
+}
+
+/**
+ * Il segno salvato vale solo se capitolo e pagina in vista sono ancora quelli: altrimenti (capitolo
+ * segnato non letto e riaperto, altra modalità) si riparte da [initialPageIndex].
+ */
+@Composable
+private fun rememberReaderPosition(
+    chapterKey: String?,
+    initialPageIndex: () -> Int,
+    listState: LazyListState? = null,
+): ReaderPosition = rememberSaveable(
+    chapterKey,
+    saver = listSaver<ReaderPosition, Any>(
+        save = { position ->
+            val topItem = listState?.layoutInfo?.visibleItemsInfo
+                ?.firstOrNull { it.index == listState.firstVisibleItemIndex }
+                ?.takeUnless { position.isRestoring || it.size == 0 }
+            listOf(
+                chapterKey.orEmpty(),
+                position.visiblePageIndex,
+                position.furthestPageIndex,
+                topItem?.index ?: position.topItemIndex,
+                topItem?.let { listState.firstVisibleItemScrollOffset.toFloat() / it.size }
+                    ?: position.topItemFraction,
+            )
+        },
+        restore = { saved ->
+            ReaderPosition(
+                visiblePageIndex = saved[1] as Int,
+                furthestPageIndex = saved[2] as Int,
+                topItemIndex = saved[3] as Int,
+                topItemFraction = saved[4] as Float,
+            ).takeIf { saved[0] == chapterKey.orEmpty() && it.visiblePageIndex == initialPageIndex() }
+        },
+    ),
+) { ReaderPosition(initialPageIndex()) }
+
 @Composable
 private fun ReaderContent(
     chapterKey: String?,
@@ -300,11 +382,12 @@ private fun ReaderContent(
     doubleTapZoomEnabled: Boolean,
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
-    initialPageIndex: Int,
+    initialPageIndex: () -> Int,
     topBarVisible: Boolean,
     bottomHudVisible: Boolean,
     settingsExpanded: Boolean,
     scrubJumpRequest: Pair<Int, Int>?,
+    onScrubJumpDone: (Pair<Int, Int>) -> Unit,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
@@ -360,6 +443,7 @@ private fun ReaderContent(
                 resumePillVisible = !settingsExpanded,
                 resumeButtonBottomPadding = resumeButtonBottomPadding,
                 scrubJumpRequest = scrubJumpRequest,
+                onScrubJumpDone = onScrubJumpDone,
                 onPageVisible = onPageVisible,
                 onCurrentPageChange = onCurrentPageChange,
                 onToggleFullscreen = onToggleFullscreen,
@@ -381,6 +465,7 @@ private fun ReaderContent(
                 resumePillVisible = !settingsExpanded,
                 resumeButtonBottomPadding = resumeButtonBottomPadding,
                 scrubJumpRequest = scrubJumpRequest,
+                onScrubJumpDone = onScrubJumpDone,
                 onOpenPrevious = onOpenPrevious,
                 onOpenNext = onOpenNext,
                 onPageVisible = onPageVisible,
@@ -402,11 +487,12 @@ private fun VerticalReader(
     doubleTapZoomEnabled: Boolean,
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
-    initialPageIndex: Int,
+    initialPageIndex: () -> Int,
     bottomHudVisible: Boolean,
     resumePillVisible: Boolean,
     resumeButtonBottomPadding: Dp,
     scrubJumpRequest: Pair<Int, Int>?,
+    onScrubJumpDone: (Pair<Int, Int>) -> Unit,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
@@ -426,12 +512,17 @@ private fun VerticalReader(
     var restoreComplete by remember(chapterKey) { mutableStateOf(false) }
     var hasReaderMovedAfterRestore by remember(chapterKey) { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    // Ultima pagina la cui immagine è a schermo con la sua altezza vera (vedi onShown più sotto).
+    var shownPageIndex by remember(chapterKey) { mutableIntStateOf(-1) }
     // A capitolo salvato in cache le stesse pagine diventano locali: vanno anticipate quelle.
     val latestPages by rememberUpdatedState(pages)
     // Pagina attualmente in vista e pagina più avanzata raggiunta nel capitolo: la
     // differenza tra le due pilota il pulsante "riprendi" (torna dove ero arrivato).
-    var currentPageIndex by remember(chapterKey) { mutableIntStateOf(0) }
-    var furthestPageIndex by remember(chapterKey) { mutableIntStateOf(0) }
+    val position = rememberReaderPosition(
+        chapterKey = chapterKey,
+        initialPageIndex = { initialPageIndex().coerceIn(0, pages.lastIndex) },
+        listState = listState,
+    )
     val zoomFlingDecay = remember { exponentialDecay<Float>() }
     val readerScope = rememberCoroutineScope()
     var zoomFlingJob by remember(chapterKey) { mutableStateOf<Job?>(null) }
@@ -453,7 +544,11 @@ private fun VerticalReader(
         if (pages.isEmpty()) return@LaunchedEffect
         val clamped = targetPage.coerceIn(0, pages.lastIndex)
         hasReaderMovedAfterRestore = true
-        listState.scrollToItem(clamped + ReaderPageItemOffset)
+        try {
+            listState.scrollToItem(clamped + ReaderPageItemOffset)
+        } finally {
+            onScrubJumpDone(scrubJumpRequest)
+        }
     }
 
     DisposableEffect(chapterKey) {
@@ -472,16 +567,39 @@ private fun VerticalReader(
             }
     }
 
-    LaunchedEffect(chapterKey, pages.size, initialPageIndex) {
+    // initialPageIndex segue la pagina in vista: è solo il punto di partenza, non una chiave.
+    LaunchedEffect(chapterKey, pages.size) {
         if (pages.isEmpty()) return@LaunchedEffect
 
-        val restoredPageIndex = initialPageIndex.coerceIn(0, pages.lastIndex)
-        // Dalla prima pagina si parte dall'intestazione: col capitolo agganciato alla
-        // pagina 1 la riga Precedente/Successivo finirebbe nel margine, dietro la barra.
-        listState.scrollToItem(if (restoredPageIndex == 0) 0 else restoredPageIndex + ReaderPageItemOffset)
+        val restoredPageIndex = initialPageIndex().coerceIn(0, pages.lastIndex)
+        if (position.isRestoring) {
+            listState.scrollToItem(position.topItemIndex)
+            launch {
+                // Finché l'immagine non c'è l'altezza è provvisoria: la quota si riapplica quando arriva.
+                snapshotFlow {
+                    val size = listState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { it.index == position.topItemIndex }?.size ?: 0
+                    val topPage = position.topItemIndex - ReaderPageItemOffset
+                    size to (topPage !in pages.indices || shownPageIndex == topPage)
+                }.first { (size, isFinal) ->
+                    if (!hasReaderMovedAfterRestore && size > 0) {
+                        listState.scrollToItem(
+                            position.topItemIndex,
+                            (position.topItemFraction * size).roundToInt().coerceAtMost(size - 1),
+                        )
+                    }
+                    isFinal || hasReaderMovedAfterRestore
+                }
+                position.isRestoring = false
+            }
+        } else {
+            // Dalla prima pagina si parte dall'intestazione: col capitolo agganciato alla
+            // pagina 1 la riga Precedente/Successivo finirebbe nel margine, dietro la barra.
+            listState.scrollToItem(if (restoredPageIndex == 0) 0 else restoredPageIndex + ReaderPageItemOffset)
+        }
         restoreComplete = true
-        currentPageIndex = restoredPageIndex
-        furthestPageIndex = maxOf(furthestPageIndex, restoredPageIndex)
+        position.visiblePageIndex = restoredPageIndex
+        position.furthestPageIndex = maxOf(position.furthestPageIndex, restoredPageIndex)
 
         snapshotFlow {
             val layoutInfo = listState.layoutInfo
@@ -510,13 +628,19 @@ private fun VerticalReader(
             val reachedPageIndex = furthestMostlyVisiblePage
                 ?: dominantVisiblePage
                 ?: restoredPageIndex
-            reachedPageIndex to hasReaderMovedAfterRestore
+            // Una pagina sola può non scorrere mai: finisce quando è caricata e se ne vede il fondo.
+            val allowCompletion = if (pages.size == 1) {
+                shownPageIndex == 0 && !listState.canScrollForward
+            } else {
+                hasReaderMovedAfterRestore
+            }
+            reachedPageIndex to allowCompletion
         }
             .distinctUntilChanged()
             .collect { (reachedPageIndex, allowCompletion) ->
-                currentPageIndex = reachedPageIndex
-                if (reachedPageIndex > furthestPageIndex) {
-                    furthestPageIndex = reachedPageIndex
+                position.visiblePageIndex = reachedPageIndex
+                if (reachedPageIndex > position.furthestPageIndex) {
+                    position.furthestPageIndex = reachedPageIndex
                 }
                 onCurrentPageChange(reachedPageIndex)
                 onPageVisible(reachedPageIndex, pages.size, allowCompletion)
@@ -745,6 +869,12 @@ private fun VerticalReader(
                     contentScale = ContentScale.FillWidth,
                     spreadRotation = spreadRotation,
                     splitTallPages = true,
+                    // Serve solo a chi aspetta quella pagina, non a ogni pagina che scorre.
+                    onShown = if (pages.size == 1 || index + ReaderPageItemOffset == position.topItemIndex) {
+                        { shownPageIndex = index }
+                    } else {
+                        null
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = if (index > 0 && !continuesTallPage) pageSpacing else 0.dp),
@@ -766,14 +896,14 @@ private fun VerticalReader(
         // si risale di almeno ReaderResumeMinPagesBehind pagine rispetto al punto più avanzato.
         ReaderResumePill(
             visible = resumePillVisible &&
-                furthestPageIndex - currentPageIndex >= ReaderResumeMinPagesBehind,
-            targetPageNumber = furthestPageIndex + 1,
+                position.furthestPageIndex - position.visiblePageIndex >= ReaderResumeMinPagesBehind,
+            targetPageNumber = position.furthestPageIndex + 1,
             icon = Icons.Default.KeyboardDoubleArrowDown,
             inFullscreen = !bottomHudVisible,
             bottomPadding = resumeButtonBottomPadding,
             onClick = {
                 readerScope.launch {
-                    listState.animateScrollToItem(furthestPageIndex + ReaderPageItemOffset)
+                    listState.animateScrollToItem(position.furthestPageIndex + ReaderPageItemOffset)
                 }
             },
             modifier = Modifier.align(Alignment.BottomEnd),
@@ -791,11 +921,12 @@ private fun PagedReader(
     spreadRotation: SpreadRotation?,
     pageSpacing: Dp,
     rightToLeft: Boolean,
-    initialPageIndex: Int,
+    initialPageIndex: () -> Int,
     controlsVisible: Boolean,
     resumePillVisible: Boolean,
     resumeButtonBottomPadding: Dp,
     scrubJumpRequest: Pair<Int, Int>?,
+    onScrubJumpDone: (Pair<Int, Int>) -> Unit,
     onPageVisible: (pageIndex: Int, pageCount: Int, allowCompletion: Boolean) -> Unit,
     onCurrentPageChange: (Int) -> Unit,
     onToggleFullscreen: () -> Unit,
@@ -805,18 +936,21 @@ private fun PagedReader(
     val pageDescription = remember(chapter.title, resources) {
         localizedChapterLabel(chapter.title, resources)
     }
-    val pagerState = rememberPagerState(
-        initialPage = initialPageIndex.coerceIn(0, pages.lastIndex),
-        pageCount = { pages.size },
-    )
-    var hasMoved by remember(chapterKey) { mutableStateOf(false) }
-    val context = LocalContext.current
     val latestPages by rememberUpdatedState(pages)
+    // Senza stato salvato: riaprendo il capitolo tornerebbe alla pagina di allora, ignorando
+    // initialPageIndex (che alla ricreazione dell'Activity è già la pagina in vista).
+    val pagerState = remember(chapterKey) {
+        PagerState(currentPage = initialPageIndex().coerceIn(0, pages.lastIndex)) { latestPages.size }
+    }
+    var hasMoved by remember(chapterKey) { mutableStateOf(false) }
+    // Immagine a schermo: serve solo ai capitoli di una pagina, che non si sfogliano mai.
+    var singlePageShown by remember(chapterKey) { mutableStateOf(false) }
+    val latestOnCurrentPageChange by rememberUpdatedState(onCurrentPageChange)
+    val latestOnAtLastPageChange by rememberUpdatedState(onAtLastPageChange)
+    val context = LocalContext.current
     // Pagina più avanzata raggiunta nel capitolo: pilota la pillola "riprendi"
     // quando si torna indietro di qualche pagina.
-    var furthestPageIndex by remember(chapterKey) {
-        mutableIntStateOf(initialPageIndex.coerceIn(0, pages.lastIndex))
-    }
+    val position = rememberReaderPosition(chapterKey, { initialPageIndex().coerceIn(0, pages.lastIndex) })
     val resumeScope = rememberCoroutineScope()
 
     LaunchedEffect(scrubJumpRequest) {
@@ -824,30 +958,35 @@ private fun PagedReader(
         if (pages.isEmpty()) return@LaunchedEffect
         val clamped = targetPage.coerceIn(0, pages.lastIndex)
         hasMoved = true
-        pagerState.scrollToPage(clamped)
+        try {
+            pagerState.scrollToPage(clamped)
+        } finally {
+            onScrubJumpDone(scrubJumpRequest)
+        }
     }
 
     LaunchedEffect(chapterKey) {
-        onCurrentPageChange(pagerState.currentPage.coerceIn(0, pages.lastIndex))
+        latestOnCurrentPageChange(pagerState.currentPage.coerceIn(0, latestPages.lastIndex))
         snapshotFlow { pagerState.currentPage }
             .drop(1)
             .collect { current ->
                 hasMoved = true
-                onCurrentPageChange(current.coerceIn(0, pages.lastIndex))
+                latestOnCurrentPageChange(current.coerceIn(0, latestPages.lastIndex))
             }
     }
 
     LaunchedEffect(chapterKey, pages.size) {
-        snapshotFlow { pagerState.settledPage }
+        snapshotFlow { pagerState.settledPage to (pages.size == 1 && singlePageShown) }
             .distinctUntilChanged()
-            .collect { settled ->
+            .collect { (settled, singlePageDone) ->
                 val pageIndex = settled.coerceIn(0, pages.lastIndex)
-                if (pageIndex > furthestPageIndex) {
-                    furthestPageIndex = pageIndex
+                position.visiblePageIndex = pageIndex
+                if (pageIndex > position.furthestPageIndex) {
+                    position.furthestPageIndex = pageIndex
                 }
-                onCurrentPageChange(pageIndex)
-                onPageVisible(pageIndex, pages.size, hasMoved)
-                onAtLastPageChange(pageIndex == pages.lastIndex)
+                latestOnCurrentPageChange(pageIndex)
+                onPageVisible(pageIndex, pages.size, hasMoved || singlePageDone)
+                latestOnAtLastPageChange(pageIndex == pages.lastIndex)
                 prefetchReaderPages(
                     context = context,
                     pages = latestPages,
@@ -884,6 +1023,11 @@ private fun PagedReader(
                     contentDescription = pageDescription,
                     doubleTapZoomEnabled = doubleTapZoomEnabled,
                     spreadRotation = spreadRotation,
+                    onShown = if (pages.size == 1) {
+                        { singlePageShown = true }
+                    } else {
+                        null
+                    },
                     onToggleFullscreen = onToggleFullscreen,
                 )
             }
@@ -906,14 +1050,14 @@ private fun PagedReader(
         // si sfoglia indietro di almeno ReaderResumeMinPagesBehind pagine.
         ReaderResumePill(
             visible = resumePillVisible &&
-                furthestPageIndex - pagerState.currentPage >= ReaderResumeMinPagesBehind,
-            targetPageNumber = furthestPageIndex + 1,
+                position.furthestPageIndex - pagerState.currentPage >= ReaderResumeMinPagesBehind,
+            targetPageNumber = position.furthestPageIndex + 1,
             icon = Icons.Default.KeyboardDoubleArrowRight,
             mirrorIcon = rightToLeft,
             inFullscreen = !controlsVisible,
             bottomPadding = resumeButtonBottomPadding,
             onClick = {
-                resumeScope.launch { pagerState.animateScrollToPage(furthestPageIndex) }
+                resumeScope.launch { pagerState.animateScrollToPage(position.furthestPageIndex) }
             },
             modifier = Modifier.align(Alignment.BottomEnd),
         )
@@ -967,6 +1111,7 @@ private fun ZoomablePage(
     contentDescription: String,
     doubleTapZoomEnabled: Boolean,
     spreadRotation: SpreadRotation?,
+    onShown: (() -> Unit)?,
     onToggleFullscreen: () -> Unit,
 ) {
     val minScale = 1f
@@ -1062,6 +1207,7 @@ private fun ZoomablePage(
             contentScale = ContentScale.Fit,
             spreadRotation = spreadRotation,
             splitTallPages = false,
+            onShown = onShown,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -1088,6 +1234,8 @@ private fun ZoomablePage(
  * non sono decodificabili intere, ma spezzate a blocchi si mostrano senza problemi.
  * Con [splitTallPages] ci passano anche quelle che Coil mostrerebbe rimpicciolite
  * (vedi [splitTallReaderPages]).
+ *
+ * [onShown] arriva quando l'immagine (non spinner o errore) è disposta con la sua altezza vera.
  */
 @Composable
 private fun ReaderPageImage(
@@ -1096,6 +1244,7 @@ private fun ReaderPageImage(
     contentScale: ContentScale,
     spreadRotation: SpreadRotation?,
     splitTallPages: Boolean,
+    onShown: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var retryAttempt by remember(page.stableKey) { mutableIntStateOf(0) }
@@ -1106,6 +1255,7 @@ private fun ReaderPageImage(
     // occupa subito la sua altezza vera e non fa saltare lo scorrimento.
     var tallPageAspectRatio by rememberSaveable(page.stableKey) { mutableFloatStateOf(0f) }
     val context = LocalContext.current
+    val shownModifier = if (onShown != null) Modifier.onPlaced { onShown() } else Modifier
 
     val chunks = tallPageChunks
     if (chunks != null) {
@@ -1120,7 +1270,7 @@ private fun ReaderPageImage(
         TallReaderPageStrip(
             chunks = chunks,
             contentDescription = contentDescription,
-            modifier = modifier,
+            modifier = modifier.then(shownModifier),
         )
         return
     }
@@ -1154,6 +1304,7 @@ private fun ReaderPageImage(
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
+        success = { SubcomposeAsyncImageContent(modifier = shownModifier) },
         loading = {
             Box(
                 modifier = placeholderModifier,

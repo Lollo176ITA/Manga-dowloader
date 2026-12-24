@@ -52,6 +52,8 @@ data class ReaderPagePosition(
     val pageIndex: Int,
     val pageCount: Int?,
     val lastReadAtMillis: Long? = null,
+    /** Pagina della fonte: vale anche se cambia l'elenco. `null` nei progressi salvati prima. */
+    val sourcePageIndex: Int? = null,
 )
 
 data class DownloadedSeries(
@@ -656,6 +658,7 @@ class LibraryRepository(
         prefs.edit {
             remove(readerPageIndexPrefKey(relativePath))
             remove(readerPageCountPrefKey(relativePath))
+            remove(readerSourcePagePrefKey(relativePath))
             remove(readerReadAtPrefKey(relativePath))
         }
     }
@@ -751,6 +754,7 @@ class LibraryRepository(
             pageIndex = pageIndex,
             pageCount = pageCount,
             lastReadAtMillis = lastReadAtMillis,
+            sourcePageIndex = prefs.getInt(readerSourcePagePrefKey(relativePath), -1).takeIf { it >= 0 },
         )
     }
 
@@ -759,9 +763,16 @@ class LibraryRepository(
         pageIndex: Int,
         pageCount: Int?,
         lastReadAtMillis: Long? = null,
+        sourcePageIndex: Int? = null,
     ) {
         prefs.edit {
             putInt(readerPageIndexPrefKey(relativePath), pageIndex.coerceAtLeast(0))
+            // Se non è nota va tolta: quella di prima riguarderebbe un'altra posizione.
+            if (sourcePageIndex != null) {
+                putInt(readerSourcePagePrefKey(relativePath), sourcePageIndex)
+            } else {
+                remove(readerSourcePagePrefKey(relativePath))
+            }
             if (pageCount != null && pageCount > 0) {
                 putInt(readerPageCountPrefKey(relativePath), pageCount)
             }
@@ -1010,12 +1021,14 @@ class LibraryRepository(
                 remove(readPrefKey(relativePath))
                 remove(readerPageIndexPrefKey(relativePath))
                 remove(readerPageCountPrefKey(relativePath))
+                remove(readerSourcePagePrefKey(relativePath))
                 remove(readerReadAtPrefKey(relativePath))
             }
         } else {
             prefs.edit {
                 remove(readerPageIndexPrefKey(relativePath))
                 remove(readerPageCountPrefKey(relativePath))
+                remove(readerSourcePagePrefKey(relativePath))
                 remove(readerReadAtPrefKey(relativePath))
             }
         }
@@ -1031,6 +1044,7 @@ class LibraryRepository(
     private fun readPrefKey(relativePath: String): String = "read::$relativePath"
     private fun readerPageIndexPrefKey(relativePath: String): String = "reader_page_index::$relativePath"
     private fun readerPageCountPrefKey(relativePath: String): String = "reader_page_count::$relativePath"
+    private fun readerSourcePagePrefKey(relativePath: String): String = "reader_source_page::$relativePath"
     private fun readerReadAtPrefKey(relativePath: String): String = "reader_read_at::$relativePath"
     private fun streamingReadPrefKey(sourceId: String, mangaUrl: String): String {
         return "streaming_read::${MangaSourceCatalog.identityKey(sourceId, mangaUrl)}"

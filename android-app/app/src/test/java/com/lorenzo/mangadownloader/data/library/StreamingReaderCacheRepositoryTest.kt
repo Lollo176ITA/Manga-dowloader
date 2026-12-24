@@ -192,7 +192,7 @@ class StreamingReaderCacheRepositoryTest {
         assertEquals(listOf(0, 0, 1, 0), cached.segmentIndexes)
         assertEquals(listOf(1, 2, 2, 1), cached.segmentCounts)
         assertEquals(MangaSourceIds.MANGAPILL, cached.sourceId)
-        assertEquals(1, cached.readerPageIndexForOriginalPage(1))
+        assertEquals(1, cached.originalPageIndexes.indexOf(1))
 
         val metadata = StreamingReaderCacheMetadata.read(File(root, key.directoryName()))
         assertEquals(pageUrls, metadata?.pageUrls)

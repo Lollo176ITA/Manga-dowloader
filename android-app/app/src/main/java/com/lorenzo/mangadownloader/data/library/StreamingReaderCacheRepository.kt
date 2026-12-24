@@ -44,11 +44,7 @@ data class StreamingReaderCachedChapter(
     val segmentIndexes: List<Int> = List(pages.size) { 0 },
     val segmentCounts: List<Int> = List(pages.size) { 1 },
     val sourceId: String? = null,
-) {
-    fun readerPageIndexForOriginalPage(originalPageIndex: Int): Int? {
-        return originalPageIndexes.indexOf(originalPageIndex).takeIf { it >= 0 }
-    }
-}
+)
 
 /**
  * Risolve il formato corrente oppure quello legacy 1:1. Nel formato corrente l'ordine e la

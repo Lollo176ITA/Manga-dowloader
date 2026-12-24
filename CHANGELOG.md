@@ -11,6 +11,14 @@
 - I webtoon con pagine molto lunghe non sono più sfocati nella lettura in verticale: le scritte restano nitide.
 - Leggendo online si consumano meno dati: le prime pagine di un capitolo non vengono più scaricate due volte.
 - "Doppio tap" acceso dal pannello del lettore funziona subito, senza cambiare capitolo. In verticale, il doppio tap per tornare alla grandezza normale non sposta più la lettura.
+- Leggendo online un webtoon, la pagina non salta più da sola quando il capitolo finisce di caricarsi.
+- Girando il telefono il lettore resta nel punto in cui eri, anche a schermo intero.
+- Cambiando modalità di lettura o pagine doppie resti sulla pagina che stavi guardando.
+- Con le pagine doppie divise, riaprire un capitolo online non va più avanti da solo.
+- I capitoli online letti qualche tempo fa si riaprono dalla pagina giusta, e scaricandone uno già iniziato si riprende da dove eri.
+- I capitoli di una sola pagina vengono segnati come letti.
+- "Precedente" e "Successivo" non saltano più i capitoli che non hai scaricato: se manca il file, aprono quello online.
+- L'errore di un capitolo che hai già chiuso non compare più mentre ne leggi un altro.
 
 ## 2026-12-22
 

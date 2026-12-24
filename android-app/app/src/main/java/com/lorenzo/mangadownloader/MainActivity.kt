@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -259,6 +261,32 @@ internal fun rememberListReadingMemory(
 ): Map<String, ReadChapterMemory> = remember(readerOpen, memory.takeUnless { readerOpen }) { memory }
 
 /**
+ * Schermo intero del reader: resta girando il telefono (l'Activity si ricrea) e passando a un altro
+ * capitolo, si azzera quando il reader si chiude.
+ */
+@Composable
+internal fun rememberReaderFullscreen(readerOpen: Boolean): MutableState<Boolean> {
+    val fullscreen = rememberSaveable(readerOpen) { mutableStateOf(false) }
+    // Processo ricreato: lo stato salvato torna, ma il ViewModel riparte col reader chiuso.
+    LaunchedEffect(readerOpen) {
+        if (!readerOpen) fullscreen.value = false
+    }
+    return fullscreen
+}
+
+/**
+ * Alla chiusura del reader ne butta lo stato salvato: serve solo a ritrovare il punto quando
+ * l'Activity si ricrea. Riaprendolo decide il ViewModel, o un capitolo segnato non letto
+ * ripartirebbe dal fondo.
+ */
+@Composable
+internal fun ForgetClosedReaderEffect(screenStates: SaveableStateHolder, readerOpen: Boolean) {
+    LaunchedEffect(readerOpen) {
+        if (!readerOpen) screenStates.removeState(Screen.Reader.toString())
+    }
+}
+
+/**
  * Radice dell'app: tiene lo stato che attraversa le schermate (pager delle tab, schermo intero
  * del reader, modalità modifica della Home) e monta barre, schermata corrente e dialog. I
  * pezzi stanno in `ui/app/`: [AppScreenHost] per le schermate, [AppDialogsHost] per i dialog,
@@ -298,6 +326,7 @@ private fun MangaDownloaderAppContent(
     // viene smontata navigando altrove, e lo ripristina al ritorno. Vive qui, alla radice
     // dei contenuti, così sopravvive a tutte le transizioni tra schermate.
     val screenStateHolder = rememberSaveableStateHolder()
+    ForgetClosedReaderEffect(screenStateHolder, readerOpen = state.readerChapter != null)
     LaunchedEffect(state.errorMessage) {
         val message = state.errorMessage ?: return@LaunchedEffect
         // Dove il retry è naturale (fetch dei dettagli fallito) la snackbar offre "Riprova",
@@ -391,10 +420,7 @@ private fun MangaDownloaderAppContent(
         enabled = state.readerChapter != null && state.settings.readerBrightnessEnabled,
         brightness = state.settings.readerBrightness,
     )
-    // Keyed sull'apertura del reader (null → non-null), non sulla singola relativePath:
-    // così il fullscreen si azzera solo quando apri il reader da fuori, mentre resta
-    // invariato passando a capitolo successivo/precedente.
-    var isReaderFullscreen by remember(state.readerChapter != null) { mutableStateOf(false) }
+    var isReaderFullscreen by rememberReaderFullscreen(readerOpen = state.readerChapter != null)
 
     // Modalità modifica della Home: vive qui (non in HomeScreen) perché la top bar la comanda.
     var homeEditMode by rememberSaveable { mutableStateOf(false) }

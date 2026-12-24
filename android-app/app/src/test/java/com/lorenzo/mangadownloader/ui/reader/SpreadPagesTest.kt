@@ -121,8 +121,56 @@ class SpreadPagesTest {
     fun `un progresso fuori scala resta dentro i limiti`() {
         val expansion = expand(rightFirst = true, bounds = mapOf("2.jpg" to PageBounds(2000, 1400)))
 
-        assertEquals(3, expansion.restoredIndex(savedIndex = 99, savedCount = 999))
+        assertEquals(3, expansion.restoredIndex(savedIndex = 99, savedCount = null))
         assertEquals(0, expansion.restoredIndex(savedIndex = -5, savedCount = null))
+    }
+
+    @Test
+    fun `un progresso su un elenco sconosciuto si converte in proporzione`() {
+        val expansion = expand(rightFirst = true, bounds = mapOf("2.jpg" to PageBounds(2000, 1400)))
+
+        assertEquals(2, expansion.restoredIndex(savedIndex = 20, savedCount = 40))
+        assertEquals(3, expansion.restoredIndex(savedIndex = 39, savedCount = 40))
+    }
+
+    @Test
+    fun `la pagina della fonte vince sul numero di pagine`() {
+        val expansion = expand(rightFirst = true, bounds = mapOf("2.jpg" to PageBounds(2000, 1400)))
+
+        assertEquals("Stesso elenco: resta anche la metà", 2, expansion.restoredIndex(2, 4, savedSourcePage = 1))
+        assertEquals("Stesso conteggio, altro elenco", 3, expansion.restoredIndex(2, 4, savedSourcePage = 2))
+        assertEquals("Elenco più lungo", 1, expansion.restoredIndex(12, 40, savedSourcePage = 1))
+        assertEquals("Fonte con meno pagine di prima", 3, expansion.restoredIndex(12, 40, savedSourcePage = 9))
+    }
+
+    @Test
+    fun `frammenti e meta contano come una pagina della fonte`() {
+        val remote = ReaderPage.Remote(url = "https://x/3.jpg", referer = "https://x")
+        val spread = ReaderPage.Local(File("/tmp/2.jpg"))
+        val pages = listOf(
+            ReaderPage.Local(File("/tmp/001__part_0000.webp")),
+            ReaderPage.Local(File("/tmp/001__part_0001.webp")),
+            spread.copy(half = PageHalf.RIGHT),
+            spread.copy(half = PageHalf.LEFT),
+            ReaderPage.Local(File("/tmp/a.png"), remote = remote, remoteSegmentIndex = 0),
+            ReaderPage.Local(File("/tmp/b.png"), remote = remote, remoteSegmentIndex = 1),
+            remote,
+            remote.copy(url = "https://x/4.jpg"),
+        )
+
+        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 4), sourcePageIndexes(pages))
+    }
+
+    @Test
+    fun `a capitolo aperto l elenco si sostituisce solo se la lettura non si sposta`() {
+        val split = expand(rightFirst = true, bounds = mapOf("3.jpg" to PageBounds(2000, 1400)))
+
+        assertTrue(split.canReplaceWhileReading(currentCount = 3, furthestPage = 0, paged = true))
+        assertFalse("Doppia già pronta accanto", split.canReplaceWhileReading(3, furthestPage = 1, paged = true))
+        assertFalse("In verticale", split.canReplaceWhileReading(3, furthestPage = 0, paged = false))
+        assertFalse("Ci sono frammenti", split.canReplaceWhileReading(2, furthestPage = 0, paged = true))
+        val same = expand(rightFirst = true, bounds = emptyMap())
+        assertTrue(same.canReplaceWhileReading(currentCount = 3, furthestPage = 2, paged = false))
     }
 
     @Test

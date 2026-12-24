@@ -3,7 +3,6 @@ package com.lorenzo.mangadownloader.data.model
 import androidx.annotation.StringRes
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
-import com.lorenzo.mangadownloader.data.library.ReaderPagePosition
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCacheKey
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCachedChapter
 import com.lorenzo.mangadownloader.domain.reading.displayLabel
@@ -148,23 +147,6 @@ fun StreamingReaderCachedChapter.toReaderPages(): List<ReaderPage> {
     }
 }
 
-/**
- * Distingue un progresso già salvato sulla lista espansa da uno storico sulla lista
- * remota 1:1. Nel secondo caso converte l'indice della pagina originale nel primo
- * frammento corrispondente.
- */
-internal fun StreamingReaderCachedChapter.restoreReaderPageIndex(
-    savedPosition: ReaderPagePosition?,
-): Int {
-    val savedIndex = savedPosition?.pageIndex ?: 0
-    val candidate = if (savedPosition?.pageCount == pages.size) {
-        savedIndex
-    } else {
-        readerPageIndexForOriginalPage(savedIndex) ?: savedIndex
-    }
-    return candidate.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
-}
-
 fun DownloadedChapter.toReaderChapter(): ReaderChapter {
     return ReaderChapter(
         title = title,
@@ -176,6 +158,9 @@ fun DownloadedChapter.toReaderChapter(): ReaderChapter {
     )
 }
 
+/** Il "percorso" con cui il lettore identifica un capitolo online, anche per il segno salvato. */
+internal fun StreamingReaderCacheKey.readerPath(): String = "streaming:${directoryName()}"
+
 fun StreamingReaderChapter.toReaderChapter(isRead: Boolean = false): ReaderChapter {
     val key = StreamingReaderCacheKey(
         sourceId = sourceId,
@@ -184,7 +169,7 @@ fun StreamingReaderChapter.toReaderChapter(isRead: Boolean = false): ReaderChapt
     )
     return ReaderChapter(
         title = chapter.displayLabel(),
-        relativePath = "streaming:${key.directoryName()}",
+        relativePath = key.readerPath(),
         isRead = isRead,
         streamingChapter = this,
     )

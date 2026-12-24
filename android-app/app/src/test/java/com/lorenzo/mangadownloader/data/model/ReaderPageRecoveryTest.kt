@@ -1,8 +1,8 @@
 package com.lorenzo.mangadownloader.data.model
 
-import com.lorenzo.mangadownloader.data.library.ReaderPagePosition
 import com.lorenzo.mangadownloader.data.library.StreamingReaderCachedChapter
 import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
+import com.lorenzo.mangadownloader.ui.reader.unexpandedReaderPages
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -94,14 +94,9 @@ class ReaderPageRecoveryTest {
             sourceId = MangaSourceIds.MANGAPILL,
         )
 
-        assertEquals(
-            3,
-            cached.restoreReaderPageIndex(ReaderPagePosition(pageIndex = 2, pageCount = 3)),
-        )
-        assertEquals(
-            2,
-            cached.restoreReaderPageIndex(ReaderPagePosition(pageIndex = 2, pageCount = 4)),
-        )
+        val expansion = unexpandedReaderPages(cached.toReaderPages())
+        assertEquals(3, expansion.restoredIndex(savedIndex = 2, savedCount = 3))
+        assertEquals(2, expansion.restoredIndex(savedIndex = 2, savedCount = 4))
 
         val readerPages = cached.toReaderPages().map { it as ReaderPage.Local }
         assertNull(readerPages[0].remoteSegmentIndex)

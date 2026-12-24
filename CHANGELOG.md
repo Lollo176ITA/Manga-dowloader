@@ -4,6 +4,13 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-12-24
+
+### Corretto
+
+- I webtoon con pagine molto lunghe non sono più sfocati nella lettura in verticale: le scritte restano nitide.
+- Leggendo online si consumano meno dati: le prime pagine di un capitolo non vengono più scaricate due volte.
+
 ## 2026-12-22
 
 ### Aggiunto

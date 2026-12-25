@@ -257,11 +257,11 @@ class MangaViewModelParentalControlTest {
         val viewModel = createViewModel()
 
         val state = viewModel.state.value
-        assertEquals(TutorialPhase.Idle, state.tutorialState.phase)
+        assertFalse(state.tutorialState.showWelcome)
         assertTrue(state.settings.tutorialCompleted)
 
         val recreated = createViewModel()
-        assertEquals(TutorialPhase.Idle, recreated.state.value.tutorialState.phase)
+        assertFalse(recreated.state.value.tutorialState.showWelcome)
         assertTrue(recreated.state.value.settings.tutorialCompleted)
     }
 

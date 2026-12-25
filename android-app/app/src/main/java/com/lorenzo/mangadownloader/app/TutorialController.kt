@@ -1,234 +1,74 @@
 package com.lorenzo.mangadownloader.app
 
-import android.content.Context
-import com.lorenzo.mangadownloader.DownloadWorker
-import com.lorenzo.mangadownloader.data.library.LibraryRepository
-import com.lorenzo.mangadownloader.data.model.matchKeys
-import com.lorenzo.mangadownloader.data.sources.MangaSourceCatalog
-import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
-import com.lorenzo.mangadownloader.data.sources.MangaSourceRegistry
-import com.lorenzo.mangadownloader.data.store.FavoritesStore
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-enum class TutorialPhase {
-    Idle,
-    Welcome,
-    Preloading,
-    AwaitingSearchBar,
-    AwaitingResultTap,
-    AwaitingFavorite,
-    AwaitingDownload,
-    AwaitingFavoritesTab,
-    AwaitingLibraryTab,
-    AwaitingSeriesTap,
-    AwaitingChapterTap,
-    InReader,
-    AwaitingOverflow,
-    Closing,
-    FallbackShowcase,
-    FallbackClosing,
+/** Tappe del giro iniziale, in ordine, con la tab che ognuna mostra. */
+enum class TutorialStep(val tab: AppTab) {
+    SEARCH(AppTab.SEARCH),
+    FAVORITES(AppTab.FAVORITES),
+    LIBRARY(AppTab.LIBRARY),
+
+    /** L'ingranaggio sta nella barra in alto di ogni tab: si resta dove si è. */
+    SETTINGS(AppTab.LIBRARY),
 }
 
-data class TutorialSample(
-    val sourceId: String,
-    val mangaUrl: String,
-    val title: String,
-    val coverUrl: String?,
-    val chapterUrl: String,
-)
+/** Suggerimenti al primo uso, uno per schermata: chiusi una volta, non tornano. */
+enum class AppTip { DETAIL, READER, FAVORITES }
 
 data class TutorialUiState(
-    val phase: TutorialPhase = TutorialPhase.Idle,
-    val sample: TutorialSample? = null,
+    /** Card di benvenuto nella Home (primo avvio). */
+    val showWelcome: Boolean = false,
+    /** Tappa in corso; `null` se il giro non è aperto. */
+    val step: TutorialStep? = null,
 )
 
 /**
- * Tutorial guidato estratto da [MangaViewModel]: benvenuto, preload del manga di esempio
- * (ricerca + download del primo capitolo), avanzamento delle fasi, fallback senza rete e
- * pulizia dell'esempio a fine percorso. Condivide il [MutableStateFlow] del ViewModel.
+ * Giro iniziale e suggerimenti al primo uso. Il giro cambia solo tab: non usa la rete e non
+ * tocca libreria e preferiti. Condivide il [MutableStateFlow] del ViewModel.
  */
 class TutorialController(
     private val state: MutableStateFlow<MangaUiState>,
-    private val scope: CoroutineScope,
-    private val context: Context,
-    private val sourceRegistry: MangaSourceRegistry,
-    private val favoritesStore: FavoritesStore,
-    private val libraryRepository: LibraryRepository,
     private val updateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    private val refreshLibrary: (forceRefresh: Boolean) -> Unit,
+    private val selectTab: (AppTab) -> Unit,
 ) {
-    private inline fun updateState(transform: MangaUiState.() -> MangaUiState) {
-        state.update(transform)
+    fun start() = goTo(TutorialStep.entries.first())
+
+    fun next() = moveBy(1)
+
+    /** Tappa precedente; dalla prima chiude il giro. */
+    fun back() = moveBy(-1)
+
+    /** Fine, "Salta" o "Non ora": il giro non si ripropone. */
+    fun finish() {
+        val wasTouring = state.value.tutorialState.step != null
+        updateSettings { it.copy(tutorialCompleted = true) }
+        state.update { it.copy(tutorialState = TutorialUiState()) }
+        if (wasTouring) selectTab(state.value.settings.startTab())
     }
 
-    /**
-     * Il tutorial parte dalla Home, quindi [restart] la riaccende. Se l'utente l'aveva nascosta,
-     * a fine percorso (completato o saltato) si rimette com'era. Solo in memoria: se il
-     * processo muore a metà, la tab resta accesa, che è il minore dei mali.
-     */
-    private var hideHomeTabWhenDone = false
-
-    fun markCompleted() {
-        val hideHome = hideHomeTabWhenDone
-        hideHomeTabWhenDone = false
-        updateSettings { it.copy(tutorialCompleted = true, showHomeTab = it.showHomeTab && !hideHome) }
-        updateState {
-            copy(
-                tutorialState = TutorialUiState(phase = TutorialPhase.Idle),
-                currentTab = if (hideHome && currentTab == AppTab.HOME) {
-                    if (settings.parentalControlEnabled) AppTab.LIBRARY else AppTab.SEARCH
-                } else {
-                    currentTab
-                },
-            )
-        }
-    }
-
-    fun onWelcomeStart() {
-        if (state.value.tutorialState.phase != TutorialPhase.Welcome) return
-        updateState {
-            copy(tutorialState = tutorialState.copy(phase = TutorialPhase.Preloading))
-        }
-        runPreload()
-    }
-
-    fun onWelcomeSkip() {
-        markCompleted()
-    }
-
-    /** Chiude il percorso di fallback del tutorial, segnandolo come completato (permanente). */
-    fun onFallbackCompleted() {
-        markCompleted()
-    }
-
-    fun onFinish(keepSample: Boolean) {
-        val sample = state.value.tutorialState.sample
-        if (!keepSample && sample != null) {
-            cleanupSample(sample)
-        }
-        markCompleted()
-    }
-
-    fun advancePhase(from: TutorialPhase, to: TutorialPhase) {
-        val current = state.value.tutorialState.phase
-        if (current != from) return
-        updateState {
-            copy(tutorialState = tutorialState.copy(phase = to))
-        }
-    }
-
-    private fun runPreload() {
-        scope.launch {
-            try {
-                // Fonte deterministica: `searchSourceId` sopravvive soltanto per migrare i dati
-                // delle versioni che permettevano la ricerca su una singola fonte.
-                val sourceId = MangaSourceIds.DEFAULT
-                val source = sourceRegistry.requireById(sourceId)
-                val results = withContext(Dispatchers.IO) { source.searchManga("One Piece") }
-                val match = results.firstOrNull { it.title.contains("One Piece", ignoreCase = true) }
-                    ?: results.firstOrNull()
-                    ?: throw NoSuchElementException("Nessun risultato")
-                val details = withContext(Dispatchers.IO) {
-                    source.fetchMangaDetails(match.mangaUrl)
-                }
-                val chapter = details.chapters.firstOrNull()
-                    ?: throw NoSuchElementException("Nessun capitolo")
-                val sample = TutorialSample(
-                    sourceId = match.sourceId,
-                    mangaUrl = match.mangaUrl,
-                    title = match.title,
-                    coverUrl = match.coverUrl,
-                    chapterUrl = chapter.url,
-                )
-                DownloadWorker.enqueue(
-                    context = context,
-                    firstUrl = chapter.url,
-                    lastUrl = chapter.url,
-                    sourceId = match.sourceId,
-                    seriesTitle = match.title,
-                    mangaUrl = match.mangaUrl,
-                    coverUrl = match.coverUrl,
-                )
-                updateState {
-                    copy(
-                        query = "One Piece",
-                        results = results,
-                        isSearching = false,
-                        tutorialState = tutorialState.copy(
-                            phase = TutorialPhase.AwaitingSearchBar,
-                            sample = sample,
-                        ),
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                updateState {
-                    copy(
-                        tutorialState = tutorialState.copy(
-                            phase = TutorialPhase.FallbackShowcase,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun cleanupSample(sample: TutorialSample) {
-        val targetKey = MangaSourceCatalog.identityKey(sample.sourceId, sample.mangaUrl)
-        val isSample = { favorite: FavoriteManga ->
-            MangaSourceCatalog.identityKey(favorite.sourceId, favorite.mangaUrl) == targetKey
-        }
-        if (state.value.favorites.any(isSample)) {
-            val current = favoritesStore.update { stored -> stored.filterNot(isSample) }
-            updateState {
-                copy(
-                    favorites = current,
-                    favoriteSeriesKeys = current.flatMapTo(linkedSetOf()) { it.matchKeys() },
-                )
-            }
-        }
-        scope.launch {
-            try {
-                val snapshot = withContext(Dispatchers.IO) {
-                    libraryRepository.scanLibrary(forceRefresh = true)
-                }
-                val series = snapshot.firstOrNull {
-                    MangaSourceCatalog.identityKey(it.sourceId, it.mangaUrl ?: "") == targetKey ||
-                        it.title.equals(sample.title, ignoreCase = true)
-                } ?: return@launch
-                withContext(Dispatchers.IO) {
-                    libraryRepository.deleteSeries(series)
-                }
-                refreshLibrary(true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Silent — cleanup is best-effort.
-            }
-        }
-    }
-
-    /**
-     * Rilancia il tutorial dall'inizio (usato da "Rivedi il tutorial" in Impostazioni). Riporta
-     * anche su HOME: la card di benvenuto vive nella Home, quindi senza cambiare tab l'azione
-     * sarebbe un no-op dalle altre schermate.
-     */
+    /** "Rivedi il tutorial" nelle Impostazioni: riapre il giro e riattiva i suggerimenti. */
     fun restart() {
-        hideHomeTabWhenDone = !state.value.settings.showHomeTab
-        updateSettings { it.copy(tutorialCompleted = false, showHomeTab = true) }
-        updateState {
-            copy(
-                showSettings = false,
-                currentTab = AppTab.HOME,
-                tutorialState = TutorialUiState(phase = TutorialPhase.Welcome),
-            )
+        updateSettings { it.copy(seenTips = emptySet()) }
+        state.update {
+            // Una serie scaricata lasciata aperta coprirebbe la tappa Libreria.
+            it.copy(showSettings = false, settingsCategory = null, selectedDownloadedSeries = null)
         }
+        start()
+    }
+
+    fun dismissTip(tip: AppTip) = updateSettings { it.copy(seenTips = it.seenTips + tip) }
+
+    private fun moveBy(delta: Int) {
+        val current = state.value.tutorialState.step ?: return
+        val target = TutorialStep.entries.getOrNull(current.ordinal + delta)
+        if (target == null) finish() else goTo(target)
+    }
+
+    private fun goTo(step: TutorialStep) {
+        state.update { it.copy(tutorialState = TutorialUiState(step = step)) }
+        // Col controllo genitori Cerca chiederebbe il PIN: la tappa si spiega dalla tab corrente.
+        val locked = step.tab == AppTab.SEARCH && state.value.settings.searchRequiresParentalUnlock()
+        if (!locked) selectTab(step.tab)
     }
 }

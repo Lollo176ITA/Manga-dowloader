@@ -45,8 +45,6 @@ import com.lorenzo.mangadownloader.ui.components.SegmentedIconSpace
 import com.lorenzo.mangadownloader.ui.components.SegmentedLabelPadding
 import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.home.ContinueReadingCard
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 
 @Composable
 fun LibraryScreen(
@@ -130,8 +128,6 @@ fun LibraryScreen(
                     )
                 }
                 else -> {
-                    val anchorFor = LocalTutorialAnchor.current
-                    val firstKey = rows.first().key
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
@@ -151,21 +147,14 @@ fun LibraryScreen(
                             }
                         }
                         items(rows, key = { it.key }) { row ->
-                            val rowModifier = if (row.key == firstKey) {
-                                anchorFor(TutorialAnchor.LIBRARY_SERIES_FIRST)
-                            } else {
-                                Modifier
-                            }
-                            Box(modifier = rowModifier) {
-                                LibrarySeriesCard(
-                                    row = row,
-                                    onClick = { row.series?.let(onOpenSeries) },
-                                    onDelete = { row.series?.let(onDeleteSeries) },
-                                    onDeleteReadChapters = { row.series?.let(onDeleteReadChapters) },
-                                    onStopDownloads = { seriesToStop = row },
-                                    onMarkAllRead = { row.series?.let(onMarkAllRead) },
-                                )
-                            }
+                            LibrarySeriesCard(
+                                row = row,
+                                onClick = { row.series?.let(onOpenSeries) },
+                                onDelete = { row.series?.let(onDeleteSeries) },
+                                onDeleteReadChapters = { row.series?.let(onDeleteReadChapters) },
+                                onStopDownloads = { seriesToStop = row },
+                                onMarkAllRead = { row.series?.let(onMarkAllRead) },
+                            )
                         }
                     }
                 }

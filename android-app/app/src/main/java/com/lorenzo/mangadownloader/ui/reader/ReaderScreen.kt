@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -113,8 +114,6 @@ import com.lorenzo.mangadownloader.ui.components.EmptyState
 import com.lorenzo.mangadownloader.ui.components.ReaderChapterNavigationRow
 import com.lorenzo.mangadownloader.ui.theme.AnimationLevel
 import com.lorenzo.mangadownloader.ui.theme.LocalAnimationLevel
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -158,6 +157,8 @@ fun ReaderScreen(
     onToggleDoubleTapZoom: (Boolean) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onToggleAllowLandscapeRotation: (Boolean) -> Unit,
+    /** Suggerimento al primo uso, sopra i controlli in basso; `null` se già chiuso. */
+    tip: (@Composable () -> Unit)? = null,
 ) {
     // In modalità a pagine il salto di capitolo vive nel dock in basso, nascosto in
     // fullscreen: quando il pager si assesta sull'ultima pagina i controlli riappaiono da soli,
@@ -183,7 +184,6 @@ fun ReaderScreen(
     }
 
     val animationLevel = LocalAnimationLevel.current
-    val anchorFor = LocalTutorialAnchor.current
     val spreadRotation = spreadPageMode
         .takeIf { it == SpreadPageMode.ROTATE }
         ?.let { readingMode.spreadRotation }
@@ -287,7 +287,6 @@ fun ReaderScreen(
             doubleTapZoomEnabled = doubleTapZoomEnabled,
             keepScreenOnEnabled = keepScreenOnEnabled,
             allowLandscapeRotation = allowLandscapeRotation,
-            settingsToggleModifier = anchorFor(TutorialAnchor.READER_FULLSCREEN),
             onOpenPrevious = onOpenPrevious,
             onOpenNext = onOpenNext,
             onScrubPage = { targetPage ->
@@ -305,6 +304,16 @@ fun ReaderScreen(
             onToggleAllowLandscapeRotation = onToggleAllowLandscapeRotation,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        if (tip != null && bottomHudVisible && !settingsExpanded) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = ReaderBottomDockReservedHeight)
+                    .widthIn(max = 480.dp),
+            ) { tip() }
+        }
     }
 }
 

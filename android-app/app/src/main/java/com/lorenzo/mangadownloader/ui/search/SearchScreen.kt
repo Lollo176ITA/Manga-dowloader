@@ -45,8 +45,6 @@ import com.lorenzo.mangadownloader.ui.components.RecentSearches
 import com.lorenzo.mangadownloader.ui.components.ResultCard
 import com.lorenzo.mangadownloader.ui.components.SearchField
 import com.lorenzo.mangadownloader.ui.components.icon
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +73,6 @@ fun SearchScreen(
     }
     val scope = if (availableLanguages.size > 1) state.settings.searchScope else SearchScope.ALL
 
-    val tutorialAnchorFor = LocalTutorialAnchor.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -85,7 +82,6 @@ fun SearchScreen(
             value = state.query,
             placeholder = stringResource(R.string.search_placeholder),
             onValueChange = onQueryChange,
-            modifier = tutorialAnchorFor(TutorialAnchor.SEARCH_BAR),
             // Invio dalla tastiera = conferma subito: bypassa il debounce e libera lo schermo.
             onSearch = onRefresh,
         )
@@ -125,8 +121,6 @@ fun SearchScreen(
                         )
                     }
                     state.groupedResults.isNotEmpty() -> {
-                        val anchorFor = LocalTutorialAnchor.current
-                        val firstKey = state.groupedResults.first().seriesKey
                         Column(modifier = Modifier.fillMaxSize()) {
                             Text(
                                 text = pluralStringResource(
@@ -150,32 +144,25 @@ fun SearchScreen(
                                     key = { it.seriesKey },
                                 ) { group ->
                                     val primary = group.primary
-                                    val cardModifier = if (group.seriesKey == firstKey) {
-                                        anchorFor(TutorialAnchor.SEARCH_RESULT_FIRST)
-                                    } else {
-                                        Modifier
-                                    }
-                                    Box(modifier = cardModifier) {
-                                        ResultCard(
-                                            result = primary.copy(title = group.title, coverUrl = group.coverUrl),
-                                            isFavorite = group.seriesKey in state.favoriteSeriesKeys,
-                                            onClick = { onSelectSeries(group) },
-                                            onToggleFavorite = { onToggleFavorite(group) },
-                                            onShowInfo = { onShowInfo(primary) },
-                                            // Una card = una serie: se la serie è su più fonti
-                                            // il badge dice quante, altrimenti la sigla fonte
-                                            // come prima (due edizioni diverse restano distinte).
-                                            sourceLabel = if (group.results.size > 1) {
-                                                pluralStringResource(
-                                                    R.plurals.search_source_count,
-                                                    group.results.size,
-                                                    group.results.size,
-                                                )
-                                            } else {
-                                                MangaSourceCatalog.shortDisplayName(primary.sourceId)
-                                            },
-                                        )
-                                    }
+                                    ResultCard(
+                                        result = primary.copy(title = group.title, coverUrl = group.coverUrl),
+                                        isFavorite = group.seriesKey in state.favoriteSeriesKeys,
+                                        onClick = { onSelectSeries(group) },
+                                        onToggleFavorite = { onToggleFavorite(group) },
+                                        onShowInfo = { onShowInfo(primary) },
+                                        // Una card = una serie: se la serie è su più fonti
+                                        // il badge dice quante, altrimenti la sigla fonte
+                                        // come prima (due edizioni diverse restano distinte).
+                                        sourceLabel = if (group.results.size > 1) {
+                                            pluralStringResource(
+                                                R.plurals.search_source_count,
+                                                group.results.size,
+                                                group.results.size,
+                                            )
+                                        } else {
+                                            MangaSourceCatalog.shortDisplayName(primary.sourceId)
+                                        },
+                                    )
                                 }
                             }
                         }

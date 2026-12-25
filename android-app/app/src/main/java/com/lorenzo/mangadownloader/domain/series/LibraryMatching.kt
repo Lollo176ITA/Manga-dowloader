@@ -1,6 +1,5 @@
 package com.lorenzo.mangadownloader.domain.series
 
-import com.lorenzo.mangadownloader.app.TutorialSample
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
@@ -121,35 +120,5 @@ object LibraryMatching {
             )
             seriesKey in detailsKeys || seriesTitleKey in detailsKeys
         }
-    }
-
-    /**
-     * Serie della libreria che corrisponde al [sample] del tutorial; se il sample è assente
-     * o non trova corrispondenza, ripiega sulla prima serie disponibile.
-     */
-    fun tutorialSampleSeries(
-        sample: TutorialSample?,
-        library: List<DownloadedSeries>,
-    ): DownloadedSeries? {
-        sample ?: return library.firstOrNull()
-        val sampleKey = MangaSourceCatalog.identityKey(sample.sourceId, sample.mangaUrl)
-        val sampleTitleKey = MangaSourceCatalog.identityKeyOrNull(
-            sourceId = sample.sourceId,
-            mangaUrl = null,
-            title = sample.title,
-        )
-        return library.firstOrNull { series ->
-            val seriesKey = MangaSourceCatalog.identityKeyOrNull(
-                sourceId = series.sourceId,
-                mangaUrl = series.mangaUrl,
-                title = series.title,
-            )
-            val seriesTitleKey = MangaSourceCatalog.identityKeyOrNull(
-                sourceId = series.sourceId,
-                mangaUrl = null,
-                title = series.title,
-            )
-            seriesKey == sampleKey || seriesTitleKey == sampleTitleKey
-        } ?: library.firstOrNull()
     }
 }

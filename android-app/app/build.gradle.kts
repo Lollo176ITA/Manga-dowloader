@@ -248,7 +248,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation("io.github.aldefy:lumen-android:1.0.0-beta20")
     // Installa i profili ART: richiesto da Macrobenchmark, e installa il Baseline Profile anche
     // quando l'APK non arriva dal Play Store (il nostro caso: release su GitHub).
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")

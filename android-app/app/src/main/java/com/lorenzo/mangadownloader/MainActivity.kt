@@ -53,6 +53,7 @@ import com.lorenzo.mangadownloader.app.AppTab
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.Screen
+import com.lorenzo.mangadownloader.app.TutorialStep
 import com.lorenzo.mangadownloader.app.activeAdultKeys
 import com.lorenzo.mangadownloader.app.canHandleBack
 import com.lorenzo.mangadownloader.app.currentScreen
@@ -66,7 +67,6 @@ import com.lorenzo.mangadownloader.data.model.canonicalKey
 import com.lorenzo.mangadownloader.data.network.CloudflareWarmup
 import com.lorenzo.mangadownloader.data.store.unseenCount
 import com.lorenzo.mangadownloader.domain.reading.ReadChapterMemory
-import com.lorenzo.mangadownloader.domain.series.LibraryMatching
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingInfo
 import com.lorenzo.mangadownloader.domain.series.FavoriteReadingState
 import com.lorenzo.mangadownloader.domain.series.effectiveReadingState
@@ -88,8 +88,8 @@ import com.lorenzo.mangadownloader.ui.theme.AnimationLevel
 import com.lorenzo.mangadownloader.ui.theme.AppMotion
 import com.lorenzo.mangadownloader.ui.theme.LocalAnimationLevel
 import com.lorenzo.mangadownloader.ui.theme.MangaDownloaderTheme
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 import com.lorenzo.mangadownloader.ui.tutorial.TutorialOverlay
+import com.lorenzo.mangadownloader.ui.tutorial.inertDuringTutorial
 import com.lorenzo.mangadownloader.ui.widget.ReadingWidget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -386,6 +386,8 @@ private fun MangaDownloaderAppContent(
         pageCount = { visibleTabs.size },
     )
     val showPager = state.currentScreen() == Screen.Tabs
+    // Il giro iniziale sta sulle tab: se ci si apre sopra altro (una notifica), aspetta.
+    val tutorialStep = state.tutorialState.step.takeIf { showPager }
     // derivedStateOf: lo stato di scorrimento del pager cambia a ogni gesto, anche verticale;
     // letto qui direttamente ricomponeva tutta la radice due volte per swipe. Così la radice si
     // ricompone solo quando cambia davvero la tab visibile.
@@ -465,8 +467,10 @@ private fun MangaDownloaderAppContent(
         }
     }
 
-    BackHandler(enabled = canHandleBack) {
-        if (isReaderFullscreen) {
+    BackHandler(enabled = canHandleBack || tutorialStep != null) {
+        if (tutorialStep != null) {
+            viewModel.tutorial.back()
+        } else if (isReaderFullscreen) {
             isReaderFullscreen = false
         } else {
             viewModel.handleBack()
@@ -504,102 +508,53 @@ private fun MangaDownloaderAppContent(
             }
     }
 
-    TutorialOverlay(
-        state = state,
-        onFallbackCompleted = {
-            viewModel.tutorial.onFallbackCompleted()
-            // A tour appena concluso il valore delle notifiche è chiaro: è il momento
-            // giusto per chiedere il permesso, con la spiegazione del perché.
-            notifications.askWithRationale()
-        },
-        onAdvancePhase = viewModel.tutorial::advancePhase,
-        onTargetTap = { anchor ->
-            when (anchor) {
-                TutorialAnchor.SEARCH_RESULT_FIRST -> {
-                    state.results.firstOrNull()?.let(viewModel::selectManga)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                if (state.readerChapter == null) {
+                    AppTopBar(
+                        state = state,
+                        visibleTab = visiblePagerTab,
+                        onBack = viewModel::handleBack,
+                        onToggleFavorite = viewModel::toggleFavoriteSelectedManga,
+                        onToggleFavoriteSeries = viewModel::toggleFavoriteSelectedSeries,
+                        onOpenSettings = viewModel::openSettings,
+                        unseenUpdatesCount = unseenCount(state.favoriteUpdates),
+                        onOpenUpdates = viewModel::openUpdates,
+                        onMarkAllUpdatesSeen = viewModel::markAllUpdatesSeen,
+                        homeEditMode = homeEditMode,
+                        onToggleHomeEdit = { homeEditMode = !homeEditMode },
+                        highlightSettings = tutorialStep == TutorialStep.SETTINGS,
+                        modifier = Modifier.inertDuringTutorial(tutorialStep != null),
+                    )
                 }
-                TutorialAnchor.DETAIL_FAVORITE -> {
-                    viewModel.toggleFavoriteSelectedManga()
-                }
-                TutorialAnchor.FAVORITES_TAB -> {
-                    viewModel.selectTab(AppTab.FAVORITES)
-                    scope.launch {
-                        pagerState.animateScrollToPage(state.tabPageIndex(AppTab.FAVORITES))
-                    }
-                }
-                TutorialAnchor.LIBRARY_TAB -> {
-                    viewModel.selectTab(AppTab.LIBRARY)
-                    scope.launch {
-                        pagerState.animateScrollToPage(state.tabPageIndex(AppTab.LIBRARY))
-                    }
-                }
-                TutorialAnchor.LIBRARY_SERIES_FIRST -> {
-                    LibraryMatching.tutorialSampleSeries(state.tutorialState.sample, state.library)
-                        ?.let(viewModel::selectDownloadedSeries)
-                }
-                TutorialAnchor.DOWNLOADED_CHAPTER_FIRST -> {
-                    state.selectedDownloadedSeries
-                        ?.chapters
-                        ?.firstOrNull()
-                        ?.let(viewModel::openReader)
-                }
-                TutorialAnchor.READER_FULLSCREEN -> {
-                    viewModel.closeReader()
-                }
-                TutorialAnchor.SEARCH_TAB,
-                TutorialAnchor.SEARCH_BAR,
-                TutorialAnchor.SETTINGS,
-                TutorialAnchor.DETAIL_DOWNLOAD -> Unit
-            }
-        },
-        onFinish = { keepSample ->
-            viewModel.tutorial.onFinish(keepSample)
-            notifications.askWithRationale()
-        },
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                topBar = {
-                    if (state.readerChapter == null) {
-                        AppTopBar(
-                            state = state,
-                            visibleTab = visiblePagerTab,
-                            onBack = viewModel::handleBack,
-                            onToggleFavorite = viewModel::toggleFavoriteSelectedManga,
-                            onToggleFavoriteSeries = viewModel::toggleFavoriteSelectedSeries,
-                            onOpenSettings = viewModel::openSettings,
-                            unseenUpdatesCount = unseenCount(state.favoriteUpdates),
-                            onOpenUpdates = viewModel::openUpdates,
-                            onMarkAllUpdatesSeen = viewModel::markAllUpdatesSeen,
-                            homeEditMode = homeEditMode,
-                            onToggleHomeEdit = { homeEditMode = !homeEditMode },
-                        )
-                    }
-                },
-                bottomBar = {
-                    if (showPager) {
-                        AppBottomBar(
-                            currentTab = visiblePagerTab,
-                            favoritesBadgeCount = unseenCount(state.favoriteUpdates),
-                            showHomeTab = state.settings.showHomeTab,
-                            onSelect = { tab ->
-                                viewModel.selectTab(tab)
-                                val requiresSearchUnlock = tab == AppTab.SEARCH &&
-                                    state.settings.searchRequiresParentalUnlock() &&
-                                    state.currentTab != AppTab.SEARCH
-                                if (!requiresSearchUnlock) {
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(state.tabPageIndex(tab))
-                                    }
+            },
+            bottomBar = {
+                if (showPager) {
+                    AppBottomBar(
+                        currentTab = visiblePagerTab,
+                        favoritesBadgeCount = unseenCount(state.favoriteUpdates),
+                        showHomeTab = state.settings.showHomeTab,
+                        modifier = Modifier.inertDuringTutorial(tutorialStep != null),
+                        onSelect = { tab ->
+                            viewModel.selectTab(tab)
+                            val requiresSearchUnlock = tab == AppTab.SEARCH &&
+                                state.settings.searchRequiresParentalUnlock() &&
+                                state.currentTab != AppTab.SEARCH
+                            if (!requiresSearchUnlock) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(state.tabPageIndex(tab))
                                 }
-                            },
-                        )
-                    }
-                },
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-            ) { innerPadding ->
-                // Avvolge la schermata corrente: ne preserva/ripristina lo stato salvabile (scroll)
-                // tra una navigazione e l'altra. La chiave distingue le schermate (vedi saveableScreenKey).
+                            }
+                        },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            // Avvolge la schermata corrente: ne preserva/ripristina lo stato salvabile (scroll)
+            // tra una navigazione e l'altra. La chiave distingue le schermate (vedi saveableScreenKey).
+            Box(modifier = Modifier.inertDuringTutorial(tutorialStep != null)) {
                 screenStateHolder.SaveableStateProvider(state.saveableScreenKey()) {
                     AppScreenHost(
                         state = state,
@@ -621,13 +576,21 @@ private fun MangaDownloaderAppContent(
                     )
                 }
             }
-            if (privacyDimAlpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = privacyDimAlpha)),
+            if (tutorialStep != null) {
+                TutorialOverlay(
+                    step = tutorialStep,
+                    padding = innerPadding,
+                    onNext = viewModel.tutorial::next,
+                    onSkip = viewModel.tutorial::finish,
                 )
             }
+        }
+        if (privacyDimAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = privacyDimAlpha)),
+            )
         }
     }
 

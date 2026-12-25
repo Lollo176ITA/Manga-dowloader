@@ -11,9 +11,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import com.lorenzo.mangadownloader.DownloadWorker
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppTab
+import com.lorenzo.mangadownloader.app.AppTip
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.searchRequiresParentalUnlock
@@ -28,6 +30,7 @@ import com.lorenzo.mangadownloader.ui.library.LibraryScreen
 import com.lorenzo.mangadownloader.ui.library.SeriesDownloadStatus
 import com.lorenzo.mangadownloader.ui.search.SearchLockedContent
 import com.lorenzo.mangadownloader.ui.search.SearchScreen
+import com.lorenzo.mangadownloader.ui.tutorial.TipCard
 import kotlinx.coroutines.launch
 
 /** Le tab principali (Home · Cerca · Preferiti · Libreria) dentro il pager a scorrimento. */
@@ -44,6 +47,7 @@ internal fun AppTabsPager(
     favoriteAutoReadingStates: Map<String, FavoriteReadingState>,
     downloadStatuses: Map<String, SeriesDownloadStatus>,
     goToSearchTab: () -> Unit,
+    onEnableFavoriteNotifications: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,13 +77,9 @@ internal fun AppTabsPager(
                 onRefreshFeeds = viewModel::refreshHomeFeeds,
                 onOpenGenre = viewModel::openDiscoverGenre,
                 onSearchFirst = goToSearchTab,
-                onStartTutorial = {
-                    viewModel.tutorial.onWelcomeStart()
-                    // Il tour interattivo parte dalla tab Cerca (primo spotlight sulla
-                    // barra di ricerca): portaci l'utente, rispettando il lock parentale.
-                    goToSearchTab()
-                },
-                onDismissTutorial = viewModel.tutorial::onWelcomeSkip,
+                // Il pager segue da solo il cambio di tab delle tappe.
+                onStartTutorial = viewModel.tutorial::start,
+                onDismissTutorial = viewModel.tutorial::finish,
                 onMoveBlock = viewModel::moveHomeBlock,
                 onSetBlockHidden = viewModel::setHomeBlockHidden,
             )
@@ -139,6 +139,22 @@ internal fun AppTabsPager(
                 // Come i titoli di Scopri: il pager segue da solo il cambio di tab.
                 onPickUnmatched = { viewModel.onPickAniListManga(it.toAniListManga()) },
                 onReadNow = viewModel::readNowFromFavorite,
+                tip = if (AppTip.FAVORITES in state.settings.seenTips || state.tutorialState.step != null) {
+                    null
+                } else {
+                    {
+                        TipCard(
+                            text = stringResource(R.string.tip_favorites),
+                            onDismiss = { viewModel.tutorial.dismissTip(AppTip.FAVORITES) },
+                            actionLabel = if (state.settings.favoriteNewChapterNotificationsEnabled) {
+                                null
+                            } else {
+                                stringResource(R.string.tip_enable_notifications)
+                            },
+                            onAction = onEnableFavoriteNotifications,
+                        )
+                    }
+                },
                 onRemoveFavorite = { favorite ->
                     viewModel.toggleFavorite(favorite)
                     scope.launch {

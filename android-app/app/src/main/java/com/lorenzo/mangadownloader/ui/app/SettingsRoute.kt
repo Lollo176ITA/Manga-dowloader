@@ -105,5 +105,6 @@ internal fun SettingsRoute(
         onOpenReportProblem = viewModel::openFeedback,
         appVersion = BuildConfig.VERSION_NAME,
         onOpenChangelog = viewModel::openChangelog,
+        onOpenGuide = viewModel::openGuide,
     )
 }

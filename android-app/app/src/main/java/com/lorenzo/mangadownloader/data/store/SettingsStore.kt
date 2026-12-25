@@ -3,6 +3,7 @@ package com.lorenzo.mangadownloader.data.store
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.lorenzo.mangadownloader.app.AppSettings
+import com.lorenzo.mangadownloader.app.AppTip
 import com.lorenzo.mangadownloader.app.DEFAULT_READER_PAGE_SPACING_DP
 import com.lorenzo.mangadownloader.data.backup.SettingsBackup
 import com.lorenzo.mangadownloader.data.backup.applyTo
@@ -23,7 +24,11 @@ import com.lorenzo.mangadownloader.ui.library.LibrarySort
  * della logica. Le chiavi non-impostazioni (posizione reader per-serie, ultimo check
  * aggiornamenti) restano nel ViewModel perché appartengono ad altri ambiti.
  */
-class SettingsStore(private val prefs: SharedPreferences) {
+class SettingsStore(
+    private val prefs: SharedPreferences,
+    /** Usato solo finché non c'è una scelta salvata; la prima [read] lo salva. */
+    private val defaultSearchScope: SearchScope = SearchScope.ITA,
+) {
 
     fun read(): AppSettings {
         val localSettings = AppSettings(
@@ -31,6 +36,8 @@ class SettingsStore(private val prefs: SharedPreferences) {
             parentalPinSalt = prefs.getString(KEY_PARENTAL_PIN_SALT, null),
             parentalPinHash = prefs.getString(KEY_PARENTAL_PIN_HASH, null),
             tutorialCompleted = prefs.getBoolean(KEY_TUTORIAL_COMPLETED, false),
+            seenTips = prefs.getStringSet(KEY_SEEN_TIPS, emptySet()).orEmpty()
+                .mapNotNullTo(linkedSetOf()) { name -> AppTip.entries.firstOrNull { it.name == name } },
             crashReportsEnabled = if (prefs.contains(KEY_CRASH_REPORTS_ENABLED)) {
                 prefs.getBoolean(KEY_CRASH_REPORTS_ENABLED, false)
             } else {
@@ -58,7 +65,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
      * passare sempre il risultato a [SettingsBackup.applyTo], unica normalizzazione condivisa.
      */
     private fun readLegacySettings(): SettingsBackup = SettingsBackup(
-        searchScope = prefs.getString(KEY_SEARCH_SCOPE, SearchScope.ITA.name) ?: SearchScope.ITA.name,
+        searchScope = prefs.getString(KEY_SEARCH_SCOPE, null) ?: defaultSearchScope.name,
         searchSourceId = prefs.getString(KEY_SEARCH_SOURCE_ID, MangaSourceIds.DEFAULT)
             ?: MangaSourceIds.DEFAULT,
         autoDownloadEnabled = prefs.getBoolean(KEY_AUTO_DOWNLOAD_ENABLED, false),
@@ -95,6 +102,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
             putString(KEY_PARENTAL_PIN_SALT, settings.parentalPinSalt)
             putString(KEY_PARENTAL_PIN_HASH, settings.parentalPinHash)
             putBoolean(KEY_TUTORIAL_COMPLETED, settings.tutorialCompleted)
+            putStringSet(KEY_SEEN_TIPS, settings.seenTips.mapTo(HashSet()) { it.name })
             settings.crashReportsEnabled
                 ?.let { putBoolean(KEY_CRASH_REPORTS_ENABLED, it) }
                 ?: remove(KEY_CRASH_REPORTS_ENABLED)
@@ -137,6 +145,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_USE_DYNAMIC_COLOR = "use_dynamic_color"
         const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
+        const val KEY_SEEN_TIPS = "seen_tips"
         const val KEY_CRASH_REPORTS_ENABLED = "crash_reports_enabled"
         const val KEY_FAVORITE_NOTIFICATIONS = "favorite_new_chapter_notifications"
         const val KEY_FAVORITE_SORT = "favorite_sort"

@@ -72,6 +72,8 @@
     <string name="settings_dev_updates">Scarica aggiornamenti di sviluppo</string>
     <string name="settings_dev_updates_desc">Ricevi le versioni preview (dev) dell\'app</string>
     <string name="settings_version">Versione</string>
+    <string name="settings_guide">Guida</string>
+    <string name="settings_guide_desc">Cosa puoi fare e dove si trova</string>
     <string name="settings_changelog">Novità</string>
     <string name="settings_changelog_desc">Scopri cosa è cambiato nelle ultime versioni</string>
     <string name="settings_report">Aiutaci a migliorare</string>
@@ -135,6 +137,7 @@
     <string name="settings_keywords_labs">labs</string>
     <string name="settings_search_dev_updates">Aggiornamenti di sviluppo</string>
     <string name="settings_keywords_dev_updates">preview dev</string>
+    <string name="settings_keywords_guide">aiuto istruzioni tutorial</string>
     <string name="settings_keywords_changelog">changelog</string>
     <string name="settings_keywords_report">segnala bug feedback</string>
     <string name="settings_search_placeholder">Cerca nelle impostazioni</string>

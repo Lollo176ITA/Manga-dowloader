@@ -2,10 +2,14 @@ package com.lorenzo.mangadownloader.app
 
 import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
+import com.lorenzo.mangadownloader.data.sources.SearchScope
+import com.lorenzo.mangadownloader.domain.appLocale
+import java.util.Locale
 
 /**
  * Lingua dell'app. La salva Android ([LocaleManager], da 13): stessa scelta che si trova nelle
@@ -33,3 +37,7 @@ fun setAppLanguage(context: Context, language: AppLanguage) {
     context.getSystemService(LocaleManager::class.java).applicationLocales =
         language.tag?.let(LocaleList::forLanguageTags) ?: LocaleList.getEmptyLocaleList()
 }
+
+/** Ambito di ricerca di chi non l'ha mai scelto: le fonti nella lingua dell'app. */
+fun defaultSearchScope(resources: Resources): SearchScope =
+    if (resources.appLocale().language == Locale.ITALIAN.language) SearchScope.ITA else SearchScope.ENG

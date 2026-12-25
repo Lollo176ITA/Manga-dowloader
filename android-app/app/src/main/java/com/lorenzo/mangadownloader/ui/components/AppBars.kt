@@ -1,11 +1,13 @@
 package com.lorenzo.mangadownloader.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -63,8 +65,6 @@ import com.lorenzo.mangadownloader.domain.home.homeGreeting
 import com.lorenzo.mangadownloader.domain.plainSynopsis
 import com.lorenzo.mangadownloader.domain.series.SeriesIdentity
 import com.lorenzo.mangadownloader.ui.theme.FavoriteYellow
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,8 +81,10 @@ fun AppTopBar(
     onMarkAllUpdatesSeen: () -> Unit,
     homeEditMode: Boolean = false,
     onToggleHomeEdit: () -> Unit = {},
+    /** Tappa "Impostazioni" del giro iniziale: cerchia l'ingranaggio. */
+    highlightSettings: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
-    val anchorFor = LocalTutorialAnchor.current
     val selectedManga = state.selected
     val selectedSeries = state.selectedDownloadedSeries
     // Unica fonte di verità: la schermata in primo piano derivata dallo stato (vedi Screen.kt).
@@ -94,6 +96,7 @@ fun AppTopBar(
         Screen.Backup -> stringResource(R.string.app_title_backup)
         Screen.Feedback -> stringResource(R.string.app_title_feedback)
         Screen.Changelog -> stringResource(R.string.changelog_title)
+        Screen.Guide -> stringResource(R.string.settings_guide)
         Screen.Settings -> stringResource(R.string.common_settings)
         Screen.SettingsCategory -> state.settingsCategory?.let { stringResource(it.titleRes) } ?: stringResource(R.string.common_settings)
         Screen.Updates -> stringResource(R.string.app_title_updates)
@@ -123,6 +126,7 @@ fun AppTopBar(
     val showUpdatesAction = visibleTab == AppTab.FAVORITES && screen == Screen.Tabs
 
     CenterAlignedTopAppBar(
+        modifier = modifier,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
@@ -176,7 +180,6 @@ fun AppTopBar(
                 FavoriteToggleAction(
                     isFavorite = isFavorite,
                     onToggle = onToggleFavorite,
-                    modifier = anchorFor(TutorialAnchor.DETAIL_FAVORITE),
                 )
             }
 
@@ -226,7 +229,11 @@ fun AppTopBar(
             if (showSettingsAction) {
                 IconButton(
                     onClick = onOpenSettings,
-                    modifier = anchorFor(TutorialAnchor.SETTINGS),
+                    modifier = if (highlightSettings) {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    } else {
+                        Modifier
+                    },
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
@@ -324,9 +331,10 @@ fun AppBottomBar(
     onSelect: (AppTab) -> Unit,
     favoritesBadgeCount: Int = 0,
     showHomeTab: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    val anchorFor = LocalTutorialAnchor.current
     ShortNavigationBar(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         if (showHomeTab) {
@@ -344,7 +352,6 @@ fun AppBottomBar(
             icon = Icons.Default.Search,
             label = stringResource(R.string.common_search),
             onSelect = onSelect,
-            modifier = anchorFor(TutorialAnchor.SEARCH_TAB),
         )
         AppTabEntry(
             tab = AppTab.FAVORITES,
@@ -352,7 +359,6 @@ fun AppBottomBar(
             icon = Icons.Default.Star,
             label = stringResource(R.string.common_favorites),
             onSelect = onSelect,
-            modifier = anchorFor(TutorialAnchor.FAVORITES_TAB),
             // Nuovi capitoli non ancora visti: visibili da qualunque tab, non solo dai Preferiti.
             badgeCount = favoritesBadgeCount,
         )
@@ -362,7 +368,6 @@ fun AppBottomBar(
             icon = Icons.AutoMirrored.Filled.LibraryBooks,
             label = stringResource(R.string.common_library),
             onSelect = onSelect,
-            modifier = anchorFor(TutorialAnchor.LIBRARY_TAB),
         )
     }
 }

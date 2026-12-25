@@ -236,7 +236,6 @@ internal fun ReaderBottomHud(
     doubleTapZoomEnabled: Boolean,
     keepScreenOnEnabled: Boolean,
     allowLandscapeRotation: Boolean,
-    settingsToggleModifier: Modifier,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onScrubPage: (Int) -> Unit,
@@ -329,7 +328,6 @@ internal fun ReaderBottomHud(
                     nextChapter = nextChapter,
                     readingMode = readingMode,
                     settingsExpanded = settingsExpanded,
-                    settingsToggleModifier = settingsToggleModifier,
                     onOpenPrevious = onOpenPrevious,
                     onOpenNext = onOpenNext,
                     onScrubPage = onScrubPage,
@@ -348,7 +346,6 @@ private fun ReaderExpressiveBottomDock(
     nextChapter: ReaderChapter?,
     readingMode: ReadingMode,
     settingsExpanded: Boolean,
-    settingsToggleModifier: Modifier,
     onOpenPrevious: () -> Unit,
     onOpenNext: () -> Unit,
     onScrubPage: (Int) -> Unit,
@@ -487,7 +484,6 @@ private fun ReaderExpressiveBottomDock(
                     checkedContainerColor = MaterialTheme.colorScheme.primary,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
-                modifier = settingsToggleModifier,
             ) {
                 Icon(
                     imageVector = if (settingsExpanded) Icons.Rounded.Close else Icons.Rounded.Tune,

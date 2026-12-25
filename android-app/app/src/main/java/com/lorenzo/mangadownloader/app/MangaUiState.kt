@@ -249,6 +249,7 @@ data class MangaUiState(
     val showStorageManager: Boolean = false,
     val showBackup: Boolean = false,
     val showChangelog: Boolean = false,
+    val showGuide: Boolean = false,
     val showFeedback: Boolean = false,
     val showUpdates: Boolean = false,
     val showHistory: Boolean = false,

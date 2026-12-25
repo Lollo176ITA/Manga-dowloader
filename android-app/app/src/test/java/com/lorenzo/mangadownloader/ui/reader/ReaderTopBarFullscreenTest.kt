@@ -1,11 +1,14 @@
 package com.lorenzo.mangadownloader.ui.reader
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -82,6 +85,7 @@ class ReaderTopBarFullscreenTest {
                     onToggleDoubleTapZoom = {},
                     onToggleKeepScreenOn = {},
                     onToggleAllowLandscapeRotation = {},
+                    tip = { Text("Suggerimento") },
                 )
             }
         }
@@ -102,6 +106,15 @@ class ReaderTopBarFullscreenTest {
         chapter = chapter(2)
         pages = emptyList()
         isLoading = true
+    }
+
+    @Test
+    fun tip_showsOnlyWithTheControls() {
+        composeRule.onNodeWithText("Suggerimento").assertDoesNotExist()
+
+        change { fullscreen = false }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.onNodeWithText("Suggerimento").assertIsDisplayed()
     }
 
     @Test

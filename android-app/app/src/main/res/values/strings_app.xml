@@ -72,10 +72,6 @@
         <item quantity="other">You\'ll delete %1$d read chapters of %2$s, freeing up %3$s. They stay marked as read and you can download them again; your current chapter and unread ones aren\'t touched.</item>
     </plurals>
     <string name="app_delete_read_confirm">Delete read</string>
-    <string name="app_notifications_rationale_title">Turn on notifications</string>
-    <string name="app_notifications_rationale_text">To tell you when your favorites get new chapters and to keep long downloads running, we need permission to send you notifications. You can change your mind anytime in settings.</string>
-    <string name="app_turn_on">Turn on</string>
-    <string name="app_not_now">Not now</string>
     <string name="app_update_available">Update available</string>
     <string name="app_update_version">Version %1$s is available</string>
     <string name="app_update_downloading">Downloading installer...</string>

@@ -4,6 +4,22 @@
 
 > Voci completate, distillate da [MIGLIORIE.md](MIGLIORIE.md) dall'agente `changelog-writer` (Opus). Raggruppate per giorno (dal più recente) e per tipo.
 
+## 2026-12-25
+
+### Aggiunto
+
+- Guida in Impostazioni > Informazioni: cosa puoi fare e dove si trova.
+- Tre suggerimenti la prima volta che apri la scheda di un manga, il lettore e i Preferiti. Da quello dei Preferiti puoi accendere le notifiche dei nuovi capitoli.
+
+### Migliorato
+
+- Il tutorial ora è un giro di 4 tappe: funziona senza rete, non scarica più un manga di prova e si può saltare quando vuoi.
+- Con l'app in inglese la ricerca parte dalle fonti inglesi. Vale per le nuove installazioni.
+
+### Corretto
+
+- "Elimina" alla fine del tutorial cancellava anche One Piece se lo avevi già scaricato.
+
 ## 2026-12-24
 
 ### Corretto

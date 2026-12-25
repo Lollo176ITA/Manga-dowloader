@@ -48,8 +48,8 @@ fun MacrobenchmarkScope.launchToHome() {
 }
 
 /**
- * Chiude i popup noti del primo avvio: aggiornamento disponibile ("Più tardi"), card del
- * tutorial e spiegazione notifiche ("Non ora"). Più giri: possono comparire in sequenza.
+ * Chiude i popup noti del primo avvio: aggiornamento disponibile ("Più tardi") e card del
+ * tutorial ("Non ora"). Più giri: possono comparire in sequenza.
  */
 fun MacrobenchmarkScope.dismissPopups() {
     repeat(3) {

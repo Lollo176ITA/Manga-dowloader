@@ -71,6 +71,8 @@
     <string name="settings_dev_updates">Get development updates</string>
     <string name="settings_dev_updates_desc">Receive preview (dev) versions of the app</string>
     <string name="settings_version">Version</string>
+    <string name="settings_guide">Guide</string>
+    <string name="settings_guide_desc">What you can do and where to find it</string>
     <string name="settings_changelog">What\'s new</string>
     <string name="settings_changelog_desc">See what changed in the latest versions</string>
     <string name="settings_report">Help us improve</string>
@@ -133,6 +135,7 @@
     <string name="settings_keywords_labs">labs beta</string>
     <string name="settings_search_dev_updates">Development updates</string>
     <string name="settings_keywords_dev_updates">preview dev beta</string>
+    <string name="settings_keywords_guide">help instructions tutorial</string>
     <string name="settings_keywords_changelog">changelog release notes</string>
     <string name="settings_keywords_report">report bug feedback problem</string>
     <string name="settings_search_placeholder">Search settings</string>

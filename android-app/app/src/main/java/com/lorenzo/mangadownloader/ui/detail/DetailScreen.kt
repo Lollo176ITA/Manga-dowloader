@@ -67,8 +67,6 @@ import com.lorenzo.mangadownloader.ui.components.FullScreenLoading
 import com.lorenzo.mangadownloader.ui.components.SeriesHeader
 import com.lorenzo.mangadownloader.ui.components.icon
 import com.lorenzo.mangadownloader.ui.theme.ReadGreen
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +98,8 @@ fun DetailScreen(
     resume: DetailResume?,
     onSetChaptersRead: (MangaDetails, List<ChapterEntry>, Boolean) -> Unit,
     onEnableAutoDownload: () -> Unit,
+    /** Suggerimento al primo uso, sopra i capitoli; `null` se già chiuso. */
+    tip: (@Composable () -> Unit)? = null,
 ) {
     var pendingStart by remember { mutableStateOf<ChapterEntry?>(null) }
     var pendingEnd by remember { mutableStateOf<ChapterEntry?>(null) }
@@ -189,6 +189,10 @@ fun DetailScreen(
                             onOpenTracker = onOpenAniListTracker,
                         )
                     }
+                    // Dentro l'intestazione: come voce a sé sposterebbe gli indici dei capitoli.
+                    if (tip != null && hasChapters) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { tip() }
+                    }
                 }
             }
             if (isLoading && chapters.isEmpty()) {
@@ -229,8 +233,6 @@ fun DetailScreen(
         }
 
         if (hasChapters) {
-            val tutorialAnchorFor = LocalTutorialAnchor.current
-
             // Utility di navigazione lista (vai in cima/fondo): tenuta separata dalle
             // azioni primarie, come da linee guida M3. In basso a sinistra.
             SmallFloatingActionButton(
@@ -276,8 +278,7 @@ fun DetailScreen(
                 text = { Text(stringResource(R.string.detail_download_fab)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .then(tutorialAnchorFor(TutorialAnchor.DETAIL_DOWNLOAD)),
+                    .padding(16.dp),
             )
         }
     }

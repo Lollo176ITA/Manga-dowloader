@@ -30,6 +30,7 @@
 
 - [ ] **Italiano e inglese con lo stesso titolo finiscono nella stessa cartella** ✅ — Impatto Medio · decisione
   - La cartella dipende solo dal titolo: il capitolo 1 inglese viene saltato perché "già presente". Serve una scelta (cartella per lingua?) e un modo per non spostare le librerie esistenti.
+  - Visto sull'emulatore il 2026-12-25 con One Piece: la scheda italiana segna come scaricato il capitolo 1 inglese, e `series.json` tiene totale capitoli e copertina dell'altra fonte.
 
 - [ ] **Il file di backup perde i "letto" dello streaming nella scheda** ✅ — Impatto Medio · Sforzo Basso
   - Le spunte della scheda vengono dalle chiavi `streaming_read*` di [LibraryRepository.kt:976](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/library/LibraryRepository.kt#L976), che [BackupManager.kt](android-app/app/src/main/java/com/lorenzo/mangadownloader/data/backup/BackupManager.kt) non esporta. Dopo un ripristino statistiche e cronologia tornano, le spunte no. Mancano anche i collegamenti tra fonti (`SeriesLinksStore`) e la modalità di lettura per serie.

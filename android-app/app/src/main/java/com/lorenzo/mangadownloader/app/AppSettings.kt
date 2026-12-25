@@ -67,6 +67,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.AUTO,
     val useDynamicColor: Boolean = false,
     val tutorialCompleted: Boolean = false,
+    /** Suggerimenti già chiusi: solo su questo telefono, fuori dal backup. */
+    val seenTips: Set<AppTip> = emptySet(),
     /** Invio automatico dei crash: `null` finché l'utente non ha risposto, e allora non parte nulla. */
     val crashReportsEnabled: Boolean? = null,
     val favoriteNewChapterNotificationsEnabled: Boolean = false,

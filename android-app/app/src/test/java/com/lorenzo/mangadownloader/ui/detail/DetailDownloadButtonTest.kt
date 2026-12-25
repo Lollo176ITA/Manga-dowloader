@@ -1,9 +1,12 @@
 package com.lorenzo.mangadownloader.ui.detail
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import com.lorenzo.mangadownloader.data.model.ChapterEntry
 import com.lorenzo.mangadownloader.data.model.MangaDetails
 import com.lorenzo.mangadownloader.data.sources.MangaSourceIds
@@ -56,9 +59,12 @@ class DetailDownloadButtonTest {
                     resume = null,
                     onSetChaptersRead = { _, _, _ -> },
                     onEnableAutoDownload = {},
+                    tip = { Text("Suggerimento") },
                 )
             }
         }
         composeRule.onNodeWithContentDescription("Scarica…").assertHasClickAction()
+        composeRule.onNodeWithText("Suggerimento").assertIsDisplayed()
+        composeRule.onNodeWithText("Capitolo 1").assertExists()
     }
 }

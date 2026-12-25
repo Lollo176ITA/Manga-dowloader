@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import com.lorenzo.mangadownloader.R
+import com.lorenzo.mangadownloader.app.AppTip
 import com.lorenzo.mangadownloader.app.MangaUiState
 import com.lorenzo.mangadownloader.app.MangaViewModel
 import com.lorenzo.mangadownloader.app.Screen
@@ -26,6 +28,7 @@ import com.lorenzo.mangadownloader.ui.history.HistoryScreen
 import com.lorenzo.mangadownloader.ui.history.StatsScreen
 import com.lorenzo.mangadownloader.ui.home.DiscoverGenreScreen
 import com.lorenzo.mangadownloader.ui.info.ChangelogScreen
+import com.lorenzo.mangadownloader.ui.info.GuideScreen
 import com.lorenzo.mangadownloader.ui.info.ReportProblemScreen
 import com.lorenzo.mangadownloader.ui.library.DownloadedSeriesScreen
 import com.lorenzo.mangadownloader.ui.library.SeriesDownloadStatus
@@ -33,6 +36,7 @@ import com.lorenzo.mangadownloader.ui.reader.ReaderScreen
 import com.lorenzo.mangadownloader.ui.reader.SpreadPageMode
 import com.lorenzo.mangadownloader.ui.settings.BackupScreen
 import com.lorenzo.mangadownloader.ui.settings.StorageScreen
+import com.lorenzo.mangadownloader.ui.tutorial.TipCard
 import com.lorenzo.mangadownloader.ui.updates.UpdatesScreen
 import kotlinx.coroutines.launch
 
@@ -63,6 +67,14 @@ internal fun AppScreenHost(
     val resources = LocalResources.current
     val selectedManga = state.selected
     val selectedSeries = state.selectedDownloadedSeries
+
+    val enableFavoriteNotifications = {
+        if (notifications.granted) {
+            viewModel.setFavoriteNotificationsEnabled(true)
+        } else {
+            notifications.requestForFavorites()
+        }
+    }
 
     when (state.currentScreen()) {
         Screen.Reader -> {
@@ -147,6 +159,16 @@ internal fun AppScreenHost(
                 onToggleDoubleTapZoom = viewModel::setDoubleTapZoomEnabled,
                 onToggleKeepScreenOn = viewModel::setKeepScreenOnEnabled,
                 onToggleAllowLandscapeRotation = viewModel::setAllowLandscapeRotation,
+                tip = if (AppTip.READER in state.settings.seenTips) {
+                    null
+                } else {
+                    {
+                        TipCard(
+                            text = stringResource(R.string.tip_reader),
+                            onDismiss = { viewModel.tutorial.dismissTip(AppTip.READER) },
+                        )
+                    }
+                },
             )
         }
         Screen.StorageManager -> {
@@ -165,13 +187,7 @@ internal fun AppScreenHost(
                 checkEnabled = state.settings.favoriteNewChapterNotificationsEnabled,
                 padding = padding,
                 onSelect = viewModel::openMangaFromUpdate,
-                onEnableCheck = {
-                    if (notifications.granted) {
-                        viewModel.setFavoriteNotificationsEnabled(true)
-                    } else {
-                        notifications.requestForFavorites()
-                    }
-                },
+                onEnableCheck = enableFavoriteNotifications,
                 onOpenFavorites = viewModel::openFavoritesFromUpdates,
             )
         }
@@ -248,6 +264,9 @@ internal fun AppScreenHost(
         Screen.Changelog -> {
             ChangelogScreen(padding = padding)
         }
+        Screen.Guide -> {
+            GuideScreen(padding = padding)
+        }
         Screen.Detail -> if (selectedManga != null) {
             DetailRoute(
                 state = state,
@@ -280,6 +299,7 @@ internal fun AppScreenHost(
                 favoriteAutoReadingStates = favoriteAutoReadingStates,
                 downloadStatuses = downloadStatuses,
                 goToSearchTab = goToSearchTab,
+                onEnableFavoriteNotifications = enableFavoriteNotifications,
             )
         }
     }
@@ -332,6 +352,16 @@ private fun DetailRoute(
         resume = resume,
         onSetChaptersRead = viewModel::setDetailChaptersRead,
         onEnableAutoDownload = { viewModel.setAutoDownloadEnabled(true) },
+        tip = if (AppTip.DETAIL in state.settings.seenTips) {
+            null
+        } else {
+            {
+                TipCard(
+                    text = stringResource(R.string.tip_detail),
+                    onDismiss = { viewModel.tutorial.dismissTip(AppTip.DETAIL) },
+                )
+            }
+        },
     )
 }
 

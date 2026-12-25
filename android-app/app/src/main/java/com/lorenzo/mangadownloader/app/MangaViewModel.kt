@@ -156,7 +156,7 @@ class MangaViewModel internal constructor(
         reusablePageCopier = { url, target -> copyCoilCachedPage(application, url, target) },
     )
     private val prefs = application.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE)
-    private val settingsStore = SettingsStore(prefs)
+    private val settingsStore = SettingsStore(prefs, defaultSearchScope(application.resources))
     private val favoritesStore = FavoritesStore(prefs)
     private val recentSearchesStore = RecentSearchesStore(prefs)
     private val favoriteDescriptionsStore = FavoriteDescriptionsStore(prefs)
@@ -219,13 +219,7 @@ class MangaViewModel internal constructor(
 
     private val _state = MutableStateFlow(
         MangaUiState(
-            // Home è il centro dell'app e la tab d'avvio; il controllo parentale continua a
-            // forzare l'atterraggio su Libreria (Cerca resta dietro il PIN).
-            currentTab = when {
-                initialSettings.parentalControlEnabled -> AppTab.LIBRARY
-                !initialSettings.showHomeTab -> AppTab.SEARCH
-                else -> AppTab.HOME
-            },
+            currentTab = initialSettings.startTab(),
             recentSearches = recentSearchesStore.read(),
             readingMemory = initialReadingMemory,
             readingDiary = initialReadingDiary,
@@ -251,11 +245,7 @@ class MangaViewModel internal constructor(
             } else {
                 initialSettings
             },
-            tutorialState = if (initialSettings.shouldStartTutorial(initialFavorites)) {
-                TutorialUiState(phase = TutorialPhase.Welcome)
-            } else {
-                TutorialUiState()
-            },
+            tutorialState = TutorialUiState(showWelcome = initialSettings.shouldStartTutorial(initialFavorites)),
         ),
     )
     val state: StateFlow<MangaUiState> = _state.asStateFlow()
@@ -325,16 +315,11 @@ class MangaViewModel internal constructor(
         appUpdateRepository = appUpdateRepository,
     )
 
-    /** Percorso guidato del primo avvio: vedi [TutorialController]. */
+    /** Giro iniziale e suggerimenti al primo uso: vedi [TutorialController]. */
     val tutorial = TutorialController(
         state = _state,
-        scope = viewModelScope,
-        context = application,
-        sourceRegistry = sourceRegistry,
-        favoritesStore = favoritesStore,
-        libraryRepository = libraryRepository,
         updateSettings = ::updateSettings,
-        refreshLibrary = ::refreshLibrary,
+        selectTab = ::selectTab,
     )
 
     private var searchJob: Job? = null
@@ -635,6 +620,7 @@ class MangaViewModel internal constructor(
                 showStorageManager = false,
                 showBackup = false,
                 showChangelog = false,
+                showGuide = false,
                 showFeedback = false,
             )
         }
@@ -654,6 +640,14 @@ class MangaViewModel internal constructor(
 
     fun closeChangelog() {
         updateState { copy(showChangelog = false) }
+    }
+
+    fun openGuide() {
+        updateState { copy(showGuide = true) }
+    }
+
+    fun closeGuide() {
+        updateState { copy(showGuide = false) }
     }
 
     fun openFeedback() {
@@ -1694,6 +1688,7 @@ class MangaViewModel internal constructor(
             Screen.Backup -> closeBackup()
             Screen.Feedback -> closeFeedback()
             Screen.Changelog -> closeChangelog()
+            Screen.Guide -> closeGuide()
             Screen.SettingsCategory -> closeSettingsCategory()
             Screen.Settings -> closeSettings()
             Screen.Updates -> closeUpdates()

@@ -102,39 +102,6 @@ fun DeleteReadChaptersDialog(
     )
 }
 
-/**
- * Spiega il perché PRIMA del prompt di sistema per POST_NOTIFICATIONS (mostrato a fine
- * tutorial): una richiesta con contesto evita la negazione riflessa, che su Android
- * diventa permanente al secondo rifiuto.
- */
-@Composable
-fun NotificationPermissionRationaleDialog(
-    onAccept: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Notifications,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
-        title = { Text(stringResource(R.string.app_notifications_rationale_title)) },
-        text = {
-            Text(stringResource(R.string.app_notifications_rationale_text))
-        },
-        confirmButton = {
-            TextButton(onClick = onAccept) { Text(stringResource(R.string.app_turn_on)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.app_not_now)) }
-        },
-    )
-}
-
 /** Primo crash dopo l'installazione: chiede se mandare questo e i prossimi in automatico. */
 @Composable
 fun CrashReportConsentDialog(

@@ -1,6 +1,5 @@
 package com.lorenzo.mangadownloader.domain.series
 
-import com.lorenzo.mangadownloader.app.TutorialSample
 import com.lorenzo.mangadownloader.data.library.DownloadStorage
 import com.lorenzo.mangadownloader.data.library.DownloadedChapter
 import com.lorenzo.mangadownloader.data.library.DownloadedSeries
@@ -134,26 +133,6 @@ class LibraryMatchingTest {
         val read = LibraryMatching.downloadedReadChapterIds(details, library)
 
         assertEquals(setOf("meta-read", "id-1"), read)
-    }
-
-    @Test
-    fun tutorialSampleSeries_matchesSampleThenFallsBackToFirst() {
-        val first = series(title = "Primo", mangaUrl = "https://mangapill.com/manga/1")
-        val target = series(title = "Berserk", mangaUrl = "https://mangapill.com/manga/12345")
-        val library = listOf(first, target)
-        val sample = TutorialSample(
-            sourceId = MangaSourceIds.MANGAPILL,
-            mangaUrl = "https://mangapill.com/manga/12345/berserk",
-            title = "Berserk",
-            coverUrl = null,
-            chapterUrl = "https://mangapill.com/chapters/12345-1/berserk-chapter-1",
-        )
-
-        assertEquals(target.mangaUrl, LibraryMatching.tutorialSampleSeries(sample, library)?.mangaUrl)
-        // Nessun sample → prima serie.
-        assertEquals(first.mangaUrl, LibraryMatching.tutorialSampleSeries(null, library)?.mangaUrl)
-        // Libreria vuota → null.
-        assertNull(LibraryMatching.tutorialSampleSeries(sample, emptyList()))
     }
 
     @Test

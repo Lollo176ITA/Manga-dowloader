@@ -1,6 +1,7 @@
 package com.lorenzo.mangadownloader.ui.favorites
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import com.lorenzo.mangadownloader.domain.series.FavoriteShelves
 import com.lorenzo.mangadownloader.domain.series.FavoriteSort
 import com.lorenzo.mangadownloader.testing.saveScreenshot
 import com.lorenzo.mangadownloader.ui.theme.MangaDownloaderTheme
+import com.lorenzo.mangadownloader.ui.tutorial.TipCard
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +49,7 @@ class FavoritesScreenUiTest {
         unmatched: List<UnmatchedAniListFavorite> = emptyList(),
         onPickUnmatched: (UnmatchedAniListFavorite) -> Unit = {},
         onSetReadingState: (FavoriteManga, FavoriteReadingState?) -> Unit = { _, _ -> },
+        tip: (@Composable () -> Unit)? = null,
     ) {
         composeRule.setContent {
             var filter by remember { mutableStateOf<String?>(null) }
@@ -74,9 +77,23 @@ class FavoritesScreenUiTest {
                     unmatchedAniList = unmatched,
                     onPickUnmatched = onPickUnmatched,
                     onSetReadingState = onSetReadingState,
+                    tip = tip,
                 )
             }
         }
+    }
+
+    @Test
+    fun tip_showsAboveTheCovers_withBothActions() {
+        val taps = mutableListOf<String>()
+        render(FavoriteShelves(), tip = {
+            TipCard("Suggerimento", { taps += "chiudi" }, actionLabel = "Attiva notifiche", onAction = { taps += "attiva" })
+        })
+        composeRule.onNodeWithText("Berserk").assertExists()
+        composeRule.onNodeWithText("Attiva notifiche").performClick()
+        composeRule.onNodeWithText("Ho capito").performClick()
+        assertEquals(listOf("attiva", "chiudi"), taps)
+        saveScreenshot(composeRule, "favorites-tip")
     }
 
     @Test

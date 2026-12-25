@@ -29,8 +29,6 @@ import com.lorenzo.mangadownloader.ui.components.DownloadedChapterRow
 import com.lorenzo.mangadownloader.ui.components.DownloadedSeriesActionBar
 import com.lorenzo.mangadownloader.ui.components.SeriesHeader
 import com.lorenzo.mangadownloader.ui.theme.ReadGreen
-import com.lorenzo.mangadownloader.ui.tutorial.LocalTutorialAnchor
-import com.lorenzo.mangadownloader.ui.tutorial.TutorialAnchor
 
 @Composable
 fun DownloadedSeriesScreen(
@@ -75,8 +73,6 @@ fun DownloadedSeriesScreen(
             statusColor = ReadGreen,
         )
 
-        val anchorFor = LocalTutorialAnchor.current
-        val firstChapterPath = series.chapters.firstOrNull()?.relativePath
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
@@ -84,20 +80,13 @@ fun DownloadedSeriesScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items(series.chapters, key = { it.relativePath }) { chapter ->
-                val chapterModifier = if (chapter.relativePath == firstChapterPath) {
-                    anchorFor(TutorialAnchor.DOWNLOADED_CHAPTER_FIRST)
-                } else {
-                    Modifier
-                }
-                Box(modifier = chapterModifier) {
-                    DownloadedChapterRow(
-                        chapter = chapter,
-                        onOpen = { onOpenChapter(chapter) },
-                        onDelete = { chapterPendingDelete = chapter },
-                        onSetRead = { read -> onSetChapterRead(chapter, read) },
-                        onMarkReadUpTo = { onMarkReadUpTo(chapter) },
-                    )
-                }
+                DownloadedChapterRow(
+                    chapter = chapter,
+                    onOpen = { onOpenChapter(chapter) },
+                    onDelete = { chapterPendingDelete = chapter },
+                    onSetRead = { read -> onSetChapterRead(chapter, read) },
+                    onMarkReadUpTo = { onMarkReadUpTo(chapter) },
+                )
             }
         }
 

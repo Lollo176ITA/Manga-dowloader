@@ -118,6 +118,7 @@ fun SettingsScreen(
     onOpenReportProblem: () -> Unit,
     appVersion: String,
     onOpenChangelog: () -> Unit,
+    onOpenGuide: () -> Unit,
 ) {
     // Fonti ferme (manutenzione da `sources.json`) o che non rispondono: servono sia al
     // riepilogo in radice sia all'avviso per riga. L'ora si legge una volta per composizione:
@@ -463,6 +464,11 @@ fun SettingsScreen(
 
             SettingsCategory.INFO -> SettingsCard {
                 navItem(title = resources.getString(R.string.settings_version), description = "MangApp $appVersion", onClick = null)
+                navItem(
+                    title = resources.getString(R.string.settings_guide),
+                    description = resources.getString(R.string.settings_guide_desc),
+                    onClick = onOpenGuide,
+                )
                 navItem(
                     title = resources.getString(R.string.settings_changelog),
                     description = resources.getString(R.string.settings_changelog_desc),
@@ -943,6 +949,13 @@ private fun settingsSearchIndex(resources: Resources): List<SearchItem> = buildL
         ),
     )
     add(SearchItem(resources.getString(R.string.settings_version), SettingsCategory.INFO))
+    add(
+        SearchItem(
+            resources.getString(R.string.settings_guide),
+            SettingsCategory.INFO,
+            resources.getString(R.string.settings_keywords_guide),
+        ),
+    )
     add(
         SearchItem(
             resources.getString(R.string.settings_changelog),

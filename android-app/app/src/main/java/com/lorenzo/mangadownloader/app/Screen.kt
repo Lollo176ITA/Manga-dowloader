@@ -23,6 +23,7 @@ sealed interface Screen {
     data object StorageManager : Screen
     data object Backup : Screen
     data object Changelog : Screen
+    data object Guide : Screen
     data object Updates : Screen
     data object History : Screen
     data object Stats : Screen
@@ -41,6 +42,7 @@ fun MangaUiState.currentScreen(): Screen = when {
     showBackup -> Screen.Backup
     showFeedback -> Screen.Feedback
     showChangelog -> Screen.Changelog
+    showGuide -> Screen.Guide
     showSettings && settingsCategory != null -> Screen.SettingsCategory
     showSettings -> Screen.Settings
     // Il dettaglio sta SOPRA il feed Aggiornamenti: aprendo un manga dal feed, il back
@@ -60,6 +62,16 @@ fun MangaUiState.canHandleBack(): Boolean = currentScreen() != Screen.Tabs
 /** Tab mostrate nella bottom bar / pager: Home · Cerca · Preferiti · Libreria (Home opzionale). */
 fun MangaUiState.visibleTabs(): List<AppTab> =
     if (settings.showHomeTab) AppTab.entries else AppTab.entries.filterNot { it == AppTab.HOME }
+
+/**
+ * Tab su cui si apre l'app: la Home, se visibile. Col controllo genitori la Libreria, perché
+ * Cerca resta dietro il PIN.
+ */
+fun AppSettings.startTab(): AppTab = when {
+    parentalControlEnabled -> AppTab.LIBRARY
+    !showHomeTab -> AppTab.SEARCH
+    else -> AppTab.HOME
+}
 
 /** Indice della tab tra quelle visibili (per il pager), o 0 se non visibile. */
 fun MangaUiState.tabPageIndex(tab: AppTab): Int =

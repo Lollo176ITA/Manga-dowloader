@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.lorenzo.mangadownloader.app.AppSettings
+import com.lorenzo.mangadownloader.app.AppTip
 import com.lorenzo.mangadownloader.data.backup.decodeSettingsBackup
 import com.lorenzo.mangadownloader.data.model.ReadingMode
 import com.lorenzo.mangadownloader.data.model.ThemeMode
@@ -134,6 +135,24 @@ class SettingsStoreTest {
             .remove(SettingsStore.KEY_HOME_HIDDEN_BLOCKS)
             .apply()
         assertEquals(migrated, store.read())
+    }
+
+    @Test
+    fun searchScope_startsFromTheAppLanguage_andKeepsTheSavedChoice() {
+        assertEquals(SearchScope.ENG, SettingsStore(prefs, SearchScope.ENG).read().searchScope)
+        // La prima lettura lo salva: cambiare lingua dopo non cambia la ricerca.
+        assertEquals(SearchScope.ENG, SettingsStore(prefs, SearchScope.ITA).read().searchScope)
+
+        store.persist(AppSettings(searchScope = SearchScope.ALL))
+        assertEquals(SearchScope.ALL, SettingsStore(prefs, SearchScope.ENG).read().searchScope)
+    }
+
+    @Test
+    fun seenTips_stayOnThePhone() {
+        store.persist(AppSettings(seenTips = setOf(AppTip.DETAIL)))
+
+        assertEquals(setOf(AppTip.DETAIL), store.read().seenTips)
+        assertFalse("seenTips" in prefs.getString(SettingsStore.KEY_SETTINGS_JSON, null)!!)
     }
 
     @Test

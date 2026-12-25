@@ -54,6 +54,7 @@ import coil3.toBitmap
 import com.lorenzo.mangadownloader.MainActivity
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.AppSettings
+import com.lorenzo.mangadownloader.app.defaultSearchScope
 import com.lorenzo.mangadownloader.app.hidesAdultContent
 import com.lorenzo.mangadownloader.app.withoutRegisteredAdult
 import com.lorenzo.mangadownloader.data.model.ThemeMode
@@ -94,7 +95,7 @@ class ReadingWidget : GlanceAppWidget() {
 
     private fun loadData(context: Context): Pair<ResumeReadingItem?, AppSettings> {
         val prefs = context.getSharedPreferences(SettingsStore.PREFS_NAME, Context.MODE_PRIVATE)
-        val settings = SettingsStore(prefs).read()
+        val settings = SettingsStore(prefs, defaultSearchScope(context.resources)).read()
         val adultKeys = if (settings.hidesAdultContent()) AdultSeriesStore(prefs).read() else emptySet()
         val resume = readingWidgetResume(
             library = runCatching { sharedLibraryRepository(context).scanLibrary() }

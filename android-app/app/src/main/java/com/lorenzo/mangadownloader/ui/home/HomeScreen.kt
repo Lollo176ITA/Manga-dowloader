@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.app.MangaUiState
-import com.lorenzo.mangadownloader.app.TutorialPhase
 import com.lorenzo.mangadownloader.app.hidesAdultContent
 import com.lorenzo.mangadownloader.app.withoutAdultContent
 import com.lorenzo.mangadownloader.data.anilist.AniListManga
@@ -239,7 +238,7 @@ fun HomeScreen(
                     }
                 }
             } else {
-                if (state.tutorialState.phase == TutorialPhase.Welcome) {
+                if (state.tutorialState.showWelcome) {
                     item(key = "onboarding") {
                         HomeOnboardingCard(
                             onStart = onStartTutorial,

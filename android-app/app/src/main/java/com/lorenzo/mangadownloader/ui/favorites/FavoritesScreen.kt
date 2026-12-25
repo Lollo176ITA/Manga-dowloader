@@ -99,6 +99,8 @@ fun FavoritesScreen(
     // Favourites AniList che nessuna fonte espone: il tap ne rifà la ricerca.
     unmatchedAniList: List<UnmatchedAniListFavorite> = emptyList(),
     onPickUnmatched: (UnmatchedAniListFavorite) -> Unit = {},
+    /** Suggerimento al primo uso, sopra le copertine; `null` se già chiuso. */
+    tip: (@Composable () -> Unit)? = null,
 ) {
     val displayed = remember(
         favorites, query, sort, statusByKey, seenByKey, filterReadingState, readingStateByKey,
@@ -277,6 +279,9 @@ fun FavoritesScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        if (tip != null) {
+                            item(key = "tip", span = { GridItemSpan(maxLineSpan) }) { tip() }
+                        }
                         items(
                             displayed,
                             key = { it.canonicalKey() },

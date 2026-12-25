@@ -16,10 +16,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.ContextCompat
@@ -27,19 +25,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.lorenzo.mangadownloader.R
 import com.lorenzo.mangadownloader.showAutoDismissSnackbar
-import com.lorenzo.mangadownloader.ui.components.NotificationPermissionRationaleDialog
 import kotlinx.coroutines.launch
 
 /**
- * I tre momenti in cui l'app chiede il permesso notifiche (mai "alla cieca" al primo avvio: si
+ * I due momenti in cui l'app chiede il permesso notifiche (mai "alla cieca" al primo avvio: si
  * impilava sul dialogo di benvenuto e portava a negazioni riflesse).
  */
 internal class NotificationPermissions(
     /** Stato attuale del permesso, ricontrollato a ogni ritorno in primo piano. */
     val granted: Boolean,
-    /** Fine del tutorial: chiede con una spiegazione, e solo se manca. */
-    val askWithRationale: () -> Unit,
-    /** Attivazione di "Notifiche preferiti": il toggle si accende solo a permesso concesso. */
+    /** Attivazione di "Notifiche preferiti" (Impostazioni, Aggiornamenti, suggerimento): il toggle si accende solo a permesso concesso. */
     val requestForFavorites: () -> Unit,
     /** Avvio di un download: chiede se manca e, se negato, spiega la conseguenza. */
     val requestForDownloadIfMissing: () -> Unit,
@@ -60,10 +55,6 @@ internal fun rememberNotificationPermissions(
     var permissionTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissionTick++ }
     val granted = remember(permissionTick) { !appContext.lacksNotificationPermission() }
-
-    val rationaleLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { }
 
     // Se negato il toggle resta spento e la snackbar porta alle impostazioni di sistema (al
     // secondo rifiuto Android non mostra più il prompt).
@@ -104,22 +95,8 @@ internal fun rememberNotificationPermissions(
         }
     }
 
-    var showRationale by rememberSaveable { mutableStateOf(false) }
-    if (showRationale) {
-        NotificationPermissionRationaleDialog(
-            onAccept = {
-                showRationale = false
-                rationaleLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            },
-            onDismiss = { showRationale = false },
-        )
-    }
-
     return NotificationPermissions(
         granted = granted,
-        askWithRationale = {
-            if (appContext.lacksNotificationPermission()) showRationale = true
-        },
         requestForFavorites = {
             favoritesLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         },

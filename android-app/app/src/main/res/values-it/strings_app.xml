@@ -78,10 +78,6 @@
         <item quantity="other">Eliminerai %1$d capitoli letti di %2$s, liberando %3$s. Restano segnati come letti e potrai riscaricarli; il capitolo in corso e quelli non ancora letti non vengono toccati.</item>
     </plurals>
     <string name="app_delete_read_confirm">Elimina letti</string>
-    <string name="app_notifications_rationale_title">Attiva le notifiche</string>
-    <string name="app_notifications_rationale_text">Per avvisarti quando escono nuovi capitoli dei tuoi preferiti e per non interrompere i download lunghi ci serve il permesso di inviarti notifiche. Puoi cambiare idea in qualsiasi momento dalle impostazioni.</string>
-    <string name="app_turn_on">Attiva</string>
-    <string name="app_not_now">Non ora</string>
     <string name="app_update_available">Aggiornamento disponibile</string>
     <string name="app_update_version">È disponibile la versione %1$s</string>
     <string name="app_update_downloading">Scaricamento installer...</string>
